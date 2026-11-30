@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bilanFairPlay, formaterMoyenne } from '../src/lib/fairplay.js'
+import { bilanFairPlay, formaterMoyenne, bilanJoueurs } from '../src/lib/fairplay.js'
 
 const m = (id, date, competition = 'Championnat') => ({ id, date, competition })
 const s = (match_id, j = false, r = false) => ({ match_id, carton_jaune: j, carton_rouge: r })
@@ -29,4 +29,33 @@ test('comparaison début / récent, amicaux et feuilles vides écartés', () => 
 test('format français de la moyenne', () => {
   assert.equal(formaterMoyenne(1.25), '1,3')
   assert.equal(formaterMoyenne(null), '')
+})
+
+const mc = (id, date, cat = 'c1', competition = 'Championnat') => ({ id, date, competition, club_categorie_id: cat })
+const sj = (match_id, joueur_id, j = false, r = false) => ({ match_id, joueur_id, carton_jaune: j, carton_rouge: r })
+const joueurs = new Map([['p1', { prenom: 'Paul', nom: 'Alpha', club_categorie_id: 'c1' }]])
+
+test('trois jaunes : suspendu au 2e match officiel après le dernier jaune, pas au 1er', () => {
+  const matchs = [mc(1, '2026-09-06'), mc(2, '2026-09-20'), mc(3, '2026-10-04'), mc(4, '2026-10-11'), mc(5, '2026-10-18'), mc(9, '2026-10-12', 'c1', 'Amical')]
+  const stats = [sj(1, 'p1', true), sj(2, 'p1', true), sj(3, 'p1', true)]
+  const [l] = bilanJoueurs(matchs, stats, joueurs, '2026-2027', '2026-10-05')
+  assert.equal(l.statut, 'trois')
+  assert.equal(l.dateEffet, '2026-10-18') // 1er après le 04/10 : 11/10 (joue), 2e : 18/10 (suspendu) ; amical ignoré
+  const [apres] = bilanJoueurs(matchs, stats, joueurs, '2026-2027', '2026-10-20')
+  assert.equal(apres.statut, 'purge')
+})
+
+test('rouge : suspension immédiate au prochain match, puis plus d\'alerte quand il est passé', () => {
+  const matchs = [mc(1, '2026-09-06'), mc(2, '2026-09-20'), mc(3, '2026-10-04')]
+  const stats = [sj(2, 'p1', false, true)]
+  assert.equal(bilanJoueurs(matchs, stats, joueurs, '2026-2027', '2026-09-25')[0].statut, 'rouge')
+  assert.equal(bilanJoueurs(matchs, stats, joueurs, '2026-2027', '2026-09-25')[0].dateEffet, '2026-10-04')
+  assert.equal(bilanJoueurs(matchs, stats, joueurs, '2026-2027', '2026-10-05')[0].statut, 'rouge_passe')
+})
+
+test('deux jaunes : menace ; match amical ignoré', () => {
+  const matchs = [mc(1, '2026-09-06'), mc(2, '2026-09-20'), mc(3, '2026-09-27', 'c1', 'Amical')]
+  const stats = [sj(1, 'p1', true), sj(2, 'p1', true), sj(3, 'p1', true)]
+  const [l] = bilanJoueurs(matchs, stats, joueurs, '2026-2027', '2026-09-30')
+  assert.equal(l.statut, 'menace'); assert.equal(l.jaunes, 2)
 })
