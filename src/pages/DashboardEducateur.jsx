@@ -1858,7 +1858,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [outilPayantOuvert, setOutilPayantOuvert] = useState(null) // { outilId, detail } : fenêtre « outil payant »
   const [statsSubTabBrut, setStatsSubTab] = useState('tableau')
   // Sans l'outil Suivi des joueurs, seul l'onglet Présences est ouvert.
-  const ongletsStatsOk = outils.ongletsStats()
+  const ongletsStatsBase = outils.ongletsStats()
+  // « Discipline » (bilan fair-play) vient avec le suivi des joueurs, après Ressenti RPE.
+  const ongletsStatsOk = ongletsStatsBase.length > 1 ? [...ongletsStatsBase, 'discipline'] : ongletsStatsBase
   const statsSubTab = ongletsStatsOk.includes(statsSubTabBrut) ? statsSubTabBrut : ongletsStatsOk[0]
   const [moisPointsSeanceSelectionne, setMoisPointsSeanceSelectionne] = useState(null) // clé 'YYYY-MM' choisie dans l'historique (onglet Mois) — null = mois en cours
   const [biblioVideoTab, setBiblioVideoTab] = useState('df') // 'favoris' | 'df'
@@ -6771,13 +6773,6 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               </Suspense>
             )}
 
-            {!permissions && userId && (
-              <div style={{ marginBottom: 22 }}>
-                <h3 style={{ margin: '0 0 10px', color: colors.text.primary, fontSize: 16, fontWeight: 800 }}>Bilan fair-play</h3>
-                <BilanFairPlay educateurId={userId} categories={clubCategories} isMobile={isMobile} />
-              </div>
-            )}
-
             {!permissions && (clubAffilieAccepte || equipeActive) && (
               <div style={{ marginBottom: 22 }}>
                 <h3 style={{ margin: '0 0 10px', color: colors.text.primary, fontSize: 16, fontWeight: 800 }}>Charte de l'équipe</h3>
@@ -7128,7 +7123,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                       })()}
 
                       <div style={{ marginBottom: '1rem' }}><FicheJoueurCategorie ficheId={j.id} /></div>
-                      <div style={{ marginBottom: '1rem' }}><BlocDisciplineJoueur ficheId={j.id} /></div>
+                      <div style={{ marginBottom: '1rem' }}><BlocDisciplineJoueur ficheId={j.id} lectureSeule={clubAffilieAccepte} /></div>
                       <EcartsInternes ficheId={j.id} />
 
                       {canEdit('effectif') && (
@@ -7479,7 +7474,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
             {/* Sous-onglets */}
             <div className="df-onglets" role="tablist" aria-label={t('nav_stats', lang)} style={{ ...coqueVars(colors), marginBottom: '20px' }}>
-              {[['tableau',t('stats_tab_tableau', lang)],['classement',t('stats_tab_classement', lang)],['graphiques',t('stats_tab_graphiques', lang)],['presence',t('stats_tab_presences', lang)],['mois',t('stats_tab_mois', lang)],['notes',t('stats_tab_notes', lang)]].filter(([k]) => ongletsStatsOk.includes(k)).map(([k, label]) => (
+              {[['tableau',t('stats_tab_tableau', lang)],['classement',t('stats_tab_classement', lang)],['graphiques',t('stats_tab_graphiques', lang)],['presence',t('stats_tab_presences', lang)],['mois',t('stats_tab_mois', lang)],['notes',t('stats_tab_notes', lang)],['discipline','Discipline']].filter(([k]) => ongletsStatsOk.includes(k)).map(([k, label]) => (
                 <button key={k} type="button" role="tab" aria-selected={statsSubTab === k} className="df-onglet" onClick={() => setStatsSubTab(k)}>{label}</button>
               ))}
             </div>
@@ -8259,6 +8254,13 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
             })()}
 
             {/* ─ Notes de séance (ressenti joueurs) ─ */}
+            {statsSubTab === 'discipline' && (
+              <div style={{ marginBottom: 22 }}>
+                <h3 style={{ margin: '0 0 10px', color: colors.text.primary, fontSize: 16, fontWeight: 800 }}>Bilan fair-play</h3>
+                <BilanFairPlay educateurId={userId} categories={clubCategories} isMobile={isMobile} />
+              </div>
+            )}
+
             {statsSubTab === 'notes' && (() => {
               const demandesTriees = filtrerParSaison(Object.values(demandesNote), saisonActuelle(), d => d.date_seance).sort((a, b) => (b.date_seance || '').localeCompare(a.date_seance || ''))
               // Légende de l'échelle RPE (cf. lib/rpe) — repliable, ouverte

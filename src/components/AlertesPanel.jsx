@@ -228,7 +228,9 @@ export default function AlertesPanel({ educateurId, clubId, joueurs = [], matchs
         </div>
       )}
 
-      <DecisionsASaisir onCount={setNbDecisions} />
+      {/* Décision de la commission : président ou responsable du club seulement.
+          Un éducateur sans club garde la saisie (il n'a personne au-dessus de lui). */}
+      {!clubId && <DecisionsASaisir onCount={setNbDecisions} />}
 
       {alertes.length === 0 ? (
         nbDecisions > 0 ? null : <p style={{ color: colors.text.disabled, fontSize: '12px', margin: 0 }}>Aucune alerte pour le moment.</p>

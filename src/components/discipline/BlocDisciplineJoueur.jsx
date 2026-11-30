@@ -38,7 +38,9 @@ const FORM_VIDE = () => ({
   dateDecision: aujourdhui(), dateEffet: aujourdhui(), precision: '',
 })
 
-export default function BlocDisciplineJoueur({ ficheId, prefill = null, onChange }) {
+// lectureSeule : l'éducateur d'un club voit les sanctions mais ne les saisit pas
+// (décision du président ou du responsable de la discipline, côté club).
+export default function BlocDisciplineJoueur({ ficheId, prefill = null, onChange, lectureSeule = false }) {
   const colors = useColors()
   const [etat, setEtat] = useState({ chargement: true })
   // Ouverture depuis une alerte (bloc 4) : formulaire déjà pré-rempli.
@@ -184,7 +186,7 @@ export default function BlocDisciplineJoueur({ ficheId, prefill = null, onChange
     <div style={{ marginTop: '1.25rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
         <p style={{ margin: 0, fontWeight: 700, fontSize: '13px', color: colors.text.primary }}>Discipline</p>
-        {!formulaire && <button type="button" onClick={ouvrirAjout} style={bouton(colors.accent.blue)}>Ajouter une sanction</button>}
+        {!lectureSeule && !formulaire && <button type="button" onClick={ouvrirAjout} style={bouton(colors.accent.blue)}>Ajouter une sanction</button>}
       </div>
 
       {/* État actuel */}
@@ -291,7 +293,7 @@ export default function BlocDisciplineJoueur({ ficheId, prefill = null, onChange
               {s.statut === 'annulee' && <p style={{ margin: '4px 0 0', fontSize: '12px', color: colors.text.faint }}>Annulée : {s.annulation_motif}</p>}
               {avertissements.map(a => <p key={a} style={{ margin: '4px 0 0', fontSize: '11px', color: colors.accent.amber }}>{a}. Si un de ces matchs doit compter, corrige le compteur.</p>)}
 
-              {modifiable && !formulaire && !enCorrection && !enAnnulation && (
+              {modifiable && !lectureSeule && !formulaire && !enCorrection && !enAnnulation && (
                 <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
                   <button type="button" onClick={() => ouvrirModif(s)} style={bouton(colors.accent.blue)}>Modifier</button>
                   {s.nb_matchs_fermes ? (
