@@ -339,7 +339,7 @@ Rappel : `/clear` et une session neuve par bloc. Si la semaine est déjà bien e
   - 2026-11-30 · Sonnet 5.5 · Fichiers : `src/lib/fairplay.js`, `src/components/discipline/BilanFairPlay.jsx`, `tests/fairplay.test.js`, branchés dans DashboardClub (onglet Discipline, sous le registre) et DashboardEducateur (Mon équipe, sous la charte). Build ok.
 
 ### Bloc 12 : contrôle final, nettoyage, mise en production
-- Statut : contrôles faits (2026-11-30), commit et push en attente de l'ok de Kevin
+- Statut : contrôles faits (2026-11-30), commité et poussé (fc7bc75, 2026-11-30)
 - Objectif : tout le parcours du brief vérifié de bout en bout, trois formats d'écran, console propre, build, puis commit et push sur ton ok.
 - Résultat testable : compte rendu avec chaque point du brief et sa preuve ; site en production après ton ok.
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
