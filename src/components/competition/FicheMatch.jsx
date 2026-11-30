@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useColors } from '../../lib/theme'
-import { styleCarte, styleEtiquette } from '../../lib/identite'
+import { styleCarte, styleEtiquette, styleBoutonPrincipal } from '../../lib/identite'
 import { police } from '../../tokens'
 import { getMatch, historiqueConfrontations } from '../../lib/competition'
 import EtiquetteStatut from '../identite/EtiquetteStatut'
@@ -10,7 +10,7 @@ import { dateLongue, heureCourte, resultatPourClub } from './formatMatch'
 
 // Fiche d'un match : score ou horaire, lieu, journée, confrontations de la saison
 // entre les deux clubs. onRetour referme la fiche (le parent garde la journée affichée).
-export default function FicheMatch({ poule, matchId, competition, onRetour, onOuvrirClub }) {
+export default function FicheMatch({ poule, matchId, competition, onRetour, onOuvrirClub, onPreparer = null }) {
   const colors = useColors()
   const carte = styleCarte(colors)
   const [match, setMatch] = useState(undefined) // undefined = chargement, null = introuvable
@@ -56,6 +56,9 @@ export default function FicheMatch({ poule, matchId, competition, onRetour, onOu
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {retour}
+      {onPreparer && match.statut === 'a_venir' && (d?.estClubConnecte || e?.estClubConnecte) && (
+        <button type="button" className="df-bouton" style={{ ...styleBoutonPrincipal(colors), alignSelf: 'flex-start' }} onClick={() => onPreparer(match)}>Préparer ce match</button>
+      )}
 
       <div style={carte}>
         <p style={{ ...styleEtiquette(colors), margin: '0 0 14px', fontSize: '11px', textAlign: 'center' }}>

@@ -1,3 +1,4 @@
+import { preparationPourMatch } from '../../lib/competition/preparation'
 import { useState, useEffect } from 'react'
 import { useColors } from '../../lib/theme'
 import { styleCarte } from '../../lib/identite'
@@ -12,13 +13,14 @@ import ClassementPoule from './ClassementPoule'
 import CalendrierPoule from './CalendrierPoule'
 import FicheMatch from './FicheMatch'
 import FicheClubAdverse from './FicheClubAdverse'
+import StatsEquipeCompetition from './StatsEquipeCompetition'
 
 // Espace Compétition du dashboard éducateur (maquette locale, données d'exemple).
 // equipes : [{ id, nom }] ; club : { nom, ville, couleurs, logoUrl } du club connecté.
 // Les écrans ne parlent qu'à lib/competition : une vraie source la remplacera.
-const SOUS_ONGLETS = [{ cle: 'classement', libelle: 'Classement' }, { cle: 'calendrier', libelle: 'Calendrier' }]
+const SOUS_ONGLETS = [{ cle: 'classement', libelle: 'Classement' }, { cle: 'calendrier', libelle: 'Calendrier' }, { cle: 'stats', libelle: 'Statistiques' }]
 
-export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
+export default function EspaceCompetition({ equipes, equipeActiveId, club, onPreparer = null }) {
   const colors = useColors()
   const [equipeId, setEquipeId] = useState(equipeActiveId || equipes[0]?.id || null)
   const [sousOnglet, setSousOnglet] = useState('classement')
@@ -60,6 +62,8 @@ export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
   }, [equipe?.id, equipe?.nom, categorie, clubCle]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const carte = styleCarte(colors)
+  // Bouton « Préparer ce match » : seulement si le parent sait ouvrir la causerie.
+  const preparer = onPreparer && etat.poule ? (match) => { const prep = preparationPourMatch({ ...etat.poule, journees: etat.journees }, match); if (prep) onPreparer(prep) } : null
   const texteSecondaire = { margin: 0, fontFamily: police.texte, fontSize: '14px', color: colors.text.secondary, lineHeight: 1.5 }
 
   return (
@@ -124,15 +128,21 @@ export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
 
           {matchOuvert && !clubOuvert && (
             <FicheMatch poule={etat.poule} matchId={matchOuvert} competition={etat.competition}
-              onRetour={() => setMatchOuvert(null)} onOuvrirClub={setClubOuvert} />
+              onRetour={() => setMatchOuvert(null)} onOuvrirClub={setClubOuvert} onPreparer={preparer} />
           )}
 
           {!matchOuvert && !clubOuvert && sousOnglet === 'calendrier' && (
             <CalendrierPoule poule={etat.poule} journees={etat.journees} journee={journee}
-              onChangerJournee={setJournee} onOuvrirMatch={setMatchOuvert} />
+              onChangerJournee={setJournee} onOuvrirMatch={setMatchOuvert} onPreparer={preparer} />
           )}
 
           {!matchOuvert && !clubOuvert && sousOnglet === 'classement' && etat.poule.avecClassement && <ClassementPoule poule={etat.poule} lignes={etat.lignes} onOuvrirClub={setClubOuvert} />}
+
+          {!matchOuvert && !clubOuvert && sousOnglet === 'stats' && etat.poule.avecClassement && <StatsEquipeCompetition poule={etat.poule} />}
+
+          {!matchOuvert && !clubOuvert && sousOnglet === 'stats' && !etat.poule.avecClassement && (
+            <div style={carte}><p style={texteSecondaire}>Pas de statistiques de classement en plateaux ({labelCategorie(categorie)}).</p></div>
+          )}
 
           {!matchOuvert && !clubOuvert && sousOnglet === 'classement' && !etat.poule.avecClassement && (
             <PlateauxSansClassement categorie={categorie} journees={etat.journees} poule={etat.poule} />

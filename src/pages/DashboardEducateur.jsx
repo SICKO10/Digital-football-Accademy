@@ -56,6 +56,7 @@ const NotationMatch = lazy(() => import('../components/NotationMatch'))
 // Module Compétition (maquette locale, données d'exemple) : absent du site en ligne,
 // le code n'est même pas inclus dans la version de production.
 const EspaceCompetition = import.meta.env.DEV ? lazy(() => import('../components/competition/EspaceCompetition')) : null
+const EncartCompetition = import.meta.env.DEV ? lazy(() => import('../components/competition/EncartCompetition')) : null
 import TerrainsLiberesWidget from '../components/TerrainsLiberesWidget'
 import DeplacementsAssignesWidget from '../components/DeplacementsAssignesWidget'
 import AnnoncesClubWidget from '../components/AnnoncesClubWidget'
@@ -1142,7 +1143,7 @@ function PlanningSemaineAccueil({ entrainements, matchs, lang, onClickEntraineme
   )
 }
 
-function AccueilEducateur({ onOuvrirFiche, onOuvrirSondageMatch, clubId, prenom, userId, equipeActiveId, equipeUnique, joueurs, entrainements, matchs, setActiveSection, setSousOngletEnt, setStatsSubTab, setCompetitionSubTab, lang, isMobile, mesSeancesOuvertes, dispoJoueurs, setFicheApercu, setFicheApercuEnHaut, setModalImportFicheEntrainement, onNouvelleSeance, peutVoir = () => true, outilActif = () => true, clubInfo = null }) {
+function AccueilEducateur({ onOuvrirFiche, onOuvrirSondageMatch, clubId, prenom, userId, equipeActiveId, equipeUnique, joueurs, entrainements, matchs, setActiveSection, setSousOngletEnt, setStatsSubTab, setCompetitionSubTab, lang, isMobile, mesSeancesOuvertes, dispoJoueurs, setFicheApercu, setFicheApercuEnHaut, setModalImportFicheEntrainement, onNouvelleSeance, peutVoir = () => true, outilActif = () => true, clubInfo = null, competition = null }) {
   const colors = useColors()
   const aujourdHui = new Date().toISOString().split('T')[0]
 
@@ -1709,6 +1710,15 @@ function AccueilEducateur({ onOuvrirFiche, onOuvrirSondageMatch, clubId, prenom,
             )
           })()}
 
+          {/* Compétition : maquette locale seulement (données d'exemple). */}
+          {EncartCompetition && competition && competition.equipes.length > 0 && (
+            <Suspense fallback={null}>
+              <EncartCompetition equipes={competition.equipes} equipeActiveId={equipeActiveId} club={competition.club}
+                onOuvrir={() => { setActiveSection('matchs'); setCompetitionSubTab('poule') }}
+                onPreparer={competition.onPreparer} />
+            </Suspense>
+          )}
+
           {/* Alertes & infos — seul contenu restant de l'ex-zone Activité
               (V2.3) : pas de carte isolée, l'eyebrow porte le titre et la
               liste se répartit en colonnes (AlertesPanel compact) pour
@@ -1907,6 +1917,8 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
   // Compétition
   const [competitionSubTab, setCompetitionSubTab] = useState('resultats')
+  const [preparationMatch, setPreparationMatch] = useState(null) // « Préparer ce match » : valeurs de départ de la causerie (maquette Compétition, local seulement)
+  const preparerMatch = (prep) => { setPreparationMatch(prep); setActiveSection('matchs'); setCompetitionSubTab('causerie') }
   const [afficherScanCalendrier, setAfficherScanCalendrier] = useState(false) // zone « Scanner un calendrier », ouverte à la demande
   const [filtreCompResultats, setFiltreCompResultats] = useState('toutes') // championnat/coupe/amical, cf. matchs_equipe.competition (déjà un champ à 3 valeurs, modalMatchForm)
   const [ligueUrl, setLigueUrl] = useState('')
@@ -6702,6 +6714,17 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               onOuvrirSondageMatch={(m) => { setSondageSeulConvoques(true); setActiveSection('matchs'); setCompetitionSubTab('calendrier'); setConvocationsCoches({}); setModalSondageMatch(m); chargerConvocation(m.id) }}
               clubId={clubAffiliation?.club_id}
               clubInfo={clubAffiliation?.statut === 'accepte' ? clubAffiliation.club : null}
+              competition={EncartCompetition ? {
+                onPreparer: preparerMatch,
+                equipes: mesEquipes.length > 0 ? mesEquipes.map(e => ({ id: e.id, nom: e.nom })) : (profilEdu?.categorie ? [{ id: userId, nom: profilEdu.categorie }] : []),
+                club: {
+                  id: clubAffiliation?.club_id || undefined,
+                  nom: clubAffiliation?.club?.club || profil?.club || undefined,
+                  ville: clubAffiliation?.club?.ville || undefined,
+                  couleurs: clubAffiliation?.club?.couleur_principale && clubAffiliation?.club?.couleur_secondaire ? [clubAffiliation.club.couleur_principale, clubAffiliation.club.couleur_secondaire] : undefined,
+                  logoUrl: clubAffiliation?.club?.avatar_url || undefined,
+                },
+              } : null}
               prenom={profil?.prenom}
               userId={userId}
               equipeActiveId={equipeActive?.id}
@@ -8501,6 +8524,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                 <EspaceCompetition
                   equipes={mesEquipes.length > 0 ? mesEquipes.map(e => ({ id: e.id, nom: e.nom })) : (profilEdu?.categorie ? [{ id: userId, nom: profilEdu.categorie }] : [])}
                   equipeActiveId={equipeActive?.id || null}
+                  onPreparer={preparerMatch}
                   club={{
                     id: clubAffiliation?.club_id || undefined,
                     nom: clubAffiliation?.club?.club || profil?.club || undefined,
@@ -8518,7 +8542,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               // une donnée partagée avec le club, pas de club_id nécessaire") —
               // accessible que le coach soit affilié à un club ou non, club_id
               // reste optionnel côté CauserieAvantMatch.
-              <Suspense fallback={<SectionLoader />}><CauserieAvantMatch userId={userId} clubId={clubAffiliation?.club_id} equipeActiveId={equipeActive?.id} equipeUnique={mesEquipes.length <= 1} equipeNom={[profilEdu?.club, profilEdu?.categorie].filter(Boolean).join(' ')} joueurs={joueurs} nomClub={clubAffiliation?.club?.club || profil?.club || ''} logoClub={clubAffiliation?.club?.avatar_url || null} couleurClub={clubAffiliation?.club?.couleur_principale || null} photoClub={clubAffiliation?.club?.image_fond_url || null} logoAdversaire={logoAdversaire} /></Suspense>
+              <Suspense fallback={<SectionLoader />}><CauserieAvantMatch userId={userId} clubId={clubAffiliation?.club_id} equipeActiveId={equipeActive?.id} equipeUnique={mesEquipes.length <= 1} equipeNom={[profilEdu?.club, profilEdu?.categorie].filter(Boolean).join(' ')} joueurs={joueurs} nomClub={clubAffiliation?.club?.club || profil?.club || ''} logoClub={clubAffiliation?.club?.avatar_url || null} couleurClub={clubAffiliation?.club?.couleur_principale || null} photoClub={clubAffiliation?.club?.image_fond_url || null} logoAdversaire={logoAdversaire} preparation={preparationMatch} onPreparationLue={() => setPreparationMatch(null)} /></Suspense>
             )}
 
             {/* ── Résultats ── */}

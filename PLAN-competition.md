@@ -149,7 +149,7 @@ Rappel : `/clear` et une session neuve par bloc.
 - Journal : 2026-11-30, Sonnet 5.5. Créé `FicheClubAdverse.jsx` (position, forme, attaque, défense, domicile / extérieur, 5 derniers résultats, comparaison avec ton équipe) alimentée par getStatsPoule et les calculs purs. Accès : nom du club cliquable au classement (ordinateur), bouton dans la ligne dépliée (téléphone), bouton « Fiche du club » sous chaque adversaire dans la fiche match. Retour contextuel (au match ou au classement). Écart : getClub non utilisé, la poule contient déjà les infos du club. Lint propre, build de production sans le module.
 
 ### Bloc 6 : statistiques de l'équipe et courbe de saison [IDÉE 3]
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : sous-onglet Statistiques avec l'évolution du rang, les moyennes, les séries et les objectifs montée / maintien.
 - Résultat testable : courbe du rang journée après journée et phrase « il faut X points sur les Y derniers matchs ».
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
@@ -163,11 +163,11 @@ Rappel : `/clear` et une session neuve par bloc.
   - Cartes : moyenne de buts pour et contre, série en cours, bilan domicile / extérieur.
   - Bloc objectifs en phrases simples, compréhensibles par un joueur de U13.
 - Ce que je teste pour valider : la courbe correspond au classement du bloc 3 ; la phrase d'objectif est juste pour ton équipe.
-- Reste à finir :
-- Journal :
+- Reste à finir : je n'ai pas vu la courbe à l'écran ni cliqué dans le dashboard connecté : calculs vérifiés par un test jetable (équipe d'exemple U13 C : 4e, 17 points, courbe 5-7-4-4-4-3-3-3-4-4 qui finit bien sur le 4e du classement ; phrases montée et maintien cohérentes), affichage vérifié par lint et build seulement. À essayer toi-même, en clair et en sombre, ordinateur et téléphone. En plateaux (U7 à U11), l'onglet Statistiques affiche un message sans chiffres.
+- Journal : 2026-11-30, Sonnet 5.5. Créé `StatsEquipeCompetition.jsx` : courbe du rang en SVG écrit à la main (même méthode que StatsEquipe, pas de bibliothèque), rang 1 en haut, zones verte (montée) et rouge (relégation), tuiles buts pour et contre par match et série en cours, forme récente, bilan domicile / extérieur, objectifs en phrases (calculerObjectifs). Sous-onglet « Statistiques » ajouté dans EspaceCompetition. Aucun nouveau test automatique : les calculs étaient déjà testés au bloc 2.
 
 ### Bloc 7 : encart accueil éducateur
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : sur l'accueil du dashboard éducateur, un encart « prochain match + rang » qui ouvre l'onglet Compétition.
 - Résultat testable : l'encart s'affiche en local seulement et mène au bon sous-onglet.
 - Modèle : sonnet · Effort : medium · Coût estimé : faible
@@ -180,11 +180,11 @@ Rappel : `/clear` et une session neuve par bloc.
   - Placement sur l'accueil éducateur sans pousser les éléments existants importants.
   - Clic : ouvre l'onglet Compétition sur la bonne équipe.
 - Ce que je teste pour valider : accueil éducateur test, clic sur l'encart.
-- Reste à finir :
-- Journal :
+- Reste à finir : je n'ai pas vu l'encart à l'écran ni cliqué : vérifié par lint (nouveau fichier) et build seulement ; le lint du gros fichier DashboardEducateur plante (problème de mémoire qui existait déjà). Build de production contrôlé : aucune trace du module dans `dist`. À essayer toi-même, en clair et en sombre, ordinateur et téléphone.
+- Journal : 2026-11-30, Sonnet 5.5. Créé `EncartCompetition.jsx` (rang, points, matchs joués, prochain adversaire avec écusson, date, domicile ou extérieur, étiquette « Données d'exemple » ; en plateaux : « Plateaux, pas de classement »). Placé dans l'accueil éducateur sous les actions rapides, au-dessus des alertes, via la même condition `import.meta.env.DEV` que « Ma poule ». Nouvelle prop `competition` sur AccueilEducateur (équipes et club identiques à l'onglet, pour que les chiffres concordent). Clic : onglet Matchs, sous-onglet « Ma poule », sur l'équipe active. Rien ne s'affiche si pas de poule ou erreur.
 
 ### Bloc 8 : « Préparer ce match » [IDÉE 1]
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : depuis le prochain match, ouvrir la causerie d'avant-match avec l'adversaire et sa forme déjà remplis.
 - Résultat testable : un clic ouvre CauserieAvantMatch avec le nom, l'écusson, le rang et la forme de l'adversaire.
 - Modèle : sonnet · Effort : high · Coût estimé : moyen
@@ -198,8 +198,8 @@ Rappel : `/clear` et une session neuve par bloc.
   - Bouton « Préparer ce match » sur le prochain match (calendrier, fiche match, encart accueil).
   - Vérifier que la causerie classique, ouverte sans passer par la compétition, marche comme avant.
 - Ce que je teste pour valider : ouvrir la causerie par le nouveau bouton, puis par le chemin habituel : les deux fonctionnent.
-- Reste à finir :
-- Journal :
+- Reste à finir : je n'ai pas cliqué dans l'écran : calculs vérifiés par 3 tests automatiques (adversaire, rang, points, buts, forme, aller, date, lieu ; match joué ou étranger = rien ; plateaux = sans classement), lint et build ; aucune trace du module dans `dist`. À essayer toi-même : bouton « Préparer ce match » sur l'accueil (sous l'encart), sur le calendrier (sous le prochain match) et sur la fiche d'un match à venir, puis la causerie par « Causerie » > « Nouvelle fiche » (doit rester vide comme avant). L'écusson de l'adversaire de la causerie reste aux initiales (le logo vient de la liste des vrais clubs). 6 tests de tarifs échouent déjà avant ce bloc (sans lien).
+- Journal : 2026-12-01, Sonnet 5.5. Créé `src/lib/competition/preparation.js` (fonction pure) et `tests/competitionPreparation.test.js`. CauserieAvantMatch : deux props optionnelles `preparation` et `onPreparationLue` ; sans elles rien ne change. La forme de l'adversaire est écrite en première « clé du match » (pas de nouvelle colonne en base), le résultat de l'aller dans « Match aller ». Boutons ajoutés dans EncartCompetition, CalendrierPoule, FicheMatch ; branchement dans DashboardEducateur (état `preparationMatch`, ouvre Matchs > Causerie sur une nouvelle fiche).
 
 ### Bloc 9 : dashboard club, vue de toutes les équipes
 - Statut : à faire

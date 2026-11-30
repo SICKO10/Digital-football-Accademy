@@ -1,5 +1,5 @@
 import { useColors } from '../../lib/theme'
-import { styleCarte, styleEtiquette } from '../../lib/identite'
+import { styleCarte, styleEtiquette, styleBoutonPrincipal } from '../../lib/identite'
 import { police } from '../../tokens'
 import PastilleResultat from '../identite/PastilleResultat'
 import EcussonGenere from './EcussonGenere'
@@ -8,7 +8,7 @@ import { dateLongue, heureCourte, resultatPourClub, concerneClubConnecte, procha
 
 // Calendrier d'une poule, journée par journée. La journée affichée vit dans le parent
 // (EspaceCompetition) : fermer une fiche match ramène sur la même journée.
-export default function CalendrierPoule({ poule, journees, journee, onChangerJournee, onOuvrirMatch }) {
+export default function CalendrierPoule({ poule, journees, journee, onChangerJournee, onOuvrirMatch, onPreparer = null }) {
   const colors = useColors()
   const carte = styleCarte(colors)
   const clubs = new Map(poule.clubs.map(c => [c.id, c]))
@@ -25,6 +25,9 @@ export default function CalendrierPoule({ poule, journees, journee, onChangerJou
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {prochain && <ProchainMatch match={prochain} clubs={clubs} mot={mot} onOuvrir={() => onOuvrirMatch(prochain.id)} />}
+      {prochain && onPreparer && (
+        <button type="button" className="df-bouton" style={{ ...styleBoutonPrincipal(colors), alignSelf: 'flex-start' }} onClick={() => onPreparer(prochain)}>Préparer ce match</button>
+      )}
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
         <button type="button" style={bouton(index > 0)} disabled={index <= 0}

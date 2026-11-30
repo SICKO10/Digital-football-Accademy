@@ -467,7 +467,7 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
   )
 }
 
-export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, equipeUnique = true, clubId, joueurs = [], nomClub, logoClub = null, couleurClub = null, photoClub = null, logoAdversaire = () => null }) {
+export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, equipeUnique = true, clubId, joueurs = [], nomClub, logoClub = null, couleurClub = null, photoClub = null, logoAdversaire = () => null, preparation = null, onPreparationLue = null }) {
   const colors = useColors()
   const { theme: themeApp } = useTheme()
   const [vue, setVue] = useState('liste') // 'liste' | 'form' | 'fiche'
@@ -486,6 +486,20 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
 
   const [form, setForm] = useState(formVide)
   const [saving, setSaving] = useState(false)
+
+  // « Préparer ce match » depuis l'onglet Compétition : ouvre une nouvelle fiche déjà remplie
+  // (adversaire, date, lieu, classements, forme). Sans cette prop, rien ne change.
+  useEffect(() => {
+    if (!preparation) return
+    /* eslint-disable react-hooks/set-state-in-effect */
+    const { forme, adversaireCouleurs, ...champs } = preparation // eslint-disable-line no-unused-vars
+    const base = formVide()
+    setForm({ ...base, ...champs, cles_du_match: forme ? [forme] : base.cles_du_match })
+    setFicheCourante(null)
+    setVue('form')
+    onPreparationLue?.()
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [preparation]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const charger = async () => {
     // equipeActiveId : un coach peut gérer plusieurs équipes (switcher) — sans
