@@ -35,7 +35,7 @@ Rappel : `/clear` et une session neuve par bloc.
 ## Blocs
 
 ### Bloc 0 : mise en place et interface de la source
-- Statut : en cours
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : sauvegarde, dossier `src/lib/competition/`, interface unique et source exemple vide mais branchée.
 - Résultat testable : `npm test` passe avec un premier test qui appelle chaque fonction de l'interface.
 - Modèle : sonnet · Effort : medium · Coût estimé : faible
@@ -50,8 +50,8 @@ Rappel : `/clear` et une session neuve par bloc.
   - Documenter en tête de fichier la forme des objets (compétition > phase > poule > journée > match, club, équipe).
   - Ajouter `tests/competition.test.js`.
 - Ce que je teste pour valider : rien à l'écran ; Claude montre la sortie de `npm test`.
-- Reste à finir :
-- Journal :
+- Reste à finir : 6 tests anciens échouent déjà avant ce chantier (catalogue des outils : `evaluations_video` présent dans le code mais pas attendu par les tests paliers / outils offerts). Hors périmètre, à traiter à part.
+- Journal : 2026-11-30, Sonnet 5.5. Commit 7c404d4 (brief + plan). Créé `src/lib/competition/index.js` (6 fonctions asynchrones, `definirSource`, `sourceCourante`, formes d'objets en en-tête), `sourceExemple.js` (vide, branchée), `tests/competition.test.js` (4 tests, tous verts). Suite complète : 581 réussis, 6 échecs préexistants (identiques avant mon travail).
 
 ### Bloc 1 : données d'exemple
 - Statut : à faire

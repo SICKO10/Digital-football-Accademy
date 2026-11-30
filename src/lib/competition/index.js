@@ -1,0 +1,68 @@
+// Module Compétition : point d'entrée unique pour les écrans.
+// Les écrans n'importent QUE ce fichier, jamais une source directement.
+// Toutes les fonctions sont asynchrones : une vraie source (FFF, Ligue,
+// District) passera par le réseau.
+//
+// ── Forme des objets ──────────────────────────────────────────────────
+// Equipe (entrée)  { id, nom, categorie, clubId }
+// Competition      { id, libelle, organisateur, saison, phases: [Phase] }
+//                  libelle ex. « District, Départemental 2, Poule B »
+// Phase            { id, libelle, poules: [Poule] }
+// Poule            { id, libelle, competitionId, avecClassement: bool,
+//                    nbEquipes, nbJournees, journeesJouees,
+//                    placesMontee, placesRelegation,
+//                    clubs: [Club], journees: [Journee] }
+// Journee          { numero, date (ISO, week-end), matchs: [Match] }
+// Match            { id, pouleId, journee, date, lieu: { nom, domicile: bool },
+//                    domicileId, exterieurId,
+//                    score: { domicile, exterieur } | null (match à venir),
+//                    statut: 'joue' | 'a_venir' }
+// Club             { id, nom, ville, couleurs: [c1, c2], estClubConnecte: bool,
+//                    logoUrl? }
+//
+// ── Retours de l'interface ────────────────────────────────────────────
+// getCompetitionsEquipe(equipe) -> [Competition]
+// getClassement(pouleId)        -> { poule, lignes: [LigneClassement] }
+// getCalendrier(pouleId)        -> { poule, journees: [Journee] }
+// getMatch(matchId)             -> Match | null
+// getClub(clubId)               -> Club | null
+// getStatsPoule(pouleId)        -> { poule, equipes: [StatsEquipe] }
+
+import { SOURCE_EXEMPLE } from './sourceExemple.js'
+
+const FONCTIONS = [
+  'getCompetitionsEquipe',
+  'getClassement',
+  'getCalendrier',
+  'getMatch',
+  'getClub',
+  'getStatsPoule',
+]
+
+// Source active. Une seule à la fois ; pour en brancher une autre, changer
+// cette ligne (ou appeler definirSource, utile aux tests).
+let sourceActive = SOURCE_EXEMPLE
+
+function verifier(source) {
+  for (const nom of FONCTIONS) {
+    if (typeof source?.[nom] !== 'function') {
+      throw new Error(`Source de compétition invalide : « ${nom} » manquante`)
+    }
+  }
+  return source
+}
+
+export function definirSource(source) {
+  sourceActive = verifier(source)
+}
+
+export function sourceCourante() {
+  return { id: sourceActive.id, libelle: sourceActive.libelle, estExemple: !!sourceActive.estExemple }
+}
+
+export const getCompetitionsEquipe = (equipe) => sourceActive.getCompetitionsEquipe(equipe)
+export const getClassement = (pouleId) => sourceActive.getClassement(pouleId)
+export const getCalendrier = (pouleId) => sourceActive.getCalendrier(pouleId)
+export const getMatch = (matchId) => sourceActive.getMatch(matchId)
+export const getClub = (clubId) => sourceActive.getClub(clubId)
+export const getStatsPoule = (pouleId) => sourceActive.getStatsPoule(pouleId)
