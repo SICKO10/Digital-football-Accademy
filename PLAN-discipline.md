@@ -339,7 +339,7 @@ Rappel : `/clear` et une session neuve par bloc. Si la semaine est déjà bien e
   - 2026-11-30 · Sonnet 5.5 · Fichiers : `src/lib/fairplay.js`, `src/components/discipline/BilanFairPlay.jsx`, `tests/fairplay.test.js`, branchés dans DashboardClub (onglet Discipline, sous le registre) et DashboardEducateur (Mon équipe, sous la charte). Build ok.
 
 ### Bloc 12 : contrôle final, nettoyage, mise en production
-- Statut : contrôles faits (2026-11-30), commité et poussé (fc7bc75, 2026-11-30)
+- Statut : fait (2026-11-30), en production, SQL de blocage appliqué ; reste le parcours en ligne par Kevin
 - Objectif : tout le parcours du brief vérifié de bout en bout, trois formats d'écran, console propre, build, puis commit et push sur ton ok.
 - Résultat testable : compte rendu avec chaque point du brief et sa preuve ; site en production après ton ok.
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
@@ -359,5 +359,5 @@ Rappel : `/clear` et une session neuve par bloc. Si la semaine est déjà bien e
   - Ne pas commiter `backups/` (sauvegardes locales, hors dépôt). Commiter `docs/discipline/`, les SQL, les tests.
   - 6 tests en échec hors chantier (catalogue des outils), inchangés.
 - Journal :
-  - 2026-11-30 (suite) · Retours de Kevin après la mise en ligne : décision de sanction réservée au club ou président (éducateur de club en lecture seule, alerte retirée de son accueil) ; bilan fair-play déplacé dans Stats équipe > Discipline (après Ressenti RPE). Poussé (19e49a8). SQL de blocage écrit : `supabase_discipline_decision_club.sql` (+ `_verification`, `_empreinte`, `_ANNULATION_NE_PAS_EXECUTER`). Il remplace 5 règles d'écriture (sd_ajout, sd_modif, sdi_ajout, sdi_modif, adt_ajout) par une nouvelle fonction `secu_discipline_decision` (club ou président, ou éducateur sans club). Forçage de convocation inchangé. Testé sur base jetable : 18/18 (`docs/discipline/banc-test/tests_decision.sql`). **Pas encore appliqué en prod** : sauvegarde, empreinte, application, empreinte, vérification (8 lignes true).
+  - 2026-11-30 (suite) · Retours de Kevin après la mise en ligne : décision de sanction réservée au club ou président (éducateur de club en lecture seule, alerte retirée de son accueil) ; bilan fair-play déplacé dans Stats équipe > Discipline (après Ressenti RPE). Poussé (19e49a8). SQL de blocage écrit : `supabase_discipline_decision_club.sql` (+ `_verification`, `_empreinte`, `_ANNULATION_NE_PAS_EXECUTER`). Il remplace 5 règles d'écriture (sd_ajout, sd_modif, sdi_ajout, sdi_modif, adt_ajout) par une nouvelle fonction `secu_discipline_decision` (club ou président, ou éducateur sans club). Forçage de convocation inchangé. Testé sur base jetable : 18/18 (`docs/discipline/banc-test/tests_decision.sql`). **Appliqué en prod par Kevin le 2026-11-30, vérification 8/8 true.**
   - 2026-11-30 · Sonnet 5.5 · Build ok ; npm test : 574 réussis, 6 échecs hors chantier. Les 7 tables discipline existent en prod. Séparation officiel / interne vérifiée dans le code (les écarts et la charte n'utilisent que `formaterDate` de sanctions.js ; aucune table de sanctions dans leurs composants). Pas de console.log, TODO ni emoji.
