@@ -238,7 +238,7 @@ Rappel : `/clear` et une session neuve par bloc.
 - Journal : 2026-12-01, Sonnet 5.5. Créé `src/lib/competition/bilanClub.js` (agregerClub, pure), `chargerClub.js` (charge poules et classements des équipes), `BilanClub.jsx` (tuiles matchs, V, N, D, buts ; meilleure attaque et défense ; montée ; danger), `EncartBilanClub.jsx` (bilan du dernier week-end), `tests/competitionBilanClub.test.js`. Décision : le « dernier week-end » = matchs joués dans les 3 jours avant le dernier match joué, toutes équipes. DashboardClub : constante `infosCompetition` partagée (équipes, club) entre l'accueil et l'onglet ; encart en lazy sous `import.meta.env.DEV`. Suite : 626 réussis, 6 échecs anciens identiques.
 
 ### Bloc 11 : « Le week-end du club » et export image [IDÉE 2]
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : récapitulatif de tous les résultats du dernier week-end, téléchargeable en PNG pour les réseaux du club.
 - Résultat testable : bouton « Télécharger l'image » qui enregistre un PNG propre (logo du club, couleurs du club, résultats par catégorie).
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
@@ -252,8 +252,8 @@ Rappel : `/clear` et une session neuve par bloc.
   - Export PNG avec `capturer()`, tout sur l'appareil, aucune publication ni envoi.
   - Mention « Données d'exemple » visible tant que la source est l'exemple.
 - Ce que je teste pour valider : télécharger l'image, l'ouvrir sur ton téléphone.
-- Reste à finir :
-- Journal :
+- Reste à finir : je n'ai pas vu l'écran ni téléchargé l'image (pas de navigateur piloté ici) : vérifié par 2 tests automatiques (regroupement par week-end, totaux, liste vide), lint et build ; aucune trace du module dans `dist`. À essayer toi-même avec le club test, onglet Compétition, section « Le week-end du club » sous les statistiques : changer de week-end, télécharger l'image, l'ouvrir sur ton téléphone (contrôler le logo, les couleurs du club, qu'aucune ligne n'est coupée avec beaucoup d'équipes, et la mention « Données d'exemple »). Si le logo du club n'apparaît pas dans l'image, c'est son hébergement (accès CORS) : l'écusson généré prend alors le relais.
+- Journal : 2026-12-01, Sonnet 5.5. Créé `src/lib/competition/weekends.js` (listerWeekends, pure) et `tests/competitionWeekends.test.js`, `WeekendClub.jsx` (aperçu carré, choix du week-end, export PNG 1080 px par `capturer()`, bouton Partager si le téléphone le permet). `agregerClub` ajoute `adversaireNom` à chaque match (sans changer le reste). Branché dans `VueClubCompetition` sous le bilan. Décision : une ou deux colonnes selon le nombre de matchs (plus de 8), fond blanc fixe pour que l'image soit identique en clair et en sombre, résultat écrit en lettre (V, N, D) en plus de la couleur.
 
 ### Bloc 12 : vérification finale et nettoyage
 - Statut : à faire

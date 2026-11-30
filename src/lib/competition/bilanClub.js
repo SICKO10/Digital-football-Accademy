@@ -36,7 +36,8 @@ export function agregerClub(entrees) {
   for (const e of entrees) {
     if (!e?.poule) continue
     const clubId = e.poule.clubConnecteId
-    const matchs = matchsDuClub(e.poule, clubId)
+    const noms = new Map((e.poule.clubs || []).map(c => [c.id, c.nom]))
+    const matchs = matchsDuClub(e.poule, clubId).map(m => ({ ...m, adversaireNom: noms.get(m.adversaireId) || 'Adversaire' }))
     const ligne = e.poule.avecClassement ? (e.lignes || []).find(l => l.clubId === clubId) || null : null
     const objectifs = ligne ? calculerObjectifs(e.poule, e.lignes, clubId) : null
     equipes.push({

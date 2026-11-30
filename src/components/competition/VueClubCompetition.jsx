@@ -10,6 +10,7 @@ import PastilleResultat from '../identite/PastilleResultat'
 import EcussonGenere from './EcussonGenere'
 import EspaceCompetition from './EspaceCompetition'
 import BilanClub from './BilanClub'
+import WeekendClub from './WeekendClub'
 import { chargerEntreesClub } from '../../lib/competition/chargerClub'
 import { agregerClub } from '../../lib/competition/bilanClub'
 import { prochainMatch, resultatPourClub, concerneClubConnecte, heureCourte } from './formatMatch'
@@ -121,6 +122,7 @@ export default function VueClubCompetition({ equipes, club }) {
       </div>
 
       <BilanClub bilan={bilan} />
+      <WeekendClub bilan={bilan} club={club} />
     </div>
   )
 }
