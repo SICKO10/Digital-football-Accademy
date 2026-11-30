@@ -1,0 +1,35 @@
+-- ============================================================================
+-- NE PAS EXÉCUTER sauf décision explicite d'annuler le bloc 8 de la discipline
+-- (PLAN-discipline.md).
+--
+-- Effet : supprime les 4 tables du bloc 8 ET TOUT CE QUI Y A ÉTÉ ENREGISTRÉ
+-- (chartes écrites par les clubs, validations des familles, écarts internes et
+-- commentaires du staff), les 13 fonctions et les 6 déclencheurs.
+-- Ces données ne reviennent pas sans la sauvegarde faite avant.
+-- Aucun objet existant avant le bloc 8 n'est touché (sanctions du bloc 1 comprises).
+--
+-- La première ligne bloque volontairement l'exécution. Pour l'utiliser, il
+-- faudra la supprimer ET décommenter le reste, après une sauvegarde.
+-- ============================================================================
+
+do $$ begin raise exception 'Fichier d''annulation : exécution bloquée volontairement.'; end $$;
+
+-- begin;
+-- drop function if exists public.discipline_mes_ecarts();
+-- drop function if exists public.discipline_mes_chartes();
+-- drop table if exists public.ecarts_internes_commentaire;
+-- drop table if exists public.ecarts_internes;
+-- drop table if exists public.validations_charte;
+-- drop table if exists public.chartes_discipline;
+-- drop function if exists public.ecarts_internes_commentaire_signe();
+-- drop function if exists public.ecarts_internes_avant_modif();
+-- drop function if exists public.ecarts_internes_avant_ajout();
+-- drop function if exists public.validations_charte_avant_ajout();
+-- drop function if exists public.chartes_discipline_avant_modif();
+-- drop function if exists public.chartes_discipline_avant_ajout();
+-- drop function if exists public.secu_ecart_droit(uuid, uuid, uuid, uuid, text, text);
+-- drop function if exists public.discipline_est_mineur(uuid, date);
+-- drop function if exists public.discipline_famille_de(uuid, text);
+-- drop function if exists public.secu_charte_lecture(uuid, uuid);
+-- drop function if exists public.secu_charte_redaction(uuid, uuid);
+-- commit;

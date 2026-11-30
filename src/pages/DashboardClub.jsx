@@ -33,6 +33,13 @@ import CreerCategorie from '../components/categories/CreerCategorie'
 import GrilleConvocations from '../components/categories/GrilleConvocations'
 import ChangerModeCategorie from '../components/categories/ChangerModeCategorie'
 import FicheJoueurCategorie from '../components/categories/FicheJoueurCategorie'
+import BlocDisciplineJoueur from '../components/discipline/BlocDisciplineJoueur'
+import EcartsInternes from '../components/discipline/EcartsInternes'
+import DecisionsASaisir from '../components/discipline/DecisionsASaisir'
+import RegistreDiscipline from '../components/discipline/RegistreDiscipline'
+import BilanFairPlay from '../components/discipline/BilanFairPlay'
+import CharteEditeur from '../components/discipline/CharteEditeur'
+import ValidationsCharte from '../components/discipline/ValidationsCharte'
 const BudgetPrevisionnel = lazy(() => import('../components/club/BudgetPrevisionnel'))
 const BudgetReel = lazy(() => import('../components/club/BudgetReel'))
 const AudienceSponsors = lazy(() => import('../components/club/AudienceSponsors'))
@@ -103,6 +110,7 @@ const IcoTerrain   = () => <svg width="16" height="16" viewBox="0 0 24 24" fill=
 const IcoStar      = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
 const IcoWallet    = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6.5v11M15 9.5c0-1.4-1.5-2.3-3-2.3s-3 .9-3 2.3 1.5 1.8 3 2.3 3 .9 3 2.3-1.5 2.3-3 2.3-3-.9-3-2.3"/></svg>
 const IcoBibliotheque = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+const IcoRegistre  = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
 const IcoBox       = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
 const IcoMegaphone = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l18-5v12L3 13z"/><path d="M11.6 16.8a3 3 0 01-5.8-1.6"/></svg>
 const IcoBuilding  = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 22V12h6v10"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1"/></svg>
@@ -364,6 +372,7 @@ function AlertesClub({ clubId, educateursAcceptes, setActiveCategorie, setActive
   const [alertes, setAlertes] = useState([])
   const [loading, setLoading] = useState(true)
   const [popup, setPopup] = useState(null)
+  const [nbDecisions, setNbDecisions] = useState(0)
 
   useEffect(() => {
     const charger = async () => {
@@ -475,13 +484,15 @@ function AlertesClub({ clubId, educateursAcceptes, setActiveCategorie, setActive
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
         <Etiquette as="p">Alertes & infos</Etiquette>
-        {alertesVisibles.length > 0 && (
-          <span style={{ background: colors.background.raised, color: colors.text.primary, fontFamily: police.titre, fontSize: '15px', fontWeight: 700, fontVariantNumeric: 'tabular-nums', padding: '1px 8px', borderRadius: forme.rayonPastille }}>{alertesVisibles.length}</span>
+        {alertesVisibles.length + nbDecisions > 0 && (
+          <span style={{ background: colors.background.raised, color: colors.text.primary, fontFamily: police.titre, fontSize: '15px', fontWeight: 700, fontVariantNumeric: 'tabular-nums', padding: '1px 8px', borderRadius: forme.rayonPastille }}>{alertesVisibles.length + nbDecisions}</span>
         )}
       </div>
 
+      <DecisionsASaisir onCount={setNbDecisions} />
+
       {alertesVisibles.length === 0 ? (
-        <p style={{ margin: 0, padding: '14px 0', color: colors.text.secondary, fontSize: '13px' }}>Rien à signaler pour le moment.</p>
+        nbDecisions > 0 ? null : <p style={{ margin: 0, padding: '14px 0', color: colors.text.secondary, fontSize: '13px' }}>Rien à signaler pour le moment.</p>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {alertesVisibles.map(a => (
@@ -1137,6 +1148,11 @@ export default function DashboardClub() {
     if (row) return row.can_view
     return voitParDefaut(section, monRole)
   }
+  // Registre discipline : pas de ligne dans la matrice de permissions (elle demanderait
+  // un changement de la base). La base filtre déjà les lignes selon le rôle (secu_discipline_droit) :
+  // ici on choisit seulement qui voit l'entrée de menu.
+  const ROLES_REGISTRE_DISCIPLINE = ['president', 'directeur_sportif', 'responsable_formation', 'responsable_ecole_foot', 'responsable_preformation', 'secretaire', 'tresorier']
+  const peutRegistreDiscipline = ROLES_REGISTRE_DISCIPLINE.includes(monRole)
   const canEditSection = (section) => {
     if (monRole === 'president') return true
     const row = permissionRow(section)
@@ -1209,6 +1225,7 @@ export default function DashboardClub() {
     if (canViewSection('seances')) idsSportif.push('seances')
     if (canViewSection('terrains')) idsSportif.push('terrains')
     if (canViewSection('stages')) idsSportif.push('stages')
+    if (ROLES_REGISTRE_DISCIPLINE.includes(monRole)) idsSportif.push('discipline')
     const idsAdministratif = ['sponsors', 'deplacements', 'profil', 'budget', 'evenements', 'inventaire', 'newsletter', 'taches', 'projet_club_cff4', 'bibliotheque'].filter(canViewSection)
     if (monClubVisible({ peutReglages: canEditSection('mon_club'), estPresident: monRole === 'president', peutStaff: canViewSection('staff'), peutOrganigramme: canViewSection('organigramme') })) idsAdministratif.push('mon_club')
     if (canEditSection('mon_club') || (outils.actif && canViewSection('mes_outils'))) idsAdministratif.push('configuration')
@@ -3350,6 +3367,7 @@ export default function DashboardClub() {
       ...(recrutementActif(club?.email) ? [{ id: 'recrutement', label: t('club_tab_recrutement', lang), Icon: IcoSearch }] : []),
       { id: 'educateurs', label: t('club_tab_educateurs', lang), Icon: IcoUsers, badge: educateursEnAttente.length + nbDemandesSaison },
     ] : []),
+    ...(peutRegistreDiscipline ? [{ id: 'discipline', label: 'Discipline', Icon: IcoRegistre }] : []),
   ].filter(item => outils.menuVisible(item.id)).concat(entreeGroupe('organisation'), entreeGroupe('evenements_sportifs'), canViewSection('bibliotheque') ? [{ id: 'bibliotheque', label: 'Bibliothèque', Icon: IcoBibliotheque }] : [])
   // « Événements & Projets » réunit les événements, les projets et le projet club
   // CFF4 : le menu s'affiche dès que l'un des trois est accessible.
@@ -6598,6 +6616,21 @@ export default function DashboardClub() {
           />
         )}
 
+        {activeTab === 'discipline' && peutRegistreDiscipline && clubId && (
+          <>
+          <RegistreDiscipline clubId={clubId} categories={categories} isMobile={isMobile} />
+          <div style={{ marginTop: 28 }}>
+            <h3 style={{ margin: '0 0 10px', color: colors.text.primary, fontSize: 16, fontWeight: 800 }}>Bilan fair-play</h3>
+            <BilanFairPlay categories={categories} isMobile={isMobile} />
+          </div>
+          <div style={{ marginTop: 28 }}>
+            <h3 style={{ margin: '0 0 10px', color: colors.text.primary, fontSize: 16, fontWeight: 800 }}>Charte du club</h3>
+            {monRole === 'president' && <CharteEditeur clubId={clubId} nomClub={club?.club || ''} peutEditer />}
+            <ValidationsCharte mode="club" clubId={clubId} categories={categories} />
+          </div>
+          </>
+        )}
+
         {activeTab === 'bibliotheque' && canViewSection('bibliotheque') && (
           <BibliothequeClub clubId={clubId} userId={monUserId} peutEditer={canEditSection('bibliotheque')} />
         )}
@@ -7298,6 +7331,8 @@ export default function DashboardClub() {
               )}
 
               <FicheJoueurCategorie ficheId={j.id} />
+              <BlocDisciplineJoueur ficheId={j.id} />
+              <EcartsInternes ficheId={j.id} lectureSeule />
 
               {/* Position points séance par mois */}
               {positionParMois.length > 0 && (

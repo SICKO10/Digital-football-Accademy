@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import { etatCartons } from '../lib/disciplineCartons'
+import { cartonsCompteDansMatch } from '../lib/sanctions'
 import { supabase } from '../supabase'
 import { useColors } from '../lib/theme'
 import { useAlertesMasquees } from '../hooks/useAlertesMasquees'
+import DecisionsASaisir from './discipline/DecisionsASaisir'
 
 // Icônes locales (pas d'emoji, cf. mémoire "no emojis in new UI") — même style
 // que les Ico* déjà présents dans DashboardEducateur.jsx, dupliquées ici plutôt
@@ -52,6 +54,7 @@ export default function AlertesPanel({ educateurId, clubId, joueurs = [], matchs
   const [evenementOuvert, setEvenementOuvert] = useState(null)
   const [tacheOuverte, setTacheOuverte] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [nbDecisions, setNbDecisions] = useState(0)
 
   useEffect(() => {
     const charger = async () => {
@@ -122,7 +125,7 @@ export default function AlertesPanel({ educateurId, clubId, joueurs = [], matchs
   // dans l'historique, seul le calcul écarte ceux dont la période est écoulée.
   const datesJaunesParJoueur = {}
   matchs.forEach(m => (m.stats_match || []).forEach(s => {
-    if (s.carton_jaune && m.date) (datesJaunesParJoueur[s.joueur_id] ||= []).push(m.date)
+    if (s.carton_jaune && m.date && cartonsCompteDansMatch(m.competition)) (datesJaunesParJoueur[s.joueur_id] ||= []).push(m.date)
   }))
   const aujourdHuiIso = new Date().toLocaleDateString('sv-SE')
   const dateCourte = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
@@ -201,6 +204,7 @@ export default function AlertesPanel({ educateurId, clubId, joueurs = [], matchs
     const cat = CATEGORIES.find(c => a.id.startsWith(`${c}_`))
     if (cat) parCategorie[cat] = (parCategorie[cat] || 0) + 1
   })
+  if (nbDecisions > 0) parCategorie.decision_discipline = nbDecisions
   const cleResume = loading ? null : JSON.stringify(parCategorie)
   useEffect(() => {
     if (cleResume === null || !onResume) return
@@ -218,14 +222,16 @@ export default function AlertesPanel({ educateurId, clubId, joueurs = [], matchs
       {!compact && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
           <p style={{ fontWeight: 700, fontSize: '13px', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}><IcoBell /> Alertes & infos</p>
-          {alertes.length > 0 && (
-            <span style={{ background: colors.accent.red, color: '#fff', fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: '20px' }}>{alertes.length}</span>
+          {alertes.length + nbDecisions > 0 && (
+            <span style={{ background: colors.accent.red, color: '#fff', fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: '20px' }}>{alertes.length + nbDecisions}</span>
           )}
         </div>
       )}
 
+      <DecisionsASaisir onCount={setNbDecisions} />
+
       {alertes.length === 0 ? (
-        <p style={{ color: colors.text.disabled, fontSize: '12px', margin: 0 }}>Aucune alerte pour le moment.</p>
+        nbDecisions > 0 ? null : <p style={{ color: colors.text.disabled, fontSize: '12px', margin: 0 }}>Aucune alerte pour le moment.</p>
       ) : (
         <div style={compact
           ? { display: 'flex', flexDirection: 'column', background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: '12px', overflow: 'hidden' }

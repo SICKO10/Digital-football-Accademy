@@ -1,0 +1,33 @@
+-- ============================================================================
+-- NE PAS EXÉCUTER sauf décision explicite d'annuler le bloc 1 de la discipline
+-- (PLAN-discipline.md).
+--
+-- Effet : supprime les 4 tables du bloc 1 ET TOUT CE QUI Y A ÉTÉ ENREGISTRÉ
+-- (sanctions saisies par les clubs, précisions internes, forçages de
+-- convocation, alertes closes), les 11 fonctions et les 5 déclencheurs.
+-- Ces données ne reviennent pas sans la sauvegarde faite avant.
+-- Aucun objet existant avant le chantier n'est touché.
+--
+-- La première ligne bloque volontairement l'exécution. Pour l'utiliser, il
+-- faudra la supprimer ET décommenter le reste, après une sauvegarde.
+-- ============================================================================
+
+do $$ begin raise exception 'Fichier d''annulation : exécution bloquée volontairement.'; end $$;
+
+-- begin;
+-- drop function if exists public.discipline_suspensions(date);
+-- drop function if exists public.discipline_mes_sanctions(date);
+-- drop function if exists public.discipline_etat_sanctions(date);
+-- drop table if exists public.alertes_discipline_traitees;
+-- drop table if exists public.forcages_convocation;
+-- drop table if exists public.sanctions_discipline_interne;
+-- drop function if exists public.discipline_etat_ligne(public.sanctions_discipline, date);
+-- drop table if exists public.sanctions_discipline;
+-- drop function if exists public.alertes_discipline_avant_ajout();
+-- drop function if exists public.forcages_convocation_avant_ajout();
+-- drop function if exists public.sanctions_discipline_interne_signe();
+-- drop function if exists public.sanctions_discipline_avant_modif();
+-- drop function if exists public.sanctions_discipline_avant_ajout();
+-- drop function if exists public.secu_discipline_droit(uuid, uuid, uuid, uuid, text, text);
+-- drop function if exists public.discipline_saison(date);
+-- commit;

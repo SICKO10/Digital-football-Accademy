@@ -15,6 +15,11 @@ import { police } from '../../tokens'
 import { TitreEcran, Icone } from '../identite'
 import { ArrowLeft, TriangleAlert } from 'lucide-react'
 import { FilAriane, Message } from './UiCategories'
+import FenetreForcage from '../discipline/FenetreForcage'
+import {
+  chargerLignesSuspension, chargerForcages, enregistrerForcages, lignesSuspensionJoueur,
+  suspensionsNonForcees, libelleBlocage,
+} from '../../lib/sanctions'
 
 const aujourdhui = () => new Date().toISOString().slice(0, 10)
 
@@ -37,6 +42,14 @@ export default function GrilleConvocations({ categorie, userId, estClub, accentC
   const [envoiEnCours, setEnvoiEnCours] = useState(null)
   const [message, setMessage] = useState(null) // { texte, erreur }
   const [chargement, setChargement] = useState(true)
+  // Discipline (bloc 5) : suspensions à la date du match, forçages déjà notés en
+  // base, forçages confirmés à l'écran et pas encore enregistrés.
+  const [lignesSusp, setLignesSusp] = useState([])
+  const [suspOk, setSuspOk] = useState(true)
+  const [forcesBase, setForcesBase] = useState({}) // { [matchId]: Set(sanction_id) }
+  const [forcages, setForcages] = useState({}) // { [matchId]: { [compte]: { raison, precision } } }
+  const [enAttente, setEnAttente] = useState({}) // { [matchId]: true } : forçage à noter après un échec
+  const [fenetre, setFenetre] = useState(null) // { matchId, joueurs: [{ cle, nom, lignes }], suite }
 
   const libelleCategorie = labelCategorie(categorie.nom)
   const accent = accentColor || colors.accent.green
@@ -88,7 +101,19 @@ export default function GrilleConvocations({ categorie, userId, estClub, accentC
       }
       // Réponse à la date, donnée par le joueur depuis son espace (bloc 6).
       const { data: reponsesDate } = await supabase.from('disponibilites_categorie').select('joueur_id, statut').eq('categorie_id', categorie.id).eq('date', date)
+      // Suspensions évaluées à la date du match convoqué, pas à aujourd'hui. Si la
+      // lecture échoue, l'envoi est bloqué : on ne convoque pas à l'aveugle.
+      let susp = []
+      let forces = {}
+      let discOk = true
+      try {
+        ;[susp, forces] = await Promise.all([chargerLignesSuspension(supabase, date), chargerForcages(supabase, matchIds)])
+      } catch (e) {
+        discOk = false
+        setMessage({ texte: `Suspensions non chargées, envoi bloqué : ${e.message}`, erreur: true })
+      }
       if (annule) return
+      setLignesSusp(susp); setForcesBase(forces); setSuspOk(discOk); setForcages({}); setEnAttente({})
       setSondage(fusionnerSondageDate(indexerSondage(reponses), cols, reponsesDate))
       setColonnes(cols)
       setInitial(depart)
@@ -103,9 +128,36 @@ export default function GrilleConvocations({ categorie, userId, estClub, accentC
   const pagination = paginer(filtres, page)
   const colonnesAffichees = isMobile ? colonnes.slice(colMobile, colMobile + 1) : colonnes
 
+  const joueurDuCompte = (compte) => joueurs?.find(j => j.joueur_id === compte)
+  const nomJoueur = (j) => `${j?.prenom || ''} ${j?.nom || ''}`.trim() || 'Joueur'
+  // Sanctions qui bloquent ce joueur pour ce match (hors forçages déjà notés).
+  const bloquantes = (matchId, j) => suspensionsNonForcees(
+    lignesSuspensionJoueur(lignesSusp, { joueur_id: j.joueur_id, ids: [j.id] }),
+    forcesBase[matchId] || new Set())
+  const forceAEcran = (matchId, compte) => forcages[matchId]?.[compte]
+
   const basculer = (matchId, compte) => {
     setMessage(null)
     const dejaCoche = coches[matchId]?.has(compte)
+    if (!dejaCoche) {
+      const j = joueurDuCompte(compte)
+      const lignes = j ? bloquantes(matchId, j) : []
+      if (lignes.length > 0 && !forceAEcran(matchId, compte)) {
+        const col = colonnes.find(c => c.match_id === matchId)
+        setFenetre({ matchId, titreMatch: col?.libelle, joueurs: [{ cle: compte, nom: nomJoueur(j), lignes }], suite: null })
+        return
+      }
+    } else {
+      setForcages(prev => {
+        if (!prev[matchId]?.[compte]) return prev
+        const { [compte]: _retire, ...reste } = prev[matchId]
+        return { ...prev, [matchId]: reste }
+      })
+    }
+    cocher(matchId, compte, dejaCoche)
+  }
+
+  const cocher = (matchId, compte, dejaCoche) => {
     if (!dejaCoche) {
       const col = colonnes.find(c => c.match_id === matchId)
       const conflit = conflitsJoueur(compte, matchId, colonnes, coches)
@@ -122,19 +174,64 @@ export default function GrilleConvocations({ categorie, userId, estClub, accentC
     })
   }
 
-  const envoyer = async (col) => {
+  // Le forçage confirmé dans la fenêtre : noté à l'écran, enregistré à l'envoi.
+  const confirmerForcage = (choix) => {
+    const f = fenetre
+    setFenetre(null)
+    if (!f) return
+    setForcages(prev => ({ ...prev, [f.matchId]: { ...(prev[f.matchId] || {}), ...choix } }))
+    if (f.suite === 'envoi') {
+      const col = colonnes.find(c => c.match_id === f.matchId)
+      if (col) envoyer(col, choix)
+    } else {
+      f.joueurs.forEach(x => cocher(f.matchId, x.cle, false))
+    }
+  }
+
+  const envoyer = async (col, ajouts) => {
     const selection = coches[col.match_id] || new Set()
+    if (!suspOk) { setMessage({ texte: 'Les suspensions n\'ont pas pu être vérifiées : recharge la page avant d\'envoyer.', erreur: true }); return }
+    const fc = { ...(forcages[col.match_id] || {}), ...(ajouts || {}) }
+    // Un joueur suspendu resté coché (sanction saisie après la convocation) doit
+    // être forcé explicitement ou décoché avant l'envoi.
+    const aConfirmer = [...selection].map(compte => {
+      const j = joueurDuCompte(compte)
+      const lignes = j ? bloquantes(col.match_id, j) : []
+      return lignes.length > 0 && !fc[compte] ? { cle: compte, nom: nomJoueur(j), lignes } : null
+    }).filter(Boolean)
+    if (aConfirmer.length > 0) {
+      setFenetre({ matchId: col.match_id, titreMatch: col.libelle, joueurs: aConfirmer, suite: 'envoi' })
+      return
+    }
     setEnvoiEnCours(col.match_id); setMessage(null)
     const { error } = await supabase.rpc('categories_publier_convocation', {
       p_match_id: col.match_id,
       p_joueur_ids: [...selection],
       p_expire_at: calculerExpirationConvocation(date),
     })
-    setEnvoiEnCours(null)
-    if (error) { setMessage({ texte: `Convocation non envoyée : ${error.message}`, erreur: true }); return }
+    if (error) { setEnvoiEnCours(null); setMessage({ texte: `Convocation non envoyée : ${error.message}`, erreur: true }); return }
     setInitial(prev => ({ ...prev, [col.match_id]: new Set(selection) }))
     setColonnes(prev => prev.map(c => c.match_id === col.match_id ? { ...c, convocation_publiee: true } : c))
-    setMessage({ texte: `Convocation ${col.libelle} publiée : ${selection.size} joueur${selection.size > 1 ? 's' : ''}.`, erreur: false })
+    // Notation des forçages (qui, quand, pourquoi) pour les joueurs encore cochés.
+    const aNoter = []
+    for (const compte of selection) {
+      const choix = fc[compte]
+      const j = joueurDuCompte(compte)
+      if (!choix || !j) continue
+      for (const l of bloquantes(col.match_id, j)) aNoter.push({ sanction_id: l.sanction_id, raison: choix.raison, precision: choix.precision })
+    }
+    try {
+      await enregistrerForcages(supabase, col.match_id, aNoter)
+      setForcesBase(prev => ({ ...prev, [col.match_id]: new Set([...(prev[col.match_id] || []), ...aNoter.map(f => f.sanction_id)]) }))
+      setForcages(prev => ({ ...prev, [col.match_id]: {} }))
+      setEnAttente(prev => ({ ...prev, [col.match_id]: false }))
+      setMessage({ texte: `Convocation ${col.libelle} publiée : ${selection.size} joueur${selection.size > 1 ? 's' : ''}${aNoter.length ? `, dont ${aNoter.length} forçage${aNoter.length > 1 ? 's' : ''} noté${aNoter.length > 1 ? 's' : ''}` : ''}.`, erreur: false })
+    } catch (e) {
+      setForcages(prev => ({ ...prev, [col.match_id]: fc }))
+      setEnAttente(prev => ({ ...prev, [col.match_id]: true }))
+      setMessage({ texte: `Convocation publiée, mais le forçage n'a pas pu être noté (${e.message}). Clique sur « Mettre à jour » pour réessayer.`, erreur: true })
+    }
+    setEnvoiEnCours(null)
   }
 
   const tab = styleTableau(colors)
@@ -203,7 +300,7 @@ export default function GrilleConvocations({ categorie, userId, estClub, accentC
                 {colonnesAffichees.map(c => {
                   const selection = coches[c.match_id] || new Set()
                   const modifiee = colonneModifiee(selection, initial[c.match_id])
-                  const bloque = envoiEnCours === c.match_id || (c.convocation_publiee ? !modifiee : selection.size === 0)
+                  const bloque = !suspOk || envoiEnCours === c.match_id || (c.convocation_publiee ? !modifiee && !enAttente[c.match_id] : selection.size === 0)
                   return (
                     <th key={c.match_id} style={{ ...cellule, textAlign: 'left', verticalAlign: 'top', width: largeurColonne, minWidth: largeurColonne, background: colors.background.surface }}>
                       <p style={{ margin: 0, fontFamily: police.titre, fontSize: '19px', fontWeight: 700, lineHeight: 1.1, letterSpacing: '0.01em', textTransform: 'uppercase', color: colors.text.primary }}>{c.libelle}</p>
@@ -235,6 +332,7 @@ export default function GrilleConvocations({ categorie, userId, estClub, accentC
                 // Coché dans au moins deux colonnes : on signale toutes les colonnes concernées.
                 const cochees = colonnes.filter(c => j.joueur_id && coches[c.match_id]?.has(j.joueur_id))
                 const conflitsDuJoueur = cochees.length > 1 ? cochees : []
+                const suspDuJoueur = lignesSuspensionJoueur(lignesSusp, { joueur_id: j.joueur_id, ids: [j.id] })
                 return (
                   <tr key={j.id}>
                     <td style={{ ...cellule, position: 'sticky', left: 0, zIndex: 1, background: colors.background.surface }}>
@@ -248,6 +346,11 @@ export default function GrilleConvocations({ categorie, userId, estClub, accentC
                               {sond.ton === 'alerte' && <span style={{ color: colors.accent.red, display: 'inline-flex' }}><Icone icone={TriangleAlert} taille={14} /></span>}{sond.texte}
                             </p>
                           )}
+                          {suspDuJoueur.length > 0 && (
+                            <p style={{ margin: '2px 0 0', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700, color: colors.accent.red }}>
+                              <Icone icone={TriangleAlert} taille={14} />{libelleBlocage(suspDuJoueur)}
+                            </p>
+                          )}
                           {texteConflit(conflitsDuJoueur) && (
                             <p style={{ margin: '2px 0 0', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 600, color: colors.text.primary }}>
                               <span style={{ color: colors.accent.orange, display: 'inline-flex' }}><Icone icone={TriangleAlert} taille={14} /></span>{texteConflit(conflitsDuJoueur)}
@@ -259,12 +362,17 @@ export default function GrilleConvocations({ categorie, userId, estClub, accentC
                     {colonnesAffichees.map(c => {
                       const coche = !!j.joueur_id && (coches[c.match_id]?.has(j.joueur_id) || false)
                       const actif = convocable && c.peutEnvoyer
+                      const lignesBloc = j.joueur_id ? bloquantes(c.match_id, j) : []
+                      const suspendu = lignesBloc.length > 0
+                      const force = coche && lignesSuspensionJoueur(lignesSusp, { joueur_id: j.joueur_id, ids: [j.id] }).length > 0 && !suspendu || (coche && !!forceAEcran(c.match_id, j.joueur_id))
                       return (
                         <td key={c.match_id} style={{ ...cellule, textAlign: 'center' }}>
                           <input type="checkbox" checked={coche} disabled={!actif}
-                            aria-label={`${j.prenom} ${j.nom}, ${c.libelle}`}
+                            aria-label={`${j.prenom} ${j.nom}, ${c.libelle}${suspendu ? ', suspendu' : ''}`}
                             onChange={() => basculer(c.match_id, j.joueur_id)}
-                            style={{ width: '18px', height: '18px', accentColor: accent, cursor: actif ? 'pointer' : 'default' }} />
+                            style={{ width: '18px', height: '18px', accentColor: suspendu ? colors.accent.red : accent, cursor: actif ? (suspendu && !coche ? 'not-allowed' : 'pointer') : 'default', opacity: suspendu && !coche ? 0.4 : 1 }} />
+                          {suspendu && coche && <div style={{ fontSize: '11px', fontWeight: 700, color: colors.accent.red }}>À confirmer</div>}
+                          {force && <div style={{ fontSize: '11px', fontWeight: 700, color: colors.accent.orange }}>Forcé</div>}
                         </td>
                       )
                     })}
@@ -287,6 +395,10 @@ export default function GrilleConvocations({ categorie, userId, estClub, accentC
             <button className={CLASSE_BOUTON_SECONDAIRE} onClick={() => setPage(pagination.page + 1)} disabled={pagination.page >= pagination.pages} style={petit}>Suivant</button>
           </div>
         </div>
+      )}
+      {fenetre && (
+        <FenetreForcage joueurs={fenetre.joueurs} titreMatch={fenetre.titreMatch}
+          onConfirmer={confirmerForcage} onAnnuler={() => setFenetre(null)} />
       )}
     </div>
   )

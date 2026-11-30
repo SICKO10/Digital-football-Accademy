@@ -79,6 +79,65 @@ export function InfoRgpdJoueur({ role = 'joueur' }) {
   )
 }
 
+// Mention discipline (bloc 6 de PLAN-discipline.md), repliable, affichée sous l'alerte de suspension.
+// Texte à faire relire par le juriste avant mise en ligne, comme le reste de ce fichier.
+export function InfoRgpdDiscipline({ role = 'joueur' }) {
+  const colors = useColors()
+  const [ouvert, setOuvert] = useState(false)
+  const estParent = role === 'parent'
+  const txt = { color: colors.text.secondary, fontSize: 13, lineHeight: 1.6, margin: '0 0 8px' }
+  return (
+    <div style={{ background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: 12, padding: 12, marginBottom: 12 }}>
+      <button onClick={() => setOuvert(o => !o)} aria-expanded={ouvert}
+        style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'none', border: 'none', cursor: 'pointer', padding: 0, minHeight: 36, textAlign: 'left' }}>
+        <span style={{ color: colors.text.primary, fontSize: 14, fontWeight: 800 }}>{estParent ? 'Les sanctions de votre enfant, qui les voit ?' : 'Ta suspension, qui la voit ?'}</span>
+        <span style={{ color: colors.text.faint, fontSize: 18 }}>{ouvert ? '−' : '+'}</span>
+      </button>
+      {ouvert && (
+        <div style={{ marginTop: 8 }}>
+          <p style={txt}>{estParent
+            ? "Cette information vient de la décision officielle de la commission de discipline, saisie par l'éducateur ou le club. Elle sert à ne pas convoquer votre enfant par erreur."
+            : "Cette information vient de la décision officielle de la commission de discipline, saisie par ton éducateur ou ton club. Elle sert à ne pas te convoquer par erreur."}</p>
+          <p style={txt}>{estParent
+            ? "Seuls l'éducateur, le staff autorisé du club, vous et les autres parents invités par votre enfant peuvent la lire. Elle n'est jamais visible par les coéquipiers, un autre club, un recruteur ou un sponsor."
+            : "Seuls ton éducateur, le staff autorisé de ton club et les parents que tu as invités peuvent la lire. Tes coéquipiers, un autre club, un recruteur ou un sponsor ne la voient jamais."}</p>
+          <p style={{ ...txt, margin: 0 }}>{estParent
+            ? "Une erreur ? Parlez-en au club : en tant que représentant légal, vous pouvez demander la correction de ces données."
+            : "Une erreur ? Parles-en à ton éducateur ou à ton club."} <a href="/confidentialite" style={{ color: colors.accent.blue }}>En savoir plus</a></p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Mention « Vie d'équipe » (bloc 10 de PLAN-discipline.md), repliable.
+// Durée de conservation : l'écart reste lié à la fiche du joueur tant qu'il est dans l'effectif ;
+// si le joueur est retiré de l'effectif, l'écart est gardé sans lien avec son compte. Texte à faire relire par le juriste.
+export function InfoRgpdEcarts({ role = 'joueur' }) {
+  const colors = useColors()
+  const [ouvert, setOuvert] = useState(false)
+  const estParent = role === 'parent'
+  const txt = { color: colors.text.secondary, fontSize: 13, lineHeight: 1.6, margin: '0 0 8px' }
+  return (
+    <div style={{ background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: 12, padding: 12, marginBottom: 12 }}>
+      <button onClick={() => setOuvert(o => !o)} aria-expanded={ouvert}
+        style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'none', border: 'none', cursor: 'pointer', padding: 0, minHeight: 36, textAlign: 'left' }}>
+        <span style={{ color: colors.text.primary, fontSize: 14, fontWeight: 800 }}>{estParent ? 'Vie d\'équipe de votre enfant, qui la voit ?' : 'Vie d\'équipe, qui la voit ?'}</span>
+        <span style={{ color: colors.text.faint, fontSize: 18 }}>{ouvert ? '−' : '+'}</span>
+      </button>
+      {ouvert && (
+        <div style={{ marginTop: 8 }}>
+          <p style={txt}>Ces repères sont notés par l'éducateur pour le suivi de l'équipe (retard, matériel, comportement). Ils sont internes au club et n'ont rien d'une sanction officielle.</p>
+          <p style={txt}>{estParent
+            ? "Seuls l'éducateur, le staff autorisé du club, vous et les autres parents invités par votre enfant peuvent voir la date, le type et la conséquence. Les notes personnelles de l'éducateur ne sont jamais visibles de la famille."
+            : "Seuls ton éducateur, le staff autorisé du club et les parents que tu as invités peuvent voir la date, le type et la conséquence. Les notes personnelles de l'éducateur ne sont jamais visibles de la famille."}</p>
+          <p style={{ ...txt, margin: 0 }}>{estParent ? "Une erreur ? Parlez-en à l'éducateur : en tant que représentant légal, vous pouvez demander la correction de ces données." : 'Une erreur ? Parles-en à ton éducateur.'} <a href="/confidentialite" style={{ color: colors.accent.blue }}>En savoir plus</a></p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // Bouton « Demander une correction » + fenêtre + suivi des demandes déjà envoyées.
 // cible : { evaluation_id } ou { ancienne_fiche_id }
 export function DemandeCorrection({ cible, role = 'joueur', libelle = '' }) {

@@ -106,14 +106,22 @@ import { useDonnerCouleurClub } from '../lib/clubTheme'
 import { ThemeToggleButton } from '../lib/ThemeProvider'
 import { resultatMatch, estCoupe } from '../lib/resultatMatch'
 import { etatCartons } from '../lib/disciplineCartons'
+import { normaliserCompetition } from '../lib/sanctions'
 import { precharger, memoriserVue } from '../lib/prechargement'
 import { regrouperEffectifCommun } from '../lib/categoriesEffectif'
 import { calculerExpirationConvocation } from '../lib/convocations'
 import { chargerCategorieCommune } from '../components/categories/chargerCategorieCommune'
 import BandeauEffectifCommun from '../components/categories/BandeauEffectifCommun'
 import FicheJoueurCategorie from '../components/categories/FicheJoueurCategorie'
+import BlocDisciplineJoueur from '../components/discipline/BlocDisciplineJoueur'
+import EcartsInternes from '../components/discipline/EcartsInternes'
 import GrilleConvocations from '../components/categories/GrilleConvocations'
 import RenfortConvocation from '../components/categories/RenfortConvocation'
+import FenetreForcage from '../components/discipline/FenetreForcage'
+import CharteEditeur from '../components/discipline/CharteEditeur'
+import ValidationsCharte from '../components/discipline/ValidationsCharte'
+import BilanFairPlay from '../components/discipline/BilanFairPlay'
+import { cartonsCompteDansMatch, chargerLignesSuspension, chargerForcages, enregistrerForcages, lignesSuspensionJoueur, suspensionsNonForcees, libelleBlocage } from '../lib/sanctions'
 import { comptesRenforts, lignesFeuilleMatch } from '../lib/categoriesRenfort'
 
 // Fallback des sections/modales lazy ci-dessus — un spinner inline (pas plein
@@ -275,7 +283,8 @@ const COTES_BUT = [
 // déjà un champ à 3 valeurs fixes dans le formulaire de création de match
 // (modalMatchForm : "Championnat" / "Coupe" / "Amical"), comparé ici en
 // minuscule pour rester robuste aux quelques formulaires qui laissent encore
-// ce champ en saisie libre (newMatch, scannerMatchData).
+// ce champ en saisie libre (newMatch ; le scanner de feuille utilise aussi la
+// liste fixe depuis le chantier Discipline).
 const FILTRES_COMPETITION = [
   { id: 'toutes', label: 'Toutes' },
   { id: 'championnat', label: 'Championnat' },
@@ -1953,6 +1962,10 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [renfortsParMatch, setRenfortsParMatch] = useState({}) // { [match_id]: renforts } pour la feuille de match et la notation
   const [convocationForm, setConvocationForm] = useState({ type_terrain: 'Herbe', arbitre_nom: '', notes: '', timeline: [] })
   const [publiantConvocation, setPubliantConvocation] = useState(false)
+  // Discipline (bloc 5) : suspensions à la date du match de la fenêtre, forçages déjà notés, forçages confirmés à l'écran.
+  const [suspConvoc, setSuspConvoc] = useState({ lignes: [], forcees: new Set(), ok: true })
+  const [forcagesConvoc, setForcagesConvoc] = useState({}) // { [joueur_id]: { raison, precision } }
+  const [fenetreForcage, setFenetreForcage] = useState(null) // { joueurs, titreMatch, suite }
   const [sondageSeulConvoques, setSondageSeulConvoques] = useState(false) // ouvert depuis l'accueil : on n'affiche que les joueurs convoqués
   const [scrollVersConvocation, setScrollVersConvocation] = useState(false) // ouverture via le bouton "📢 Convocation" plutôt que "📋 Sondage dispo" → scroll direct à la section
   const convocationSectionRef = useRef(null)
@@ -5631,7 +5644,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       setScannerMatchData({
         date: parsed.date || '',
         adversaire: parsed.equipe_adversaire || '',
-        competition: parsed.competition || '',
+        // Texte lu sur la feuille (« U17 D1 »...) : on ne garde que ce qui désigne
+        // sans doute possible Championnat, Coupe ou Amical, sinon l'éducateur choisit.
+        competition: normaliserCompetition(parsed.competition),
         score_nous: String(scoreNous),
         score_eux: String(scoreAdv),
         domicile: parsed.domicile !== false
@@ -5908,6 +5923,15 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   // formulaire et les cases cochées à l'ouverture de la modale "Sondage dispo".
   const chargerConvocation = async (matchId) => {
     setRenfortsConvoc([])
+    setForcagesConvoc({})
+    setSuspConvoc({ lignes: [], forcees: new Set(), ok: false })
+    try {
+      const { data: mt } = await supabase.from('matchs_equipe').select('date').eq('id', matchId).maybeSingle()
+      const [lignes, forces] = await Promise.all([chargerLignesSuspension(supabase, mt?.date), chargerForcages(supabase, [matchId])])
+      setSuspConvoc({ lignes, forcees: forces[matchId] || new Set(), ok: true })
+    } catch (e) {
+      afficherToast(`Suspensions non vérifiées, publication bloquée : ${e.message}`, 'erreur')
+    }
     const { data: conv } = await supabase.from('convocations').select('*').eq('match_id', matchId).maybeSingle()
     if (!conv) {
       setConvocationExistante(null)
@@ -5935,7 +5959,33 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     setRenfortsConvoc((renforts || []).filter(r => r.convoque))
   }
 
-  const publierConvocation = async (match) => {
+  const confirmerForcageConvoc = (choix, match) => {
+    const f = fenetreForcage
+    setFenetreForcage(null)
+    if (!f) return
+    const tous = { ...forcagesConvoc, ...choix }
+    setForcagesConvoc(tous)
+    if (f.suite === 'publier') publierConvocation(match, tous)
+    else f.joueurs.forEach(x => setConvocationsCoches(prev => ({ ...prev, [joueurs.find(j => j.joueur_id === x.cle)?.id]: true })))
+  }
+
+  const publierConvocation = async (match, forcagesDonnes) => {
+    if (!suspConvoc.ok) { afficherToast('Les suspensions n\'ont pas pu être vérifiées : rouvre la convocation avant de publier.', 'erreur'); return }
+    const fc = forcagesDonnes || forcagesConvoc
+    const comptesPrevus = [...reponsesDispoMatch(match.id)
+      .filter(j => (convocationsCoches[j.id] ?? (j.statut === 'present' || j.statut === 'convoque')) && j.joueur_id)
+      .map(j => j.joueur_id), ...comptesRenforts(renfortsConvoc)]
+    const aConfirmer = [...new Set(comptesPrevus)].map(compte => {
+      const fiche = joueurs.find(x => x.joueur_id === compte)
+      const renfort = renfortsConvoc.find(r => r.joueur_id === compte)
+      const lignes = suspensionsNonForcees(lignesSuspensionJoueur(suspConvoc.lignes, { joueur_id: compte, ids: fiche ? [fiche.id] : [] }), suspConvoc.forcees)
+      const nom = fiche ? `${fiche.prenom} ${fiche.nom}` : renfort ? `${renfort.prenom} ${renfort.nom}` : 'Joueur'
+      return lignes.length > 0 && !fc[compte] ? { cle: compte, nom, lignes } : null
+    }).filter(Boolean)
+    if (aConfirmer.length > 0) {
+      setFenetreForcage({ joueurs: aConfirmer, titreMatch: `${match.adversaire ? `Match contre ${match.adversaire}` : 'Match'}`, suite: 'publier', match })
+      return
+    }
     setPubliantConvocation(true)
     const payload = {
       match_id: match.id,
@@ -5965,8 +6015,25 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     }
 
     setConvocationExistante(conv)
+    // Notation des forçages (qui, quand, pourquoi) pour les joueurs encore convoqués.
+    const aNoter = []
+    for (const compte of joueurIds) {
+      const choix = fc[compte]
+      if (!choix) continue
+      const fiche = joueurs.find(x => x.joueur_id === compte)
+      for (const l of suspensionsNonForcees(lignesSuspensionJoueur(suspConvoc.lignes, { joueur_id: compte, ids: fiche ? [fiche.id] : [] }), suspConvoc.forcees)) {
+        aNoter.push({ sanction_id: l.sanction_id, raison: choix.raison, precision: choix.precision })
+      }
+    }
+    try {
+      await enregistrerForcages(supabase, match.id, aNoter)
+      setSuspConvoc(prev => ({ ...prev, forcees: new Set([...prev.forcees, ...aNoter.map(f => f.sanction_id)]) }))
+      setForcagesConvoc({})
+      afficherToast(`Convocation publiée — ${joueurIds.length} joueur${joueurIds.length > 1 ? 's' : ''}${aNoter.length ? `, dont ${aNoter.length} forçage${aNoter.length > 1 ? 's' : ''} noté${aNoter.length > 1 ? 's' : ''}` : ''}`)
+    } catch (e) {
+      afficherToast(`Convocation publiée, mais le forçage n'a pas pu être noté (${e.message}). Clique à nouveau sur Publier pour réessayer.`, 'erreur')
+    }
     setPubliantConvocation(false)
-    afficherToast(`Convocation publiée — ${joueurIds.length} joueur${joueurIds.length > 1 ? 's' : ''}`)
   }
 
   // sondageEstClos importée de ../lib/sondage — partagée avec DashboardJoueur.jsx
@@ -6704,6 +6771,21 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               </Suspense>
             )}
 
+            {!permissions && userId && (
+              <div style={{ marginBottom: 22 }}>
+                <h3 style={{ margin: '0 0 10px', color: colors.text.primary, fontSize: 16, fontWeight: 800 }}>Bilan fair-play</h3>
+                <BilanFairPlay educateurId={userId} categories={clubCategories} isMobile={isMobile} />
+              </div>
+            )}
+
+            {!permissions && (clubAffilieAccepte || equipeActive) && (
+              <div style={{ marginBottom: 22 }}>
+                <h3 style={{ margin: '0 0 10px', color: colors.text.primary, fontSize: 16, fontWeight: 800 }}>Charte de l'équipe</h3>
+                {!clubAffilieAccepte && <CharteEditeur clubId={null} nomClub={profil?.club || ''} peutEditer />}
+                <ValidationsCharte mode="equipe" clubId={clubAffilieAccepte ? clubAffiliation.club_id : null} joueurs={joueurs} />
+              </div>
+            )}
+
             {(() => {
               // V2 : en-tête avec actions, synthèse de l'effectif (lignes,
               // comptes liés, licenciés), semaine en cartes, groupe compact.
@@ -7046,6 +7128,8 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                       })()}
 
                       <div style={{ marginBottom: '1rem' }}><FicheJoueurCategorie ficheId={j.id} /></div>
+                      <div style={{ marginBottom: '1rem' }}><BlocDisciplineJoueur ficheId={j.id} /></div>
+                      <EcartsInternes ficheId={j.id} />
 
                       {canEdit('effectif') && (
                         <div style={{ display: 'flex', gap: '8px' }}>
@@ -7476,7 +7560,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                   const aujourdHuiIso = new Date().toLocaleDateString('sv-SE')
                   const dateCourteCj = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
                   const cartonsDuJoueur = (jid) => etatCartons(
-                    matchs.filter(m => (m.stats_match || []).some(s => s.joueur_id === jid && s.carton_jaune)).map(m => m.date),
+                    matchs.filter(m => cartonsCompteDansMatch(m.competition) && (m.stats_match || []).some(s => s.joueur_id === jid && s.carton_jaune)).map(m => m.date),
                     aujourdHuiIso,
                   )
                   return (
@@ -8985,14 +9069,26 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '14px', maxHeight: '200px', overflowY: 'auto' }}>
                         {reponses.map(j => {
                           const coche = convocationsCoches[j.id] ?? (j.statut === 'present' || j.statut === 'convoque')
+                          const lignesSusp = j.joueur_id ? suspensionsNonForcees(lignesSuspensionJoueur(suspConvoc.lignes, { joueur_id: j.joueur_id, ids: [j.id] }), suspConvoc.forcees) : []
+                          const suspendu = lignesSusp.length > 0 && !forcagesConvoc[j.joueur_id]
                           return (
-                            <label key={j.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer', padding: '4px 0' }}>
-                              <input type="checkbox" checked={coche} onChange={() => setConvocationsCoches(prev => ({ ...prev, [j.id]: !coche }))} />
+                            <label key={j.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer', padding: '4px 0', flexWrap: 'wrap' }}>
+                              <input type="checkbox" checked={coche} aria-label={`${j.prenom} ${j.nom}${suspendu ? ', suspendu' : ''}`}
+                                style={suspendu && !coche ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
+                                onChange={() => {
+                                  if (!coche && suspendu) { setFenetreForcage({ joueurs: [{ cle: j.joueur_id, nom: `${j.prenom} ${j.nom}`, lignes: lignesSusp }], titreMatch: m.adversaire ? `Match contre ${m.adversaire}` : '', suite: null, match: m }); return }
+                                  setConvocationsCoches(prev => ({ ...prev, [j.id]: !coche }))
+                                }} />
                               {j.prenom} {j.nom}
+                              {suspendu && <span style={{ color: colors.accent.red, fontWeight: 700 }}>{libelleBlocage(lignesSusp)}</span>}
                             </label>
                           )
                         })}
                       </div>
+                      {fenetreForcage && (
+                        <FenetreForcage joueurs={fenetreForcage.joueurs} titreMatch={fenetreForcage.titreMatch}
+                          onConfirmer={(choix) => confirmerForcageConvoc(choix, fenetreForcage.match || m)} onAnnuler={() => setFenetreForcage(null)} />
+                      )}
                       <RenfortConvocation clubCategorieId={m.club_categorie_id} joueursEquipe={joueurs} renforts={renfortsConvoc} onChange={setRenfortsConvoc} />
                       <button className={CLASSE_BOUTON} onClick={copierConvocations} style={stK.btnSolid()} disabled={nomsCoches.length === 0}>
                         Copier la liste ({nomsCoches.length})
@@ -13350,7 +13446,15 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                   <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div><label style={st.label}>{t('ent_date', lang)}</label><input className={CLASSE_CHAMP} style={st.input} type="date" value={scannerMatchData.date} onChange={e => setScannerMatchData(d => ({ ...d, date: e.target.value }))} /></div>
                     <div><label style={st.label}>{t('comp_adversaire', lang)}</label><input className={CLASSE_CHAMP} style={st.input} value={scannerMatchData.adversaire} onChange={e => setScannerMatchData(d => ({ ...d, adversaire: e.target.value }))} /></div>
-                    <div><label style={st.label}>{t('comp_competition', lang)}</label><input className={CLASSE_CHAMP} style={st.input} value={scannerMatchData.competition || ''} onChange={e => setScannerMatchData(d => ({ ...d, competition: e.target.value }))} /></div>
+                    <div>
+                      <label style={st.label}>{t('comp_type_match', lang)}</label>
+                      <select className={CLASSE_CHAMP} style={st.input} value={scannerMatchData.competition || ''} onChange={e => setScannerMatchData(d => ({ ...d, competition: e.target.value }))}>
+                        <option value="">—</option>
+                        <option value="Championnat">{t('comp_type_championnat', lang)}</option>
+                        <option value="Coupe">{t('comp_type_coupe', lang)}</option>
+                        <option value="Amical">{t('comp_type_amical', lang)}</option>
+                      </select>
+                    </div>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <div style={{ flex: 1 }}><label style={st.label}>Score (nous)</label><input className={CLASSE_CHAMP} style={st.input} type="number" value={scannerMatchData.score_nous} onChange={e => setScannerMatchData(d => ({ ...d, score_nous: e.target.value }))} /></div>
                       <div style={{ flex: 1 }}><label style={st.label}>Score (eux)</label><input className={CLASSE_CHAMP} style={st.input} type="number" value={scannerMatchData.score_eux} onChange={e => setScannerMatchData(d => ({ ...d, score_eux: e.target.value }))} /></div>

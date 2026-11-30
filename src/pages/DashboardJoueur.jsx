@@ -1,6 +1,7 @@
 import { demanderSignatureUpload, demanderSignatureImage, ajouterChampsSignes } from '../lib/signatureUpload'
 import { resultatMatch, scoreAffiche } from '../lib/resultatMatch'
 import { etatCartons } from '../lib/disciplineCartons'
+import { cartonsCompteDansMatch, chargerMesSanctions, alertesSuspension } from '../lib/sanctions'
 import { useNavigate } from 'react-router-dom'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { supabase, signOutSafe } from '../supabase'
@@ -45,6 +46,9 @@ import NoteSeanceForm from '../components/NoteSeanceForm'
 import { useLang } from '../hooks/useLang'
 import { t, localeOf } from '../lib/translations'
 import MesEvaluationsJoueur from '../components/MesEvaluationsJoueur'
+import { InfoRgpdDiscipline } from '../components/RgpdJoueur'
+import CharteFamille from '../components/discipline/CharteFamille'
+import EcartsFamille from '../components/discipline/EcartsFamille'
 import { STRIPE_LINKS, stripeUrl } from '../lib/stripeLinks'
 import MesStats from './MesStats'
 import { choisirEquipePrincipale } from '../lib/statsFusion'
@@ -428,6 +432,14 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
   // Mon Équipe (affiliation éducateur)
   const [mesAffiliations, setMesAffiliations] = useState([])
+  // Suspensions officielles du joueur (ou de l'enfant, vue parent) : bloc 6 de PLAN-discipline.md.
+  // Échec de chargement : on n'affiche rien plutôt qu'une fausse information.
+  const [mesSanctions, setMesSanctions] = useState([])
+  useEffect(() => {
+    let actif = true
+    chargerMesSanctions(supabase).then(l => { if (actif) setMesSanctions(l) }).catch(() => { if (actif) setMesSanctions([]) })
+    return () => { actif = false }
+  }, [joueurIdOverride])
   // Widget sondage présence + calendrier (accueil joueur affilié)
   const [widgetProchainEnt, setWidgetProchainEnt] = useState(null)
   const [widgetProchainMatch, setWidgetProchainMatch] = useState(null)
@@ -1375,8 +1387,9 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
     // Dates des matchs où le joueur a reçu un jaune (cumul sur 3 mois, cf. disciplineCartons.js)
     const dateMatchParId = {}
-    matchsEquipe?.forEach(m => { dateMatchParId[m.id] = m.date })
-    const datesJaunes = (matchsMoi || []).filter(m => m.carton_jaune).map(m => dateMatchParId[m.match_id]).filter(Boolean)
+    const compteCartons = {}
+    matchsEquipe?.forEach(m => { dateMatchParId[m.id] = m.date; compteCartons[m.id] = cartonsCompteDansMatch(m.competition) })
+    const datesJaunes = (matchsMoi || []).filter(m => m.carton_jaune && compteCartons[m.match_id] !== false).map(m => dateMatchParId[m.match_id]).filter(Boolean)
 
     // --- Présence par mois (inclut aussi les points de séance du mois) ---
     const byMonth = {}
@@ -2301,10 +2314,20 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
   const matchsHoraireChange = matchsAVenir.filter(m => modifieDepuisCreation(m) && !alertesMasquees.has(`match_horaire_${m.id}_${m.updated_at}`))
   // Cumul de cartons jaunes (3 mois) : une alerte par équipe, qui change d'identifiant
   // quand l'état change pour réapparaître même si l'ancienne a été validée.
+  // Suspension officielle en cours : phrase exacte (« Tu es suspendu. Reste 1 match. »).
+  // Elle remplace l'ancienne alerte « suspension potentielle » de la même équipe.
+  const suspensionsEnCours = alertesSuspension({
+    sanctions: mesSanctions,
+    equipeJoueurIds: mesAffiliations.filter(a => a.statut === 'accepte').map(a => a.equipe_joueur_id),
+    vue: joueurIdOverride ? 'parent' : 'joueur',
+    prochainMatch: [...matchsAVenir].sort((a, b) => String(a.date).localeCompare(String(b.date)))[0] || null,
+  })
+  const alertesSuspensions = suspensionsEnCours.filter(x => !alertesMasquees.has(x.id))
+  const equipesSuspendues = new Set(mesSanctions.filter(x => x.suspendu === true).map(x => x.equipe_joueur_id))
   const alertesCartons = mesAffiliations
     .filter(a => a.statut === 'accepte')
     .map(a => ({ a, e: statsJoueur[a.id]?.etatCartons }))
-    .filter(({ e }) => e && e.etat !== 'aucun')
+    .filter(({ a, e }) => e && e.etat !== 'aucun' && !(e.etat === 'trois' && equipesSuspendues.has(a.equipe_joueur_id)))
     .map(({ a, e }) => ({ ...e, id: `carton_${a.id}_${e.etat}_${e.echeance || e.finLe}` }))
     .filter(c => !alertesMasquees.has(c.id))
 
@@ -2550,6 +2573,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                 matchSemaine={showProchainMatchSemaine ? prochainMatchSemaine : null}
                 matchsHoraireChange={matchsHoraireChange}
                 cartons={alertesCartons}
+                suspensions={alertesSuspensions}
                 masquer={masquerAlerte}
                 onOuvrirOnglet={setOnglet}
                 lang={lang}
@@ -2557,6 +2581,9 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                 lundiCourant={lundiCourant}
                 style={{ marginBottom: spacing['2xl'] }}
               />
+              <CharteFamille />
+              <EcartsFamille role={joueurIdOverride ? 'parent' : 'joueur'} />
+              {suspensionsEnCours.length > 0 && <InfoRgpdDiscipline role={joueurIdOverride ? 'parent' : 'joueur'} />}
 
               {/* Ton éducateur — carte du socle, et l'avatar réel de l'éducateur
                   (composant Avatar) à la place de l'initiale dans un rond. Pas de
@@ -3895,6 +3922,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                     matchSemaine={showProchainMatchSemaine ? prochainMatchSemaine : null}
                     matchsHoraireChange={matchsHoraireChange}
                     cartons={alertesCartons}
+                suspensions={alertesSuspensions}
                     masquer={masquerAlerte}
                     onOuvrirOnglet={setOnglet}
                     lang={lang}
@@ -3902,6 +3930,9 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                     lundiCourant={lundiCourant}
                     style={marge}
                   />
+                  <CharteFamille />
+              <EcartsFamille role={joueurIdOverride ? 'parent' : 'joueur'} />
+              {suspensionsEnCours.length > 0 && <InfoRgpdDiscipline role={joueurIdOverride ? 'parent' : 'joueur'} />}
                   {estAffilieAccueil && (
                     <SeanceAccueil
                       prochainEntrainement={widgetProchainEnt}

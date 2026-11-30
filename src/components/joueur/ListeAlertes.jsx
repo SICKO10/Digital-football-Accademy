@@ -82,6 +82,7 @@ export default function ListeAlertes({
   matchSemaine = null,
   matchsHoraireChange = [],
   cartons = [],
+  suspensions = [],
   masquer,
   onOuvrirOnglet,
   lang = 'fr',
@@ -94,7 +95,7 @@ export default function ListeAlertes({
   const rien =
     !convocation && !equipement && !commentaire && !matchSemaine &&
     rdvDuJour.length === 0 && entrainementsNouveaux.length === 0 &&
-    entrainementsSupprimes.length === 0 && matchsHoraireChange.length === 0 && cartons.length === 0
+    entrainementsSupprimes.length === 0 && matchsHoraireChange.length === 0 && cartons.length === 0 && suspensions.length === 0
   if (rien) return null
 
   const jourLong = d => new Date(`${d}T12:00:00`).toLocaleDateString(localeOf(lang), { weekday: 'long', day: 'numeric', month: 'long' })
@@ -103,6 +104,12 @@ export default function ListeAlertes({
   return (
     <Carte niveau="discret" isMobile={isMobile} style={{ display: 'flex', flexDirection: 'column', gap: spacing.md, ...style }}>
       <TitreSection style={{ margin: 0 }}>Alertes</TitreSection>
+
+      {suspensions.map(x => (
+        <LigneAlerte key={x.id} couleur={colors.accent.red} onValider={() => masquer(x.id)} detail={x.detail}>
+          {x.texte}
+        </LigneAlerte>
+      ))}
 
       {cartons.map(c => (
         <LigneAlerte

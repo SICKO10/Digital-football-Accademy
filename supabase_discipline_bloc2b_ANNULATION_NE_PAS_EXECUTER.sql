@@ -1,0 +1,65 @@
+-- ============================================================================
+-- NE PAS EXÉCUTER sauf décision explicite d'annuler le bloc 2b de la discipline
+-- (PLAN-discipline.md).
+--
+-- Effet : remet la règle de purge du bloc 1, qui lit stats_match_joueur (copie
+-- partielle de la feuille). C'est l'ancienne règle, connue pour purger à tort
+-- quand une seule ligne de feuille a été copiée. Aucune donnée n'est effacée :
+-- seule la fonction interne discipline_etat_ligne change.
+--
+-- La première ligne bloque volontairement l'exécution. Pour l'utiliser, il
+-- faudra la supprimer ET décommenter le reste.
+-- ============================================================================
+
+do $$ begin raise exception 'Fichier d''annulation : exécution bloquée volontairement.'; end $$;
+
+-- create or replace function public.discipline_etat_ligne(
+--   s public.sanctions_discipline, p_date date,
+--   out matchs_purges integer, out matchs_restants integer,
+--   out matchs_a_preciser integer, out matchs_sans_feuille integer,
+--   out suspendu boolean, out terminee boolean)
+-- language plpgsql
+-- stable
+-- security definer
+-- set search_path to ''
+-- as $$
+-- begin
+--   select count(*) filter (where x.officiel and x.feuille and not x.present),
+--          count(*) filter (where not x.officiel and x.comp <> 'amical' and not x.present),
+--          count(*) filter (where x.officiel and not x.feuille)
+--     into matchs_purges, matchs_a_preciser, matchs_sans_feuille
+--     from (
+--       select lower(btrim(coalesce(m.competition, ''))) as comp,
+--              lower(btrim(coalesce(m.competition, ''))) in ('championnat', 'coupe') as officiel,
+--              exists (select 1 from public.stats_match_joueur st where st.match_id = m.id) as feuille,
+--              exists (select 1 from public.stats_match_joueur st
+--                       where st.match_id = m.id
+--                         and (st.joueur_id = s.equipe_joueur_id or st.joueur_id = s.joueur_id)) as present
+--         from public.matchs_equipe m
+--        where ((s.club_categorie_id is not null and m.club_categorie_id = s.club_categorie_id)
+--               or (s.club_categorie_id is null and s.educateur_id is not null
+--                   and m.educateur_id = s.educateur_id and m.club_categorie_id is null))
+--          and m.date >= s.date_effet
+--          and m.date <= current_date
+--          and m.score_nous is not null
+--          and m.score_eux is not null
+--     ) x;
+-- 
+--   -- Joueur plus relié à rien : impossible de savoir s'il était sur la feuille.
+--   if s.equipe_joueur_id is null and s.joueur_id is null then
+--     matchs_purges := 0;
+--   end if;
+-- 
+--   matchs_restants := case when s.nb_matchs_fermes is null then null
+--                           else greatest(s.nb_matchs_fermes - matchs_purges - s.correction_matchs, 0) end;
+--   suspendu := s.statut = 'active'
+--               and coalesce(p_date, current_date) >= s.date_effet
+--               and ((matchs_restants is not null and matchs_restants > 0)
+--                    or (s.date_fin is not null and coalesce(p_date, current_date) <= s.date_fin));
+--   terminee := s.statut = 'active'
+--               and coalesce(matchs_restants, 0) = 0
+--               and (s.date_fin is null or coalesce(p_date, current_date) > s.date_fin);
+-- end;
+-- $$;
+-- 
+-- revoke all on function public.discipline_etat_ligne(public.sanctions_discipline, date) from public, anon, authenticated;
