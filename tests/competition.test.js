@@ -13,7 +13,9 @@ test('la source active par défaut est la source exemple', () => {
 })
 
 test('chaque fonction de l\'interface répond (asynchrone) sur la source exemple', async () => {
-  assert.deepEqual(await getCompetitionsEquipe({ id: 'e1', categorie: 'U13' }), [])
+  const comps = await getCompetitionsEquipe({ id: 'e1', categorie: 'U13' })
+  assert.equal(comps.length, 1)
+  assert.deepEqual(await getCompetitionsEquipe({ id: 'e1', categorie: 'Inconnue' }), [])
   assert.deepEqual(await getClassement('p1'), { poule: null, lignes: [] })
   assert.deepEqual(await getCalendrier('p1'), { poule: null, journees: [] })
   assert.equal(await getMatch('m1'), null)

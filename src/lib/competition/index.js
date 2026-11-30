@@ -4,16 +4,21 @@
 // District) passera par le réseau.
 //
 // ── Forme des objets ──────────────────────────────────────────────────
-// Equipe (entrée)  { id, nom, categorie, clubId }
+// Equipe (entrée)  { id, nom, categorie, clubId,
+//                    club?: { nom, ville?, couleurs?: [c1, c2], logoUrl? } }
+//                  club sert à la source exemple pour garder le vrai nom et logo.
+//                  Catégorie inconnue : getCompetitionsEquipe renvoie [].
+//                  clubConnecteId dans Poule = id du club de l'équipe connectée.
 // Competition      { id, libelle, organisateur, saison, phases: [Phase] }
 //                  libelle ex. « District, Départemental 2, Poule B »
 // Phase            { id, libelle, poules: [Poule] }
 // Poule            { id, libelle, competitionId, avecClassement: bool,
 //                    nbEquipes, nbJournees, journeesJouees,
-//                    placesMontee, placesRelegation,
+//                    placesMontee, placesRelegation, clubConnecteId,
 //                    clubs: [Club], journees: [Journee] }
 // Journee          { numero, date (ISO, week-end), matchs: [Match] }
-// Match            { id, pouleId, journee, date, lieu: { nom, domicile: bool },
+// Match            { id, pouleId, journee, date (ISO local, ex. 2026-11-14T15:00:00),
+//                    lieu: { nom, domicile: bool (true = le club connecté reçoit) },
 //                    domicileId, exterieurId,
 //                    score: { domicile, exterieur } | null (match à venir),
 //                    statut: 'joue' | 'a_venir' }

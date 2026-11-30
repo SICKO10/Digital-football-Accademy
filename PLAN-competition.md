@@ -54,7 +54,7 @@ Rappel : `/clear` et une session neuve par bloc.
 - Journal : 2026-11-30, Sonnet 5.5. Commit 7c404d4 (brief + plan). Créé `src/lib/competition/index.js` (6 fonctions asynchrones, `definirSource`, `sourceCourante`, formes d'objets en en-tête), `sourceExemple.js` (vide, branchée), `tests/competition.test.js` (4 tests, tous verts). Suite complète : 581 réussis, 6 échecs préexistants (identiques avant mon travail).
 
 ### Bloc 1 : données d'exemple
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : générer, pour chaque équipe réelle du club connecté, une poule réaliste et stable.
 - Résultat testable : un test affiche le calendrier complet d'une poule U13 (22 journées, 10 jouées, chaque équipe joue une fois par journée, aller et retour).
 - Modèle : sonnet · Effort : high · Coût estimé : moyen
@@ -69,8 +69,8 @@ Rappel : `/clear` et une session neuve par bloc.
   - Scores crédibles selon un niveau caché par équipe ; plateaux U7 à U11 sans classement.
   - Le club connecté garde son vrai nom et son logo ; libellé de compétition du type « District, Départemental 2, Poule B ».
 - Ce que je teste pour valider : Claude montre un extrait du calendrier généré ; vérifier que les noms d'adversaires ne correspondent à aucun club que tu connais.
-- Reste à finir :
-- Journal :
+- Reste à finir : les noms de clubs et de villes sont inventés mais je ne peux pas garantir qu'aucun ne ressemble à un vrai petit club : à parcourir toi-même (`src/lib/competition/adversairesExemple.json`). Les dates suivent le jour (le dernier week-end joué est toujours celui qui vient de passer), les scores restent identiques. Le classement et les statistiques restent vides jusqu'au bloc 2.
+- Journal : 2026-11-30, Sonnet 5.5. Créé `adversairesExemple.json` (60 clubs fictifs), `generateur.js` (hasard à graine, calendrier aller-retour en méthode du cercle, scores selon un niveau caché, libellés, stades fictifs), `sourceExemple.js` branchée (getCompetitionsEquipe, getCalendrier, getMatch, getClub réels ; getClassement et getStatsPoule renvoient la poule sans calcul). Écart : la forme d'entrée `equipe` reçoit un champ optionnel `club` (nom, ville, couleurs, logo) et la poule un `clubConnecteId`, documentés dans `index.js`. Anomalie trouvée par les tests puis corrigée : la première version de la rotation donnait 11 matchs d'affilée à domicile à certaines équipes (maintenant 2 maximum). Plateaux U7 à U11 : 6 équipes, 10 journées dont 5 jouées. Tests : 16 nouveaux (`tests/competitionExemple.test.js`) ; suite complète 597 réussis, 6 échecs anciens identiques. Vérifié aussi que Vite empaquette bien le module et son JSON.
 
 ### Bloc 2 : calculs (classement, forme, statistiques, objectifs)
 - Statut : à faire

@@ -1,0 +1,542 @@
+[
+ {
+  "id": "ex-adv-01",
+  "nom": "AS Valmeraie",
+  "ville": "Valmeraie",
+  "couleurs": [
+   "#c62828",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-02",
+  "nom": "AC Rocheval",
+  "ville": "Rocheval",
+  "couleurs": [
+   "#7f1d1d",
+   "#eab308"
+  ]
+ },
+ {
+  "id": "ex-adv-03",
+  "nom": "AJ Trévenac",
+  "ville": "Trévenac",
+  "couleurs": [
+   "#c2185b",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-04",
+  "nom": "FC Ormelière",
+  "ville": "Ormelière",
+  "couleurs": [
+   "#f9a825",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-05",
+  "nom": "JS Chaudrelle",
+  "ville": "Chaudrelle",
+  "couleurs": [
+   "#b71c1c",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-06",
+  "nom": "Stade Mourvaux",
+  "ville": "Mourvaux",
+  "couleurs": [
+   "#ad1457",
+   "#fce4ec"
+  ]
+ },
+ {
+  "id": "ex-adv-07",
+  "nom": "US Brandelles",
+  "ville": "Brandelles",
+  "couleurs": [
+   "#7f1d1d",
+   "#eab308"
+  ]
+ },
+ {
+  "id": "ex-adv-08",
+  "nom": "Racing Pontelaye",
+  "ville": "Pontelaye",
+  "couleurs": [
+   "#c2185b",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-09",
+  "nom": "AS Verdanges",
+  "ville": "Verdanges",
+  "couleurs": [
+   "#f9a825",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-10",
+  "nom": "SC Sauvelande",
+  "ville": "Sauvelande",
+  "couleurs": [
+   "#b71c1c",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-11",
+  "nom": "CS Marcelaine",
+  "ville": "Marcelaine",
+  "couleurs": [
+   "#ad1457",
+   "#fce4ec"
+  ]
+ },
+ {
+  "id": "ex-adv-12",
+  "nom": "FC Lissandre",
+  "ville": "Lissandre",
+  "couleurs": [
+   "#6a1b9a",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-13",
+  "nom": "Olympique Corvaline",
+  "ville": "Corvaline",
+  "couleurs": [
+   "#c2185b",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-14",
+  "nom": "Étoile Sportive Hautvalon",
+  "ville": "Hautvalon",
+  "couleurs": [
+   "#f9a825",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-15",
+  "nom": "US Beaurenne",
+  "ville": "Beaurenne",
+  "couleurs": [
+   "#b71c1c",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-16",
+  "nom": "ES Quintelles",
+  "ville": "Quintelles",
+  "couleurs": [
+   "#ad1457",
+   "#fce4ec"
+  ]
+ },
+ {
+  "id": "ex-adv-17",
+  "nom": "Entente Aubelaine",
+  "ville": "Aubelaine",
+  "couleurs": [
+   "#6a1b9a",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-18",
+  "nom": "SC Tourmenac",
+  "ville": "Tourmenac",
+  "couleurs": [
+   "#00838f",
+   "#0d2c54"
+  ]
+ },
+ {
+  "id": "ex-adv-19",
+  "nom": "AC Fontelaye",
+  "ville": "Fontelaye",
+  "couleurs": [
+   "#f9a825",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-20",
+  "nom": "AJ Mérivelle",
+  "ville": "Mérivelle",
+  "couleurs": [
+   "#b71c1c",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-21",
+  "nom": "Olympique Dornavieille",
+  "ville": "Dornavieille",
+  "couleurs": [
+   "#ad1457",
+   "#fce4ec"
+  ]
+ },
+ {
+  "id": "ex-adv-22",
+  "nom": "JS Saint-Orvenne",
+  "ville": "Saint-Orvenne",
+  "couleurs": [
+   "#6a1b9a",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-23",
+  "nom": "Stade Clairmontel",
+  "ville": "Clairmontel",
+  "couleurs": [
+   "#00838f",
+   "#0d2c54"
+  ]
+ },
+ {
+  "id": "ex-adv-24",
+  "nom": "ES Vauclerance",
+  "ville": "Vauclerance",
+  "couleurs": [
+   "#2e7d32",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-25",
+  "nom": "Racing Eslavaux",
+  "ville": "Eslavaux",
+  "couleurs": [
+   "#b71c1c",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-26",
+  "nom": "AS Lamberval",
+  "ville": "Lamberval",
+  "couleurs": [
+   "#ad1457",
+   "#fce4ec"
+  ]
+ },
+ {
+  "id": "ex-adv-27",
+  "nom": "AC Pierrefarge",
+  "ville": "Pierrefarge",
+  "couleurs": [
+   "#6a1b9a",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-28",
+  "nom": "CS Gaudrelles",
+  "ville": "Gaudrelles",
+  "couleurs": [
+   "#00838f",
+   "#0d2c54"
+  ]
+ },
+ {
+  "id": "ex-adv-29",
+  "nom": "FC Montorvain",
+  "ville": "Montorvain",
+  "couleurs": [
+   "#2e7d32",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-30",
+  "nom": "JS Roquemartel",
+  "ville": "Roquemartel",
+  "couleurs": [
+   "#212121",
+   "#fafafa"
+  ]
+ },
+ {
+  "id": "ex-adv-31",
+  "nom": "Étoile Sportive Salvanche",
+  "ville": "Salvanche",
+  "couleurs": [
+   "#ad1457",
+   "#fce4ec"
+  ]
+ },
+ {
+  "id": "ex-adv-32",
+  "nom": "US Treillevaux",
+  "ville": "Treillevaux",
+  "couleurs": [
+   "#6a1b9a",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-33",
+  "nom": "Racing Orbelière",
+  "ville": "Orbelière",
+  "couleurs": [
+   "#00838f",
+   "#0d2c54"
+  ]
+ },
+ {
+  "id": "ex-adv-34",
+  "nom": "Entente Cantevenne",
+  "ville": "Cantevenne",
+  "couleurs": [
+   "#2e7d32",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-35",
+  "nom": "SC Bréauvelle",
+  "ville": "Bréauvelle",
+  "couleurs": [
+   "#212121",
+   "#fafafa"
+  ]
+ },
+ {
+  "id": "ex-adv-36",
+  "nom": "CS Hérondelle",
+  "ville": "Hérondelle",
+  "couleurs": [
+   "#455a64",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-37",
+  "nom": "AJ Mauferrand",
+  "ville": "Mauferrand",
+  "couleurs": [
+   "#6a1b9a",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-38",
+  "nom": "Olympique Lunéval",
+  "ville": "Lunéval",
+  "couleurs": [
+   "#00838f",
+   "#0d2c54"
+  ]
+ },
+ {
+  "id": "ex-adv-39",
+  "nom": "Étoile Sportive Courvenay",
+  "ville": "Courvenay",
+  "couleurs": [
+   "#2e7d32",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-40",
+  "nom": "Stade Argelande",
+  "ville": "Argelande",
+  "couleurs": [
+   "#212121",
+   "#fafafa"
+  ]
+ },
+ {
+  "id": "ex-adv-41",
+  "nom": "ES Vignesol",
+  "ville": "Vignesol",
+  "couleurs": [
+   "#455a64",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-42",
+  "nom": "Entente Plessanges",
+  "ville": "Plessanges",
+  "couleurs": [
+   "#ef6c00",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-43",
+  "nom": "AS Tavernelle",
+  "ville": "Tavernelle",
+  "couleurs": [
+   "#00838f",
+   "#0d2c54"
+  ]
+ },
+ {
+  "id": "ex-adv-44",
+  "nom": "AC Rochemoray",
+  "ville": "Rochemoray",
+  "couleurs": [
+   "#2e7d32",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-45",
+  "nom": "AJ Belmontaise",
+  "ville": "Belmontaise",
+  "couleurs": [
+   "#212121",
+   "#fafafa"
+  ]
+ },
+ {
+  "id": "ex-adv-46",
+  "nom": "FC Sorbelaye",
+  "ville": "Sorbelaye",
+  "couleurs": [
+   "#455a64",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-47",
+  "nom": "JS Villeroncé",
+  "ville": "Villeroncé",
+  "couleurs": [
+   "#ef6c00",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-48",
+  "nom": "Stade Pradelune",
+  "ville": "Pradelune",
+  "couleurs": [
+   "#0d47a1",
+   "#fbc02d"
+  ]
+ },
+ {
+  "id": "ex-adv-49",
+  "nom": "US Ambrelles",
+  "ville": "Ambrelles",
+  "couleurs": [
+   "#2e7d32",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-50",
+  "nom": "Racing Chênevaux",
+  "ville": "Chênevaux",
+  "couleurs": [
+   "#212121",
+   "#fafafa"
+  ]
+ },
+ {
+  "id": "ex-adv-51",
+  "nom": "AS Marbrelle",
+  "ville": "Marbrelle",
+  "couleurs": [
+   "#455a64",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-52",
+  "nom": "SC Ferrandine",
+  "ville": "Ferrandine",
+  "couleurs": [
+   "#ef6c00",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-53",
+  "nom": "CS Estrelande",
+  "ville": "Estrelande",
+  "couleurs": [
+   "#0d47a1",
+   "#fbc02d"
+  ]
+ },
+ {
+  "id": "ex-adv-54",
+  "nom": "FC Gravenoir",
+  "ville": "Gravenoir",
+  "couleurs": [
+   "#1565c0",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-55",
+  "nom": "Olympique Saulvenne",
+  "ville": "Saulvenne",
+  "couleurs": [
+   "#212121",
+   "#fafafa"
+  ]
+ },
+ {
+  "id": "ex-adv-56",
+  "nom": "Étoile Sportive Cormoranges",
+  "ville": "Cormoranges",
+  "couleurs": [
+   "#455a64",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-57",
+  "nom": "US Ludrelle",
+  "ville": "Ludrelle",
+  "couleurs": [
+   "#ef6c00",
+   "#212121"
+  ]
+ },
+ {
+  "id": "ex-adv-58",
+  "nom": "ES Montagrelle",
+  "ville": "Montagrelle",
+  "couleurs": [
+   "#0d47a1",
+   "#fbc02d"
+  ]
+ },
+ {
+  "id": "ex-adv-59",
+  "nom": "Entente Valcoralie",
+  "ville": "Valcoralie",
+  "couleurs": [
+   "#1565c0",
+   "#ffffff"
+  ]
+ },
+ {
+  "id": "ex-adv-60",
+  "nom": "SC Hautebrune",
+  "ville": "Hautebrune",
+  "couleurs": [
+   "#0288d1",
+   "#ffffff"
+  ]
+ }
+]
