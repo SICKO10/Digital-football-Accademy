@@ -132,7 +132,7 @@ Rappel : `/clear` et une session neuve par bloc.
 
 
 ### Bloc 5 : fiche club adverse
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : depuis le classement ou un match, ouvrir la fiche de l'adversaire.
 - Résultat testable : fiche avec position, forme, attaque, défense, bilan domicile / extérieur, derniers résultats.
 - Modèle : sonnet · Effort : medium · Coût estimé : faible
@@ -145,8 +145,8 @@ Rappel : `/clear` et une session neuve par bloc.
   - Accès depuis une ligne du classement et depuis la fiche match.
   - Comparaison simple avec ton équipe (buts marqués et encaissés par match).
 - Ce que je teste pour valider : ouvrir la fiche du premier, du dernier et du prochain adversaire.
-- Reste à finir :
-- Journal :
+- Reste à finir : je n'ai pas cliqué en vrai dans le dashboard connecté ni vu la fiche à l'écran : les calculs sont vérifiés par un test jetable (premier, dernier, ton équipe), l'affichage par lint et build seulement. À essayer toi-même. Sur téléphone, l'accès se fait en dépliant la ligne du classement puis « Voir la fiche du club ». Pas de fiche en plateaux (U7 à U11), faute de classement. La comparaison porte sur rang, points et buts par match.
+- Journal : 2026-11-30, Sonnet 5.5. Créé `FicheClubAdverse.jsx` (position, forme, attaque, défense, domicile / extérieur, 5 derniers résultats, comparaison avec ton équipe) alimentée par getStatsPoule et les calculs purs. Accès : nom du club cliquable au classement (ordinateur), bouton dans la ligne dépliée (téléphone), bouton « Fiche du club » sous chaque adversaire dans la fiche match. Retour contextuel (au match ou au classement). Écart : getClub non utilisé, la poule contient déjà les infos du club. Lint propre, build de production sans le module.
 
 ### Bloc 6 : statistiques de l'équipe et courbe de saison [IDÉE 3]
 - Statut : à faire

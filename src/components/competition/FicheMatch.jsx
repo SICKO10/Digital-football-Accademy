@@ -10,7 +10,7 @@ import { dateLongue, heureCourte, resultatPourClub } from './formatMatch'
 
 // Fiche d'un match : score ou horaire, lieu, journée, confrontations de la saison
 // entre les deux clubs. onRetour referme la fiche (le parent garde la journée affichée).
-export default function FicheMatch({ poule, matchId, competition, onRetour }) {
+export default function FicheMatch({ poule, matchId, competition, onRetour, onOuvrirClub }) {
   const colors = useColors()
   const carte = styleCarte(colors)
   const [match, setMatch] = useState(undefined) // undefined = chargement, null = introuvable
@@ -47,6 +47,9 @@ export default function FicheMatch({ poule, matchId, competition, onRetour }) {
       <span style={{ fontFamily: police.titre, fontWeight: 700, fontSize: '17px', color: colors.text.primary, overflowWrap: 'anywhere' }}>{club?.nom}</span>
       {club && !club.estClubConnecte && club.ville && <span style={{ ...texte, fontSize: '12px' }}>{club.ville}</span>}
       {club?.estClubConnecte && <EtiquetteStatut couleur={colors.accent.blue}>Ton équipe</EtiquetteStatut>}
+      {club && !club.estClubConnecte && onOuvrirClub && poule.avecClassement && (
+        <button type="button" className="df-bouton df-bouton-secondaire" onClick={() => onOuvrirClub(club.id)}>Fiche du club</button>
+      )}
     </div>
   )
 

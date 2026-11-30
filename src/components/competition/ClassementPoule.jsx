@@ -8,7 +8,7 @@ import EcussonGenere from './EcussonGenere'
 
 // Tableau de classement d'une poule. Sur téléphone, les colonnes secondaires
 // (G, N, P, BP, BC, forme) se replient : un appui sur la ligne les déplie.
-export default function ClassementPoule({ poule, lignes }) {
+export default function ClassementPoule({ poule, lignes, onOuvrirClub }) {
   const colors = useColors()
   const mobile = useIsMobileOrTablet()
   const tab = styleTableau(colors)
@@ -68,7 +68,10 @@ export default function ClassementPoule({ poule, lignes }) {
                     <td style={{ ...cel, fontWeight: moi ? 700 : 500, minWidth: 0 }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                         <EcussonGenere nom={l.nom} couleurs={club?.couleurs} logoUrl={club?.logoUrl} taille={26} />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: mobile ? 'normal' : 'nowrap' }}>{l.nom}</span>
+                        {mobile || !onOuvrirClub
+                          ? <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: mobile ? 'normal' : 'nowrap' }}>{l.nom}</span>
+                          : <button type="button" onClick={() => onOuvrirClub(l.clubId)} title={`Voir la fiche de ${l.nom}`}
+                              style={{ all: 'unset', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'underline', textDecorationColor: colors.border.subtle, textUnderlineOffset: '3px' }}>{l.nom}</button>}
                       </span>
                     </td>
                     <td style={celChiffre}>{l.J}</td>
@@ -101,6 +104,10 @@ export default function ClassementPoule({ poule, lignes }) {
                         <span style={{ display: 'inline-flex', gap: '3px', marginTop: '8px' }}>
                           {l.forme.map((r, i) => <PastilleResultat key={i} resultat={r} taille={22} />)}
                         </span>
+                        {onOuvrirClub && (
+                          <button type="button" className="df-bouton df-bouton-secondaire" style={{ display: 'block', marginTop: '10px' }}
+                            onClick={(e) => { e.stopPropagation(); onOuvrirClub(l.clubId) }}>Voir la fiche du club</button>
+                        )}
                       </td>
                     </tr>
                   )}

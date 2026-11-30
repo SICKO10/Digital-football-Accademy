@@ -11,6 +11,7 @@ import EcussonGenere from './EcussonGenere'
 import ClassementPoule from './ClassementPoule'
 import CalendrierPoule from './CalendrierPoule'
 import FicheMatch from './FicheMatch'
+import FicheClubAdverse from './FicheClubAdverse'
 
 // Espace Compétition du dashboard éducateur (maquette locale, données d'exemple).
 // equipes : [{ id, nom }] ; club : { nom, ville, couleurs, logoUrl } du club connecté.
@@ -23,6 +24,7 @@ export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
   const [sousOnglet, setSousOnglet] = useState('classement')
   const [journee, setJournee] = useState(null) // journée affichée au calendrier
   const [matchOuvert, setMatchOuvert] = useState(null)
+  const [clubOuvert, setClubOuvert] = useState(null) // fiche club ouverte (par-dessus le classement ou un match)
   const [etat, setEtat] = useState({ chargement: true })
   const equipe = equipes.find(e => e.id === equipeId) || equipes[0] || null
   const categorie = categorieDepuisNomEquipe(equipe?.nom)
@@ -44,6 +46,7 @@ export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
         if (!annule) {
           setJournee(premiereJourneeAVenir(calendrier.journees))
           setMatchOuvert(null)
+          setClubOuvert(null)
           if (!classement.poule.avecClassement) setSousOnglet('calendrier')
         }
         if (!annule) setEtat({ chargement: false, competition, poule: classement.poule, lignes: classement.lignes, journees: calendrier.journees })
@@ -106,7 +109,7 @@ export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
             </div>
           </div>
 
-          {!matchOuvert && (
+          {!matchOuvert && !clubOuvert && (
             <div className="df-onglets" role="tablist" aria-label="Compétition de l'équipe">
               {SOUS_ONGLETS.map(o => (
                 <button key={o.cle} type="button" role="tab" aria-selected={sousOnglet === o.cle} className="df-onglet" onClick={() => setSousOnglet(o.cle)}>{o.libelle}</button>
@@ -114,18 +117,24 @@ export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
             </div>
           )}
 
-          {matchOuvert && (
-            <FicheMatch poule={etat.poule} matchId={matchOuvert} competition={etat.competition} onRetour={() => setMatchOuvert(null)} />
+          {clubOuvert && (
+            <FicheClubAdverse poule={etat.poule} clubId={clubOuvert} onRetour={() => setClubOuvert(null)}
+              libelleRetour={matchOuvert ? 'Retour au match' : 'Retour au classement'} />
           )}
 
-          {!matchOuvert && sousOnglet === 'calendrier' && (
+          {matchOuvert && !clubOuvert && (
+            <FicheMatch poule={etat.poule} matchId={matchOuvert} competition={etat.competition}
+              onRetour={() => setMatchOuvert(null)} onOuvrirClub={setClubOuvert} />
+          )}
+
+          {!matchOuvert && !clubOuvert && sousOnglet === 'calendrier' && (
             <CalendrierPoule poule={etat.poule} journees={etat.journees} journee={journee}
               onChangerJournee={setJournee} onOuvrirMatch={setMatchOuvert} />
           )}
 
-          {!matchOuvert && sousOnglet === 'classement' && etat.poule.avecClassement && <ClassementPoule poule={etat.poule} lignes={etat.lignes} />}
+          {!matchOuvert && !clubOuvert && sousOnglet === 'classement' && etat.poule.avecClassement && <ClassementPoule poule={etat.poule} lignes={etat.lignes} onOuvrirClub={setClubOuvert} />}
 
-          {!matchOuvert && sousOnglet === 'classement' && !etat.poule.avecClassement && (
+          {!matchOuvert && !clubOuvert && sousOnglet === 'classement' && !etat.poule.avecClassement && (
             <PlateauxSansClassement categorie={categorie} journees={etat.journees} poule={etat.poule} />
           )}
         </>
