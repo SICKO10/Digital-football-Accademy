@@ -92,7 +92,7 @@ Rappel : `/clear` et une session neuve par bloc.
 - Journal : 2026-11-30, Sonnet 5.5. Créé `src/lib/competition/calculs.js` (fonctions pures : classement avec départage points, différence, buts marqués puis ordre alphabétique ; forme sur 5 ; rang journée par journée ; séries ; bilan domicile/extérieur et moyennes ; confrontations ; objectifs montée et maintien avec états assuré / impossible / certain par calcul mathématique ; statistiques complètes). Branché dans `getClassement` et `getStatsPoule` de `sourceExemple.js` (plateaux : vide, pas de classement). Fonctions pures réexportées par `index.js` pour les écrans qui ont déjà une poule. Écart : le classement ajoute `nom` et `estClubConnecte` à chaque ligne, pour éviter une recherche côté écran. Tests : 16 nouveaux (`tests/competitionCalculs.test.js`), dont un classement de 4 équipes calculé à la main ; un ancien test du bloc 1 (classement « vide jusqu'au bloc 2 ») mis à jour. Suite complète : 613 réussis, 6 échecs anciens identiques ; build Vite OK. Deux attendus de mes tests étaient faux au départ (erreur de calcul à la main, pas de code) et ont été corrigés après revérification.
 
 ### Bloc 3 : onglet Compétition éducateur et classement
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : premier écran visible : l'onglet « Compétition » du dashboard éducateur avec le classement.
 - Résultat testable : en local, onglet visible, classement de la poule, ton équipe mise en avant, mention « Données d'exemple ».
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
@@ -108,8 +108,9 @@ Rappel : `/clear` et une session neuve par bloc.
   - Tableau de classement lisible sur téléphone (colonnes secondaires repliées), couleurs du club, pas d'emojis, bandeau « Données d'exemple ».
   - Plateaux U7 à U11 : message clair « pas de classement en plateaux », bascule sur le calendrier.
 - Ce que je teste pour valider : éducateur test, onglet Compétition, classement U13 C, sur ordinateur et en vue téléphone.
-- Reste à finir :
-- Journal :
+- Reste à finir : l'appui sur une ligne du classement en vue téléphone (dépliage G, N, P, buts, forme) est écrit mais je ne l'ai pas cliqué en vrai (captures sans clic) : à essayer toi-même. Les sous-onglets Calendrier et Statistiques n'existent pas encore (blocs 4 et 6) : seul « Classement » est affiché, pas de bouton mort. Pour les plateaux U7 à U11, la « bascule sur le calendrier » est remplacée par la liste des rencontres jouées de l'équipe ; le vrai calendrier arrive au bloc 4. Capture faite sur une page de test temporaire (supprimée) : la vérification dans le vrai dashboard avec le compte éducateur reste à ton essai.
+- Journal : 2026-11-30, Sonnet 5.5. Créé `src/components/competition/` (EspaceCompetition, ClassementPoule, EcussonGenere), `src/lib/competition/categorie.js` (nom d'équipe « U13 C » vers catégorie), `src/lib/initialesClub.js` (extrait de EcussonClub, qui l'importe maintenant). Écart de décision : le dashboard avait déjà un menu « Compétition » (Causerie, Résultats, Classement manuel, Calendrier), donc au lieu d'un nouvel onglet j'ai ajouté un sous-onglet « Ma poule » à la fin de ce menu, visible seulement en local (`import.meta.env.DEV`, vérifié : le build de production ne contient pas le module). Trois lignes de branchement dans DashboardEducateur.jsx, rien d'autre touché. Décision du bloc 2 : le niveau caché du club connecté est maintenant tiré dans la partie médiane (0,35 à 0,65) pour qu'il ne finisse plus dernier (U13 d'exemple : 6e sur 12). Ton équipe en bleu, zones de montée en vert et de relégation en rouge, bandeau « Données d'exemple ». Un éducateur sans équipe de club utilise la catégorie de son profil. Tests : 2 nouveaux (`tests/competitionCategorie.test.js`), suite 615 réussis, 6 échecs anciens identiques ; lint du dashboard : 27 problèmes avant et après, aucun ajouté ; build OK.
+
 
 ### Bloc 4 : calendrier, résultats et fiche match
 - Statut : à faire

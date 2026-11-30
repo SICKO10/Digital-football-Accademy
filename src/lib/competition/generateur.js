@@ -198,7 +198,10 @@ export function genererPoule(equipe, maintenant = new Date()) {
   const forces = new Map()
   for (const club of clubs) {
     const r = aleatoire(`${semence}|niveau|${club.id}`)
-    const niveau = (r() + r()) / 2 // plutôt au milieu, rarement extrême
+    const tire = (r() + r()) / 2 // plutôt au milieu, rarement extrême
+    // Le club connecté reste dans la partie médiane du tableau : une maquette
+    // où ton équipe finit toujours dernière serait peu parlante.
+    const niveau = club.estClubConnecte ? 0.35 + 0.3 * tire : tire
     forces.set(club.id, {
       attaque: Math.exp((niveau - 0.5) * 1.1 + (r() - 0.5) * 0.3),
       defense: Math.exp(-(niveau - 0.5) * 1.1 + (r() - 0.5) * 0.3), // plus petit = meilleure défense

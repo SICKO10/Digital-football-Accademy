@@ -53,6 +53,9 @@ import { calculerMoyennes } from '../lib/statsRecrutement'
 const SondageSemaine = lazy(() => import('../components/SondageSemaine'))
 const StatsEquipe = lazy(() => import('../components/StatsEquipe'))
 const NotationMatch = lazy(() => import('../components/NotationMatch'))
+// Module Compétition (maquette locale, données d'exemple) : absent du site en ligne,
+// le code n'est même pas inclus dans la version de production.
+const EspaceCompetition = import.meta.env.DEV ? lazy(() => import('../components/competition/EspaceCompetition')) : null
 import TerrainsLiberesWidget from '../components/TerrainsLiberesWidget'
 import DeplacementsAssignesWidget from '../components/DeplacementsAssignesWidget'
 import AnnoncesClubWidget from '../components/AnnoncesClubWidget'
@@ -8487,10 +8490,27 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
             {/* Sous-onglets */}
             <div className="df-onglets" role="tablist" aria-label={t('comp_competition', lang)} style={{ ...coqueVars(colors), marginBottom: '20px' }}>
               {/* Icônes au trait à la place des emojis (même style que la navigation). */}
-              {[['causerie', IcoMicro, t('nav_causerie', lang)], ['resultats', IcoBallon, t('comp_resultats', lang)], ['classement', IcoTrophy, t('comp_classement', lang)], ['calendrier', IcoCalendar, t('comp_calendrier', lang)]].map(([k, Ico, label]) => (
+              {[['causerie', IcoMicro, t('nav_causerie', lang)], ['resultats', IcoBallon, t('comp_resultats', lang)], ['classement', IcoTrophy, t('comp_classement', lang)], ['calendrier', IcoCalendar, t('comp_calendrier', lang)], ...(EspaceCompetition ? [['poule', IcoTrophy, 'Ma poule']] : [])].map(([k, Ico, label]) => (
                 <button key={k} type="button" role="tab" aria-selected={competitionSubTab === k} className="df-onglet" onClick={() => setCompetitionSubTab(k)} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><Ico />{label}</button>
               ))}
             </div>
+
+            {/* ── Ma poule (maquette, local uniquement) ── */}
+            {EspaceCompetition && competitionSubTab === 'poule' && (
+              <Suspense fallback={<SectionLoader />}>
+                <EspaceCompetition
+                  equipes={mesEquipes.length > 0 ? mesEquipes.map(e => ({ id: e.id, nom: e.nom })) : (profilEdu?.categorie ? [{ id: userId, nom: profilEdu.categorie }] : [])}
+                  equipeActiveId={equipeActive?.id || null}
+                  club={{
+                    id: clubAffiliation?.club_id || undefined,
+                    nom: clubAffiliation?.club?.club || profil?.club || undefined,
+                    ville: clubAffiliation?.club?.ville || undefined,
+                    couleurs: clubAffiliation?.club?.couleur_principale && clubAffiliation?.club?.couleur_secondaire ? [clubAffiliation.club.couleur_principale, clubAffiliation.club.couleur_secondaire] : undefined,
+                    logoUrl: clubAffiliation?.club?.avatar_url || undefined,
+                  }}
+                />
+              </Suspense>
+            )}
 
             {/* ── Causerie ── */}
             {competitionSubTab === 'causerie' && (
