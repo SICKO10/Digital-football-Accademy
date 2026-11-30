@@ -202,7 +202,7 @@ Rappel : `/clear` et une session neuve par bloc.
 - Journal : 2026-12-01, Sonnet 5.5. Créé `src/lib/competition/preparation.js` (fonction pure) et `tests/competitionPreparation.test.js`. CauserieAvantMatch : deux props optionnelles `preparation` et `onPreparationLue` ; sans elles rien ne change. La forme de l'adversaire est écrite en première « clé du match » (pas de nouvelle colonne en base), le résultat de l'aller dans « Match aller ». Boutons ajoutés dans EncartCompetition, CalendrierPoule, FicheMatch ; branchement dans DashboardEducateur (état `preparationMatch`, ouvre Matchs > Causerie sur une nouvelle fiche).
 
 ### Bloc 9 : dashboard club, vue de toutes les équipes
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : onglet « Compétition » du dashboard club : une carte par équipe, filtres par catégorie, entrée dans le détail.
 - Résultat testable : club test, toutes les équipes en cartes (catégorie, rang, dernier résultat, prochain match), filtre U13 à Seniors et féminines, clic vers le même détail que l'éducateur.
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
@@ -216,11 +216,11 @@ Rappel : `/clear` et une session neuve par bloc.
   - Ouverture du détail (EspaceCompetition) en lecture seule pour tout le staff club ; pas de bouton « Préparer ce match » côté club.
   - Onglet branché en lazy et seulement en local.
 - Ce que je teste pour valider : club test, filtrer U13, ouvrir une équipe, revenir à la vue d'ensemble.
-- Reste à finir :
-- Journal :
+- Reste à finir : je n'ai pas vu l'écran ni cliqué dans le dashboard club connecté : vérifié par lint, build, et un test jetable (supprimé) des données des cartes (U13 C, U9 A, Seniors A, U15 Féminin : rang, dernier résultat et prochain match trouvés ; nom illisible : carte explicative). Build de production contrôlé : aucune trace du module dans `dist`. À essayer toi-même avec le club test, en clair et en sombre, ordinateur et téléphone. Le menu « Compétition » du club apparaît seulement en local, sous « Stat équipe », et suit le droit « sportif » (pas de réglage d'outil propre : maquette).
+- Journal : 2026-12-01, Sonnet 5.5. Créé `VueClubCompetition.jsx` : grille de cartes (nom, catégorie, rang et points ou « Plateaux », dernier résultat avec pastille, prochain match avec écusson), filtres par catégorie présentes dans le club, clic = EspaceCompetition de cette équipe sans `onPreparer` (donc sans « Préparer ce match ») et bouton « Retour à toutes les équipes ». Équipes lues dans `categories` de DashboardClub (table club_categories, aucune nouvelle requête). Entrée de menu `competition_poule` et écran ajoutés dans DashboardClub, en lazy et sous `import.meta.env.DEV`.
 
 ### Bloc 10 : statistiques club et encart accueil club
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : bilan global du club et équipes à surveiller, plus un encart sur l'accueil club.
 - Résultat testable : victoires, nuls, défaites de toutes les équipes, meilleure attaque, meilleure défense, équipes en course pour la montée ou en danger.
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
@@ -234,8 +234,8 @@ Rappel : `/clear` et une session neuve par bloc.
   - « En course pour la montée » et « En danger » d'après les places de la poule (pas d'opinion inventée).
   - Petit encart sur l'accueil du dashboard club (bilan du dernier week-end), local seulement.
 - Ce que je teste pour valider : les chiffres du bilan correspondent à la somme des cartes équipes.
-- Reste à finir :
-- Journal :
+- Reste à finir : je n'ai pas vu l'écran ni cliqué dans le dashboard club connecté : vérifié par 4 tests automatiques (le bilan est la somme des équipes, meilleures attaque et défense, week-end, club vide), lint et build ; aucune trace du module dans `dist`. À essayer toi-même avec le club test : onglet Compétition (section « Statistiques du club » sous les cartes) et accueil club (encart sous les chiffres clés, un clic mène à l'onglet), en clair et en sombre, ordinateur et téléphone. « En course pour la montée » = montée assurée, dans les places ou encore atteignable ; « En danger » = zone de relégation ou relégation certaine (calcul, aucune opinion). Les 6 échecs anciens (tarifs) restent hors périmètre.
+- Journal : 2026-12-01, Sonnet 5.5. Créé `src/lib/competition/bilanClub.js` (agregerClub, pure), `chargerClub.js` (charge poules et classements des équipes), `BilanClub.jsx` (tuiles matchs, V, N, D, buts ; meilleure attaque et défense ; montée ; danger), `EncartBilanClub.jsx` (bilan du dernier week-end), `tests/competitionBilanClub.test.js`. Décision : le « dernier week-end » = matchs joués dans les 3 jours avant le dernier match joué, toutes équipes. DashboardClub : constante `infosCompetition` partagée (équipes, club) entre l'accueil et l'onglet ; encart en lazy sous `import.meta.env.DEV`. Suite : 626 réussis, 6 échecs anciens identiques.
 
 ### Bloc 11 : « Le week-end du club » et export image [IDÉE 2]
 - Statut : à faire

@@ -43,6 +43,9 @@ import ValidationsCharte from '../components/discipline/ValidationsCharte'
 const BudgetPrevisionnel = lazy(() => import('../components/club/BudgetPrevisionnel'))
 const BudgetReel = lazy(() => import('../components/club/BudgetReel'))
 const AudienceSponsors = lazy(() => import('../components/club/AudienceSponsors'))
+// Maquette Compétition : seulement en local, le code n'est pas inclus dans le site en ligne.
+const VueClubCompetition = import.meta.env.DEV ? lazy(() => import('../components/competition/VueClubCompetition')) : null
+const EncartBilanClub = import.meta.env.DEV ? lazy(() => import('../components/competition/EncartBilanClub')) : null
 import BoutonTutoriel from '../components/tutoriels/BoutonTutoriel'
 import { TutorielClub, PAGES_TUTORIEL_CLUB } from '../components/tutoriels/TutorielsClub'
 import { tutorielDejaVu, marquerTutorielVu, useTutorielsVus } from '../lib/tutoriels'
@@ -533,7 +536,7 @@ function AlertesClub({ clubId, educateursAcceptes, setActiveCategorie, setActive
   )
 }
 
-function AccueilClub({ clubId, categories, educateursAcceptes, educateursEnAttente, joueursClub, matchsClub, evenementsClub, setActiveCategorie, setActiveTab, lang, isMobile, couleurPrincipale = colors.accent.green, email, peutVoir = () => true, slogan = '', imageFond = null, imageLogo = null }) {
+function AccueilClub({ clubId, categories, educateursAcceptes, educateursEnAttente, joueursClub, matchsClub, evenementsClub, setActiveCategorie, setActiveTab, lang, isMobile, couleurPrincipale = colors.accent.green, email, peutVoir = () => true, slogan = '', imageFond = null, imageLogo = null, competition = null }) {
   const colors = useColors()
   const aujourdHui = new Date().toISOString().split('T')[0]
 
@@ -689,6 +692,13 @@ function AccueilClub({ clubId, categories, educateursAcceptes, educateursEnAtten
         <CarteChiffre etiquette={t('club_tab_educateurs', lang)} valeur={nbEducateurs} detail={nbEnAttente > 0 ? `${nbEnAttente} en attente` : (nbEducateurs > 1 ? t('club_educateur_affilie_plur', lang) : t('club_educateur_affilie_sing', lang))} alerte={nbEnAttente > 0} />
         <CarteChiffre etiquette="Matchs cette semaine" valeur={matchsSemaine.length} detail={`${matchsSemaine.filter(m => m.domicile).length} à domicile`} />
       </div>
+
+      {/* Bilan du dernier week-end (maquette Compétition, local uniquement) */}
+      {EncartBilanClub && competition && (
+        <Suspense fallback={null}>
+          <EncartBilanClub equipes={competition.equipes} club={competition.club} onOuvrir={competition.onOuvrir} />
+        </Suspense>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0,1.8fr) minmax(0,1fr)', gap: '16px', alignItems: 'start' }}>
         {/* Colonne principale */}
@@ -3362,6 +3372,7 @@ export default function DashboardClub() {
     ...(canViewSection('sportif') ? [
       { id: 'categories', label: t('club_tab_categories', lang), Icon: IcoClipboard },
       { id: 'classements', label: t('club_tab_classements', lang), Icon: IcoTrophy },
+      ...(VueClubCompetition ? [{ id: 'competition_poule', label: 'Compétition', Icon: IcoTrophy }] : []),
       { id: 'planning', label: 'Planning', Icon: IcoCalendar },
       { id: 'projet_sportif', label: 'Projet Sportif', Icon: IcoStar },
       ...(recrutementActif(club?.email) ? [{ id: 'recrutement', label: t('club_tab_recrutement', lang), Icon: IcoSearch }] : []),
@@ -3407,6 +3418,18 @@ export default function DashboardClub() {
   const etapesConfiguration = etapesConfigurationVisibles(droitsConfiguration)
   const configAffichee = etapesConfiguration.includes(configEtape) ? configEtape : etapesConfiguration[0]
   // Éducateurs au-delà des places du forfait (nouveau modèle) : bandeau pour ceux qui gèrent la configuration.
+  // Maquette Compétition (local uniquement) : même équipes et même club pour l'accueil et l'onglet.
+  const infosCompetition = import.meta.env.DEV ? {
+    equipes: categories.map(c => ({ id: c.id, nom: c.nom })),
+    club: {
+      id: clubId || undefined,
+      nom: club?.club || undefined,
+      ville: club?.ville || undefined,
+      couleurs: club?.couleur_principale && club?.couleur_secondaire ? [club.couleur_principale, club.couleur_secondaire] : undefined,
+      logoUrl: club?.avatar_url || undefined,
+    },
+    onOuvrir: () => { setActiveCategorie('sportif'); setActiveTab('competition_poule') },
+  } : null
   const bandeauPlaces = modeleOutilsClub && configurationVisible(droitsConfiguration) ? (
     <BandeauPlaces nbEducateurs={new Set(educateursAcceptes.map(e => e.educateur_id)).size} places={club.quota_equipes}
       forfaitActif={!!(club.abonnement_actif && club.palier)} club={club.club} isMobile={isMobile}
@@ -4084,6 +4107,7 @@ export default function DashboardClub() {
             slogan={club?.slogan || ''}
             imageFond={club?.image_fond_url || null}
             imageLogo={club?.image_hero_url || null}
+            competition={infosCompetition}
           />
         )}
         {activeTab === 'accueil' && clubId && monUserId && clubId === monUserId && (
@@ -4348,6 +4372,13 @@ export default function DashboardClub() {
         )}
 
         {/* ── TOURNOIS ── */}
+        {/* ── Compétition (maquette, local uniquement) ── */}
+        {VueClubCompetition && activeTab === 'competition_poule' && canViewSection('sportif') && (
+          <Suspense fallback={null}>
+            <VueClubCompetition equipes={infosCompetition.equipes} club={infosCompetition.club} />
+          </Suspense>
+        )}
+
         {activeTab === 'tournoi' && canViewSection('sportif') && (
           <TournoiClub clubId={clubId} categories={categories} readOnly={!canEditSection('sportif')} userId={moi?.id} />
         )}
