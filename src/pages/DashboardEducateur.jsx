@@ -65,7 +65,6 @@ const ProjetSportifEducateur = lazy(() => import('../components/ProjetSportifEdu
 const ProjetClubCFF4 = lazy(() => import('../components/ProjetClubCFF4'))
 const FicheEvaluationJoueur = lazy(() => import('../components/FicheEvaluationRouteur'))
 const SeanceTests = lazy(() => import('../components/SeanceTests'))
-const BoutonImprimerEvaluation = lazy(() => import('../components/ImprimerEvaluation'))
 const ModeleEvaluationClub = lazy(() => import('../components/club/ModeleEvaluationClub'))
 const RgpdEvaluationsStaff = lazy(() => import('../components/club/RgpdEvaluationsStaff'))
 const ConditionsEvaluation = lazy(() => import('../components/club/ConditionsEvaluation'))
@@ -10343,15 +10342,8 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '13px', color: colors.text.secondary }}><strong style={{ ...styleChiffreHeros(colors, 20), verticalAlign: 'baseline' }}>{nbEvalues}</strong> / {joueurs.length} joueurs évalués</span>
                       <Jauge libelle={null} legende={false} hauteur={6} style={{ flex: '0 1 220px' }} segments={[{ libelle: 'Évalués', valeur: nbEvalues }, { libelle: 'À évaluer', valeur: joueurs.length - nbEvalues }]} />
-                      <span style={{ marginLeft: 'auto' }}>
-                        <Suspense fallback={null}>
-                          <BoutonImprimerEvaluation mode="equipe" educateurId={userId} joueurs={joueurs}
-                            equipeNom={equipeActive ? `${labelCategorie(equipeActive.nom)} ${equipeActive.equipe || ''}`.trim() : ''}
-                            libelle="Imprimer le tableau" style={{ minHeight: 44, borderRadius: 10 }} />
-                        </Suspense>
-                      </span>
                       <button type="button" onClick={() => setSeanceTestsOuverte(true)}
-                        style={{ marginLeft: 0, minHeight: 44, padding: '10px 18px', borderRadius: 10, border: `1px solid ${colors.border.default}`, background: colors.background.surface, color: colors.text.primary, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+                        style={{ marginLeft: 'auto', minHeight: 44, padding: '10px 18px', borderRadius: 10, border: `1px solid ${colors.border.default}`, background: colors.background.surface, color: colors.text.primary, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
                         Séance de tests
                       </button>
                     </div>

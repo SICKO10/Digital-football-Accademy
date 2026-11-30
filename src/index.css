@@ -363,61 +363,58 @@ input[type="date"] {
   .plan-a4-pied { margin-top: 18px; font-size: 9px; color: #888; text-align: right; }
 }
 
-/* ── Fiche d'évaluation imprimable (ImprimerEvaluation.jsx) ─────────────────
-   Montée dans <body> (#eval-print) seulement pendant l'impression ; papier
-   blanc, couleurs fixes. Fiche d'un joueur : A4 portrait ; tableau d'équipe : A4 paysage. */
+/* ── Fiche d'évaluation (ImprimerEvaluation.jsx) ─────────────────────────────
+   Les styles de la fiche valent à l'écran (aperçu) et au papier : papier blanc,
+   couleurs fixes, A4 portrait. Au papier, la fiche est montée dans <body>
+   (#eval-print) et le reste de la page est caché. */
 #eval-print { display: none; }
 @page ev-portrait { size: A4 portrait; margin: 10mm; }
-@page ev-paysage { size: A4 landscape; margin: 8mm; }
+.ev-apercu-feuille { width: 794px; margin: 0 auto; background: #fff; padding: 38px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); border-radius: 4px; }
+.ev-doc { color: #16161A; background: #fff; font-family: 'Barlow', sans-serif; box-sizing: border-box; }
+.ev-doc *, .ev-doc *::before, .ev-doc *::after { box-sizing: border-box; }
+.ev-portrait { page: ev-portrait; width: 100%; font-size: 11px; }
+.ev-entete { position: relative; display: flex; align-items: center; gap: 16px; padding: 16px 20px 18px; border-radius: 10px; overflow: hidden; }
+.ev-liseret { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; }
+.ev-logo { width: 54px; height: 54px; object-fit: contain; border-radius: 10px; background: #fff; padding: 4px; flex-shrink: 0; }
+.ev-kicker { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 2.5px; }
+.ev-titre { font-size: 26px; font-weight: 800; text-transform: uppercase; line-height: 1.05; margin-top: 3px; letter-spacing: 0.3px; }
+.ev-sous { font-size: 11px; opacity: 0.9; margin-top: 5px; }
+.ev-identite { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.ev-champ { border: 1px solid #d6d9e0; border-radius: 8px; padding: 5px 9px 4px; min-height: 40px; background: #f7f8fa; }
+.ev-champ-large { grid-column: span 2; }
+.ev-champ span { display: block; font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px; color: #6b7280; }
+.ev-champ b { display: block; margin-top: 3px; font-size: 13px; font-weight: 700; min-height: 14px; }
+.ev-legende { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 12px 0 2px; font-size: 10px; color: #374151; }
+.ev-legende-titre { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px; color: #6b7280; margin-right: 2px; }
+.ev-puce { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 3px; border: 1px solid #d6d9e0; border-radius: 999px; background: #fff; font-weight: 600; }
+.ev-puce b { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #16161A; color: #fff; font-size: 9px; }
+.ev-brouillon { margin-left: auto; font-weight: 800; color: #b45309; }
+.ev-pilier { margin-top: 12px; border: 1.5px solid #cbd0d8; border-radius: 10px; overflow: hidden; }
+.ev-pilier h4 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 6px 12px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.4px; border-bottom: 1.5px solid #999; break-after: avoid; }
+.ev-moyenne { padding: 2px 9px; border-radius: 999px; color: #fff; font-size: 9.5px; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.ev-ligne { padding: 5px 12px; border-bottom: 1px solid #e5e7eb; break-inside: avoid; }
+.ev-ligne:nth-child(even) { background: #f9fafb; }
+.ev-ligne:last-child { border-bottom: none; }
+.ev-ligne-haut { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.ev-libelle { flex: 1; min-width: 0; font-size: 11.5px; line-height: 1.3; }
+.ev-libelle i { margin-left: 6px; font-size: 8px; font-weight: 800; text-transform: uppercase; color: #6b7280; font-style: normal; border: 1px solid #d6d9e0; border-radius: 4px; padding: 0 4px; }
+.ev-libelle small { display: block; font-size: 9px; color: #6b7280; margin-top: 1px; }
+.ev-controle { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.ev-case { width: 22px; height: 22px; border: 1.5px solid #1f2937; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #6b7280; background: #fff; }
+.ev-case-pleine { background: #16161A; color: #fff; }
+.ev-oui-non { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; }
+.ev-test { gap: 6px; font-size: 11px; }
+.ev-trait { display: inline-block; width: 70px; border-bottom: 1px solid #1f2937; height: 14px; }
+.ev-objectif { font-size: 9px; color: #6b7280; }
+.ev-lignes { margin-top: 2px; }
+.ev-lignes span { display: block; height: 19px; border-bottom: 1px dotted #9ca3af; }
+.ev-texte { margin: 3px 0 0; font-size: 11px; line-height: 1.45; white-space: pre-wrap; }
+.ev-bas { margin-top: 14px; display: grid; gap: 8px; break-inside: avoid; }
+.ev-zone { border: 1.5px solid #cbd0d8; border-radius: 10px; padding: 7px 12px 6px; }
+.ev-zone-titre { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px; color: #6b7280; }
+.ev-pied { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 6px; border-top: 1px solid #e5e7eb; font-size: 9px; color: #6b7280; }
 @media print {
   body:has(> #eval-print) > *:not(#eval-print) { display: none !important; }
-  body > #eval-print { display: block !important; background: #fff; color: #16161A; font-family: 'Barlow', sans-serif; }
-  #eval-print, #eval-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .ev-portrait { page: ev-portrait; width: 100%; font-size: 11px; }
-  .ev-paysage { page: ev-paysage; width: 100%; font-size: 10px; }
-  .ev-paysage .ev-entete { padding: 6px 14px; }
-  .ev-paysage .ev-titre { font-size: 18px; }
-  .ev-entete { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-radius: 6px; }
-  .ev-logo { width: 48px; height: 48px; object-fit: contain; border-radius: 6px; background: #fff; padding: 3px; }
-  .ev-kicker { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; }
-  .ev-titre { font-size: 22px; font-weight: 800; text-transform: uppercase; line-height: 1.1; margin-top: 2px; }
-  .ev-sous { font-size: 11px; opacity: 0.9; margin-top: 3px; }
-  .ev-identite { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 14px; margin-top: 10px; }
-  .ev-identite div { display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid #333; min-height: 20px; }
-  .ev-identite span { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #555; flex-shrink: 0; }
-  .ev-identite b { font-size: 12px; font-weight: 700; }
-  .ev-legende { margin: 8px 0 4px; font-size: 10px; color: #444; }
-  .ev-pilier { margin-top: 8px; border-left: 4px solid #999; padding-left: 10px; }
-  .ev-pilier h4 { margin: 0 0 3px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; break-after: avoid; }
-  .ev-moyenne { margin-left: 10px; font-size: 10px; font-weight: 700; color: #333; text-transform: none; letter-spacing: 0; }
-  .ev-ligne { padding: 3px 0; border-bottom: 1px solid #ddd; break-inside: avoid; }
-  .ev-ligne-haut { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .ev-libelle { flex: 1; min-width: 0; font-size: 11.5px; line-height: 1.3; }
-  .ev-libelle i { margin-left: 6px; font-size: 8px; font-weight: 800; text-transform: uppercase; color: #666; font-style: normal; }
-  .ev-libelle small { display: block; font-size: 9px; color: #666; }
-  .ev-controle { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .ev-case { width: 20px; height: 20px; border: 1.5px solid #222; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #555; }
-  .ev-case-pleine { background: #16161A; color: #fff; }
-  .ev-oui-non { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; }
-  .ev-test { gap: 5px; font-size: 11px; }
-  .ev-trait { display: inline-block; width: 70px; border-bottom: 1px solid #222; height: 14px; }
-  .ev-objectif { font-size: 9px; color: #666; }
-  .ev-lignes { margin-top: 2px; }
-  .ev-lignes span { display: block; height: 18px; border-bottom: 1px solid #aaa; }
-  .ev-texte { margin: 3px 0 0; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
-  .ev-bas { margin-top: 12px; break-inside: avoid; }
-  .ev-bas > div { margin-bottom: 8px; }
-  .ev-bas span { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #555; }
-  .ev-pied { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 9px; color: #666; }
-  .ev-page-tableau { break-after: page; }
-  .ev-page-tableau:last-child { break-after: auto; }
-  .ev-tableau { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
-  .ev-tableau th, .ev-tableau td { border: 1px solid #333; text-align: center; }
-  .ev-tableau td { height: 6mm; font-size: 10.5px; padding: 0; font-weight: 700; }
-  .ev-th-joueur { width: 46mm; text-align: left !important; padding: 4px 6px; font-size: 10px; vertical-align: bottom; }
-  .ev-th-critere { height: 32mm; border-top: 3px solid #999 !important; vertical-align: bottom; padding: 3px 1px; }
-  .ev-th-critere span { display: block; writing-mode: vertical-rl; transform: rotate(180deg); margin: 0 auto; max-height: 30mm; overflow: hidden; font-size: 8.5px; font-weight: 700; line-height: 1.15; }
-  .ev-td-joueur { text-align: left !important; padding: 0 6px; font-size: 10.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ev-td-joueur em { display: inline-block; min-width: 18px; margin-right: 4px; font-style: normal; color: #666; }
-  .ev-td-na { background: repeating-linear-gradient(45deg, #eee, #eee 3px, #fff 3px, #fff 6px); }
+  body > #eval-print { display: block !important; background: #fff; }
+  #eval-print, #eval-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
