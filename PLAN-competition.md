@@ -73,7 +73,7 @@ Rappel : `/clear` et une session neuve par bloc.
 - Journal : 2026-11-30, Sonnet 5.5. Créé `adversairesExemple.json` (60 clubs fictifs), `generateur.js` (hasard à graine, calendrier aller-retour en méthode du cercle, scores selon un niveau caché, libellés, stades fictifs), `sourceExemple.js` branchée (getCompetitionsEquipe, getCalendrier, getMatch, getClub réels ; getClassement et getStatsPoule renvoient la poule sans calcul). Écart : la forme d'entrée `equipe` reçoit un champ optionnel `club` (nom, ville, couleurs, logo) et la poule un `clubConnecteId`, documentés dans `index.js`. Anomalie trouvée par les tests puis corrigée : la première version de la rotation donnait 11 matchs d'affilée à domicile à certaines équipes (maintenant 2 maximum). Plateaux U7 à U11 : 6 équipes, 10 journées dont 5 jouées. Tests : 16 nouveaux (`tests/competitionExemple.test.js`) ; suite complète 597 réussis, 6 échecs anciens identiques. Vérifié aussi que Vite empaquette bien le module et son JSON.
 
 ### Bloc 2 : calculs (classement, forme, statistiques, objectifs)
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : toutes les fonctions de calcul, pures et testées.
 - Résultat testable : `npm test` vérifie un classement calculé à la main sur une mini poule de 4 équipes.
 - Modèle : sonnet · Effort : high · Coût estimé : moyen
@@ -88,8 +88,8 @@ Rappel : `/clear` et une session neuve par bloc.
   - Objectifs : points restants possibles, écart avec la place de montée et la place de relégation, phrase « il faut X points sur les Y derniers matchs » (nombre de places montantes et descendantes réglé dans les données de la poule).
   - Brancher ces calculs dans getClassement et getStatsPoule.
 - Ce que je teste pour valider : Claude montre la sortie des tests et un classement complet d'exemple.
-- Reste à finir :
-- Journal :
+- Reste à finir : dans l'exemple U13 généré, le club connecté tombe dernier (niveau caché tiré au sort) : peu flatteur pour les captures d'écran. À décider au bloc 3 en regardant l'écran : on peut tirer son niveau plus au milieu. Les phrases d'objectifs comparent aux points d'aujourd'hui des autres équipes (elles joueront aussi) : le texte l'indique. Les 6 échecs anciens (catalogue des outils) restent hors périmètre.
+- Journal : 2026-11-30, Sonnet 5.5. Créé `src/lib/competition/calculs.js` (fonctions pures : classement avec départage points, différence, buts marqués puis ordre alphabétique ; forme sur 5 ; rang journée par journée ; séries ; bilan domicile/extérieur et moyennes ; confrontations ; objectifs montée et maintien avec états assuré / impossible / certain par calcul mathématique ; statistiques complètes). Branché dans `getClassement` et `getStatsPoule` de `sourceExemple.js` (plateaux : vide, pas de classement). Fonctions pures réexportées par `index.js` pour les écrans qui ont déjà une poule. Écart : le classement ajoute `nom` et `estClubConnecte` à chaque ligne, pour éviter une recherche côté écran. Tests : 16 nouveaux (`tests/competitionCalculs.test.js`), dont un classement de 4 équipes calculé à la main ; un ancien test du bloc 1 (classement « vide jusqu'au bloc 2 ») mis à jour. Suite complète : 613 réussis, 6 échecs anciens identiques ; build Vite OK. Deux attendus de mes tests étaient faux au départ (erreur de calcul à la main, pas de code) et ont été corrigés après revérification.
 
 ### Bloc 3 : onglet Compétition éducateur et classement
 - Statut : à faire

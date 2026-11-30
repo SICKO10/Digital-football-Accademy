@@ -1,13 +1,15 @@
 // Source « exemple » du module Compétition.
 // Elle génère, pour chaque équipe du club connecté, une poule fictive stable
 // (voir generateur.js). Rien n'est écrit nulle part : tout est recalculé en
-// mémoire. Les calculs de classement et de statistiques arrivent au bloc 2.
+// mémoire. Classement et statistiques sont calculés par calculs.js à partir
+// des matchs, jamais saisis en dur.
 //
 // Une source = un objet avec ces six fonctions asynchrones, mêmes noms et
 // mêmes formes de retour que dans index.js.
 
 import ADVERSAIRES from './adversairesExemple.json' with { type: 'json' }
 import { genererPoule, lirePoule } from './generateur.js'
+import { calculerClassement, calculerStatsPoule } from './calculs.js'
 
 // Mémoire des poules déjà générées, remplie par getCompetitionsEquipe.
 // Les autres fonctions ne reçoivent qu'un identifiant : si la poule n'est pas
@@ -51,8 +53,9 @@ export const SOURCE_EXEMPLE = {
   },
 
   async getClassement(pouleId) {
-    // Bloc 2 : les lignes seront calculées à partir des matchs.
-    return { poule: pouleParId(pouleId), lignes: [] }
+    const poule = pouleParId(pouleId)
+    // Plateaux (U7 à U11) : pas de classement.
+    return { poule, lignes: poule?.avecClassement ? calculerClassement(poule) : [] }
   },
 
   async getCalendrier(pouleId) {
@@ -72,7 +75,7 @@ export const SOURCE_EXEMPLE = {
   },
 
   async getStatsPoule(pouleId) {
-    // Bloc 2 : les statistiques seront calculées à partir des matchs.
-    return { poule: pouleParId(pouleId), equipes: [] }
+    const poule = pouleParId(pouleId)
+    return { poule, equipes: poule?.avecClassement ? calculerStatsPoule(poule) : [] }
   },
 }

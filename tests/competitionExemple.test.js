@@ -219,7 +219,7 @@ test('aucun texte « à compléter » ni nom de vrai club dans les adversaires',
   assert.ok(aleatoire('x')() !== aleatoire('y')())
 })
 
-test('via l\'interface : compétitions, calendrier, match, club, classement (vide jusqu\'au bloc 2)', async () => {
+test('via l\'interface : compétitions, calendrier, match, club, classement', async () => {
   const [comp] = await getCompetitionsEquipe(equipeU13)
   const poule = comp.phases[0].poules[0]
   const cal = await getCalendrier(poule.id)
@@ -238,7 +238,7 @@ test('via l\'interface : compétitions, calendrier, match, club, classement (vid
 
   const classement = await getClassement(poule.id)
   assert.equal(classement.poule.id, poule.id)
-  assert.deepEqual(classement.lignes, [])
+  assert.equal(classement.lignes.length, 12)
 })
 
 test('rechargement direct : une poule inconnue de la mémoire est regénérée à l\'identique (hors club connecté)', async () => {

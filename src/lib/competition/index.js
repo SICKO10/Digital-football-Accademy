@@ -32,8 +32,31 @@
 // getMatch(matchId)             -> Match | null
 // getClub(clubId)               -> Club | null
 // getStatsPoule(pouleId)        -> { poule, equipes: [StatsEquipe] }
+//   (classement et stats : [] pour les plateaux, poule.avecClassement = false)
+//
+// LigneClassement  { rang, clubId, nom, estClubConnecte, J, G, N, P, BP, BC, diff,
+//                    points, forme: ['V'|'N'|'D', ... 5 derniers, du plus ancien au plus récent] }
+// StatsEquipe      LigneClassement + { domicile, exterieur, total: {J,G,N,P,BP,BC,diff,points,
+//                    moyenneBP, moyenneBC}, series: {victoires, invaincu, defaites, sansVictoire,
+//                    principale}, rangParJournee: [rang après chaque journée jouée],
+//                    objectifs: {rang, points, matchsRestants, pointsMax, montee, maintien, phrases} }
+//
+// Les fonctions de calcul pures (calculs.js) sont réexportées ci-dessous : les écrans
+// qui ont déjà une poule en main (fiche adversaire, « Préparer ce match ») peuvent s'en servir.
 
 import { SOURCE_EXEMPLE } from './sourceExemple.js'
+
+export {
+  POINTS,
+  matchsDuClub,
+  calculerClassement,
+  rangParJournee,
+  seriesEnCours,
+  bilanDomExt,
+  historiqueConfrontations,
+  calculerObjectifs,
+  calculerStatsPoule,
+} from './calculs.js'
 
 const FONCTIONS = [
   'getCompetitionsEquipe',
