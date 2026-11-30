@@ -106,14 +106,12 @@ import { useDonnerCouleurClub } from '../lib/clubTheme'
 import { ThemeToggleButton } from '../lib/ThemeProvider'
 import { resultatMatch, estCoupe } from '../lib/resultatMatch'
 import { etatCartons } from '../lib/disciplineCartons'
-import { normaliserCompetition } from '../lib/sanctions'
 import { precharger, memoriserVue } from '../lib/prechargement'
 import { regrouperEffectifCommun } from '../lib/categoriesEffectif'
 import { calculerExpirationConvocation } from '../lib/convocations'
 import { chargerCategorieCommune } from '../components/categories/chargerCategorieCommune'
 import BandeauEffectifCommun from '../components/categories/BandeauEffectifCommun'
 import FicheJoueurCategorie from '../components/categories/FicheJoueurCategorie'
-import BlocDisciplineJoueur from '../components/discipline/BlocDisciplineJoueur'
 import GrilleConvocations from '../components/categories/GrilleConvocations'
 import RenfortConvocation from '../components/categories/RenfortConvocation'
 import { comptesRenforts, lignesFeuilleMatch } from '../lib/categoriesRenfort'
@@ -277,8 +275,7 @@ const COTES_BUT = [
 // déjà un champ à 3 valeurs fixes dans le formulaire de création de match
 // (modalMatchForm : "Championnat" / "Coupe" / "Amical"), comparé ici en
 // minuscule pour rester robuste aux quelques formulaires qui laissent encore
-// ce champ en saisie libre (newMatch ; le scanner de feuille utilise aussi la
-// liste fixe depuis le chantier Discipline).
+// ce champ en saisie libre (newMatch, scannerMatchData).
 const FILTRES_COMPETITION = [
   { id: 'toutes', label: 'Toutes' },
   { id: 'championnat', label: 'Championnat' },
@@ -5634,9 +5631,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       setScannerMatchData({
         date: parsed.date || '',
         adversaire: parsed.equipe_adversaire || '',
-        // Texte lu sur la feuille (« U17 D1 »...) : on ne garde que ce qui désigne
-        // sans doute possible Championnat, Coupe ou Amical, sinon l'éducateur choisit.
-        competition: normaliserCompetition(parsed.competition),
+        competition: parsed.competition || '',
         score_nous: String(scoreNous),
         score_eux: String(scoreAdv),
         domicile: parsed.domicile !== false
@@ -7051,7 +7046,6 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                       })()}
 
                       <div style={{ marginBottom: '1rem' }}><FicheJoueurCategorie ficheId={j.id} /></div>
-                      <div style={{ marginBottom: '1rem' }}><BlocDisciplineJoueur ficheId={j.id} /></div>
 
                       {canEdit('effectif') && (
                         <div style={{ display: 'flex', gap: '8px' }}>
@@ -13356,15 +13350,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                   <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div><label style={st.label}>{t('ent_date', lang)}</label><input className={CLASSE_CHAMP} style={st.input} type="date" value={scannerMatchData.date} onChange={e => setScannerMatchData(d => ({ ...d, date: e.target.value }))} /></div>
                     <div><label style={st.label}>{t('comp_adversaire', lang)}</label><input className={CLASSE_CHAMP} style={st.input} value={scannerMatchData.adversaire} onChange={e => setScannerMatchData(d => ({ ...d, adversaire: e.target.value }))} /></div>
-                    <div>
-                      <label style={st.label}>{t('comp_type_match', lang)}</label>
-                      <select className={CLASSE_CHAMP} style={st.input} value={scannerMatchData.competition || ''} onChange={e => setScannerMatchData(d => ({ ...d, competition: e.target.value }))}>
-                        <option value="">—</option>
-                        <option value="Championnat">{t('comp_type_championnat', lang)}</option>
-                        <option value="Coupe">{t('comp_type_coupe', lang)}</option>
-                        <option value="Amical">{t('comp_type_amical', lang)}</option>
-                      </select>
-                    </div>
+                    <div><label style={st.label}>{t('comp_competition', lang)}</label><input className={CLASSE_CHAMP} style={st.input} value={scannerMatchData.competition || ''} onChange={e => setScannerMatchData(d => ({ ...d, competition: e.target.value }))} /></div>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <div style={{ flex: 1 }}><label style={st.label}>Score (nous)</label><input className={CLASSE_CHAMP} style={st.input} type="number" value={scannerMatchData.score_nous} onChange={e => setScannerMatchData(d => ({ ...d, score_nous: e.target.value }))} /></div>
                       <div style={{ flex: 1 }}><label style={st.label}>Score (eux)</label><input className={CLASSE_CHAMP} style={st.input} type="number" value={scannerMatchData.score_eux} onChange={e => setScannerMatchData(d => ({ ...d, score_eux: e.target.value }))} /></div>
