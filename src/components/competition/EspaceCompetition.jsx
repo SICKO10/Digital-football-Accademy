@@ -9,16 +9,20 @@ import EtiquetteStatut from '../identite/EtiquetteStatut'
 import PastilleResultat from '../identite/PastilleResultat'
 import EcussonGenere from './EcussonGenere'
 import ClassementPoule from './ClassementPoule'
+import CalendrierPoule from './CalendrierPoule'
+import FicheMatch from './FicheMatch'
 
 // Espace Compétition du dashboard éducateur (maquette locale, données d'exemple).
 // equipes : [{ id, nom }] ; club : { nom, ville, couleurs, logoUrl } du club connecté.
 // Les écrans ne parlent qu'à lib/competition : une vraie source la remplacera.
-const SOUS_ONGLETS = [{ cle: 'classement', libelle: 'Classement' }]
+const SOUS_ONGLETS = [{ cle: 'classement', libelle: 'Classement' }, { cle: 'calendrier', libelle: 'Calendrier' }]
 
 export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
   const colors = useColors()
   const [equipeId, setEquipeId] = useState(equipeActiveId || equipes[0]?.id || null)
   const [sousOnglet, setSousOnglet] = useState('classement')
+  const [journee, setJournee] = useState(null) // journée affichée au calendrier
+  const [matchOuvert, setMatchOuvert] = useState(null)
   const [etat, setEtat] = useState({ chargement: true })
   const equipe = equipes.find(e => e.id === equipeId) || equipes[0] || null
   const categorie = categorieDepuisNomEquipe(equipe?.nom)
@@ -37,6 +41,11 @@ export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
         const poule = competition?.phases?.[0]?.poules?.[0]
         if (!poule) { if (!annule) setEtat({ chargement: false, vide: true }); return }
         const [classement, calendrier] = await Promise.all([getClassement(poule.id), getCalendrier(poule.id)])
+        if (!annule) {
+          setJournee(premiereJourneeAVenir(calendrier.journees))
+          setMatchOuvert(null)
+          if (!classement.poule.avecClassement) setSousOnglet('calendrier')
+        }
         if (!annule) setEtat({ chargement: false, competition, poule: classement.poule, lignes: classement.lignes, journees: calendrier.journees })
       } catch (e) {
         console.error('Compétition (exemple) :', e)
@@ -97,7 +106,7 @@ export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
             </div>
           </div>
 
-          {SOUS_ONGLETS.length > 1 && (
+          {!matchOuvert && (
             <div className="df-onglets" role="tablist" aria-label="Compétition de l'équipe">
               {SOUS_ONGLETS.map(o => (
                 <button key={o.cle} type="button" role="tab" aria-selected={sousOnglet === o.cle} className="df-onglet" onClick={() => setSousOnglet(o.cle)}>{o.libelle}</button>
@@ -105,15 +114,30 @@ export default function EspaceCompetition({ equipes, equipeActiveId, club }) {
             </div>
           )}
 
-          {sousOnglet === 'classement' && etat.poule.avecClassement && <ClassementPoule poule={etat.poule} lignes={etat.lignes} />}
+          {matchOuvert && (
+            <FicheMatch poule={etat.poule} matchId={matchOuvert} competition={etat.competition} onRetour={() => setMatchOuvert(null)} />
+          )}
 
-          {sousOnglet === 'classement' && !etat.poule.avecClassement && (
+          {!matchOuvert && sousOnglet === 'calendrier' && (
+            <CalendrierPoule poule={etat.poule} journees={etat.journees} journee={journee}
+              onChangerJournee={setJournee} onOuvrirMatch={setMatchOuvert} />
+          )}
+
+          {!matchOuvert && sousOnglet === 'classement' && etat.poule.avecClassement && <ClassementPoule poule={etat.poule} lignes={etat.lignes} />}
+
+          {!matchOuvert && sousOnglet === 'classement' && !etat.poule.avecClassement && (
             <PlateauxSansClassement categorie={categorie} journees={etat.journees} poule={etat.poule} />
           )}
         </>
       )}
     </div>
   )
+}
+
+// Journée à ouvrir par défaut : la première qui a encore un match à venir, sinon la dernière.
+function premiereJourneeAVenir(journees) {
+  const j = journees.find(x => x.matchs.some(m => m.statut === 'a_venir'))
+  return (j || journees[journees.length - 1])?.numero ?? null
 }
 
 // U7 à U11 : pas de classement en plateaux. On montre à la place les résultats de l'équipe.

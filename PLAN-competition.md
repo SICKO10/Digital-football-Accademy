@@ -113,7 +113,7 @@ Rappel : `/clear` et une session neuve par bloc.
 
 
 ### Bloc 4 : calendrier, résultats et fiche match
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : calendrier par journée, prochain match en tête, fiche match détaillée.
 - Résultat testable : clic sur un match ouvre sa fiche (score, date, lieu, journée, confrontations précédentes).
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
@@ -127,8 +127,9 @@ Rappel : `/clear` et une session neuve par bloc.
   - `FicheMatch.jsx` : score, date, lieu, journée, historique des confrontations.
   - Retour arrière clair (fermer la fiche sans perdre la journée affichée).
 - Ce que je teste pour valider : parcourir 3 journées, ouvrir un match joué et un match à venir.
-- Reste à finir :
-- Journal :
+- Reste à finir : les boutons des sous-onglets (Classement, Calendrier) apparaissaient sans style sur ma page de test temporaire (le style des onglets est injecté par le dashboard) : à confirmer dans le vrai dashboard avec l'éducateur test. Je n'ai pas cliqué en vrai dans le dashboard connecté, seulement sur une page de test (supprimée) en vue ordinateur et téléphone. Les fiches match ne proposent pas encore d'ouvrir la fiche de l'adversaire (bloc 5). Sur plateaux (U7 à U11), le calendrier s'ouvre par défaut et l'onglet Classement garde son message « pas de classement ».
+- Journal : 2026-11-30, Sonnet 5.5. Créé `CalendrierPoule.jsx` (navigation Précédente / Suivante, journée à venir ouverte par défaut, ton équipe en surbrillance, pastille V/N/D sur tes matchs), `ProchainMatch.jsx`, `FicheMatch.jsx` (score ou horaire, lieu, date, journée, poule, confrontations de la saison via historiqueConfrontations), `formatMatch.js` (aides d'affichage). Branché dans EspaceCompetition : la journée affichée et le sous-onglet restent en mémoire quand on ferme une fiche (vérifié : journée 9 avant et après). Écart de décision : CarteMatchAVenir n'a pas été réutilisée, elle attend une adresse d'image pour l'écusson adverse que la source n'a pas ; j'ai fait un composant voisin au même style avec les écussons de la poule. Tests : 4 nouveaux (`tests/competitionFormatMatch.test.js`), suite 619 réussis, 6 échecs anciens identiques ; lint propre ; build de production : aucun fichier du module Compétition dedans.
+
 
 ### Bloc 5 : fiche club adverse
 - Statut : à faire
