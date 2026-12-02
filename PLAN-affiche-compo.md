@@ -239,3 +239,17 @@ Rappel : `/clear` et une session neuve par bloc.
 - Journal :
   - 2026-12-02, Sonnet 5.5. Choix « Story / Carré » dans l'aperçu (`format` dans `AfficheCompo`). Carré : terrain resserré à gauche (776 x 780), colonne à droite avec logo de compétition puis remplaçants (cadres jusqu'à 8, liste numéro + nom au-delà), terrain centré s'il n'y a ni remplaçant ni logo. Story inchangée (vérifiée).
   - Cas vérifiés en image avec la vraie police : 4-4-2 + 7 remplaçants + logo, 4-2-3-1 + 12 remplaçants (cadres réduits à 90 pour éviter le chevauchement avec le gardien), 3-5-2 sans remplaçant ni logo, 4-3-3 avec nom d'équipe et d'adversaire très longs, nom composé long. `npm run build` sans erreur. Export PNG carré non essayé dans le navigateur connecté (même chemin html2canvas, hauteur 1080).
+
+### Complément (2026-12-02) : l'affiche remplace le terrain dans la causerie
+- Décision de Kevin : l'affiche n'est pas faite pour les réseaux sociaux, elle remplace la capture du terrain dans la causerie.
+- Fait : la slide « Composition » de la présentation (et donc du PDF) affiche l'affiche au format carré (`AfficheSlide` dans `AfficheCompo.jsx`, branchée dans `CauserieAvantMatch.jsx`). Mention « réseaux sociaux / droit à l'image » retirée de l'aperçu. Données de l'affiche partagées (`propsAffiche`) entre le bouton Affiche et la slide.
+- Inchangé : écran de composition (terrain vert pour modifier) et bouton « Affiche ».
+- Vérifié : build sans erreur ; slide testée à l'écran (ordinateur et paysage téléphone) sur une page d'essai. Pas encore vu dans la vraie présentation ni dans le PDF (compte connecté nécessaire).
+- Reste : test par Kevin de la présentation et du PDF ; commit et push après son « ok ».
+
+
+### Complément 2 (2026-12-02) : retouches demandées par Kevin
+- Affiche : plus de « LA COMPO DE » ni de nom d'équipe, le titre est le nom de l'adversaire (repli sur le nom de l'équipe s'il n'est pas renseigné) ; nom du club retiré du pied.
+- Remplaçants : numéro de maillot saisissable à l'ajout (champ N° à côté de chaque joueur coché) et modifiable ensuite sous chaque remplaçant sur l'écran de composition. Le numéro apparaît sur l'affiche (cadres et liste).
+- Vérifié : build sans erreur ; affiche story et carré contrôlées en image. Saisie des numéros non testée dans l'application connectée.
+- Reste : test par Kevin ; commit et push après son « ok ».

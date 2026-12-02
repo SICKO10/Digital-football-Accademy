@@ -4,7 +4,7 @@ import { supabase } from '../supabase'
 import TacticalBoard from './TacticalBoard'
 import TactipadViewer from './TactipadViewer'
 import CompositionTerrain, { ModalSelectionJoueur } from './CompositionTerrain'
-import { ApercuAffiche } from './AfficheCompo'
+import { ApercuAffiche, AfficheSlide } from './AfficheCompo'
 import { sansPositions } from '../lib/compositionPositions'
 import { useColors, useTheme } from '../lib/theme'
 import EcussonClub from './EcussonClub'
@@ -199,7 +199,7 @@ function fondPresentation(pal, theme, photo, accent, intro) {
   }
 }
 
-function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo, logoClub, logoAdversaire, couleurClub, photoClub, onFermer }) {
+function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo, logoClub, logoAdversaire, couleurClub, photoClub, afficheProps, onFermer }) {
   const [theme, setTheme] = useState(() => exportAuto || localStorage.getItem('causerie_presentation_theme') || 'sombre')
   const pal = PALETTES_PRESENTATION[theme]
   const changerTheme = () => {
@@ -415,10 +415,8 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
         )}
 
         {slide.type === 'composition' && (
-          // Terrain aussi grand que l'écran le permet (largeur, ou hauteur moins le titre et les remplaçants)
-          <div style={{ width: '100%', maxWidth: 'min(96vw, 1500px, calc((100dvh - 290px) * 1.55))' }}>
-            <CompositionTerrain formation={f.formation || '4-4-2'} titulaires={f.titulaires || []} remplacants={f.remplacants || []} modeEdit={false} affichageNom={f.composition_affichage_nom || 'nom'} maxLargeur="100%" claire={theme === 'claire'} />
-          </div>
+          // Affiche carrée du match (même visuel que le bouton Affiche), aussi grande que l'écran le permet
+          <AfficheSlide {...afficheProps} largeur={isLandscapeCourt ? 'min(90vw, calc(100dvh - 120px))' : 'min(96vw, calc(100dvh - 230px))'} />
         )}
 
         {slide.type === 'board' && (
@@ -761,6 +759,10 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
     const titulaires = [...(ficheCourante.titulaires || [])]
     titulaires[slotIndex] = null
     patchComposition({ titulaires })
+  }
+
+  const changerNumeroRemplacantCompo = (idx, numero) => {
+    patchComposition({ remplacants: (ficheCourante.remplacants || []).map((j, i) => (i === idx ? { ...j, numero } : j)) })
   }
 
   const retirerRemplacantCompo = (idx) => {
@@ -1349,6 +1351,18 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
     </div>
   )
 
+  // Données de l'affiche de composition, partagées par le bouton Affiche et la slide Composition.
+  const avecAvatar = j => (j ? { ...j, avatar_url: j.avatar_url || avatarsParJoueurId[j.joueur_id] || null } : j)
+  const propsAffiche = {
+    userId, equipeActiveId, typeMatch: f.type_match || 'championnat',
+    formation: f.formation || '4-4-2',
+    titulaires: (f.titulaires || []).map(avecAvatar),
+    remplacants: (f.remplacants || []).map(avecAvatar),
+    affichageNom: f.composition_affichage_nom || 'nom',
+    equipeNom, nomClub, logoClub, couleurClub,
+    adversaire: f.adversaire, dateMatch: f.date_match, heureMatch: f.heure_match,
+  }
+
   return (
     <div style={{ maxWidth: '900px', margin: '0 auto' }}>
       <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
@@ -1414,27 +1428,12 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
           onDeplacerTitulaire={deplacerTitulaireCompo}
           onAjouterRemplacant={() => setCompoModal({ type: 'remplacant' })}
           onRetirerRemplacant={retirerRemplacantCompo}
+          onChangerNumeroRemplacant={changerNumeroRemplacantCompo}
         />
       </div>
 
       {afficheOuverte && (
-        <ApercuAffiche
-          onFermer={() => setAfficheOuverte(false)}
-          userId={userId}
-          equipeActiveId={equipeActiveId}
-          typeMatch={f.type_match || 'championnat'}
-          formation={f.formation || '4-4-2'}
-          titulaires={(f.titulaires || []).map(j => (j ? { ...j, avatar_url: j.avatar_url || avatarsParJoueurId[j.joueur_id] || null } : j))}
-          remplacants={(f.remplacants || []).map(j => ({ ...j, avatar_url: j.avatar_url || avatarsParJoueurId[j.joueur_id] || null }))}
-          affichageNom={f.composition_affichage_nom || 'nom'}
-          equipeNom={equipeNom}
-          nomClub={nomClub}
-          logoClub={logoClub}
-          couleurClub={couleurClub}
-          adversaire={f.adversaire}
-          dateMatch={f.date_match}
-          heureMatch={f.heure_match}
-        />
+        <ApercuAffiche onFermer={() => setAfficheOuverte(false)} {...propsAffiche} />
       )}
 
       {compoModal && (
@@ -1464,7 +1463,7 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
         }
       `}</style>
 
-      {presentationOuverte && <PresentationCauserie exportAuto={exportAuto} f={f} equipeNom={equipeNom} tactipadsDispo={tactipadsDispo} logoClub={logoClub} logoAdversaire={logoAdversaire(f.adversaire)} couleurClub={couleurClub} photoClub={photoClub} onFermer={() => { setPresentationOuverte(false); setExportAuto(null) }} />}
+      {presentationOuverte && <PresentationCauserie exportAuto={exportAuto} f={f} equipeNom={equipeNom} tactipadsDispo={tactipadsDispo} logoClub={logoClub} logoAdversaire={logoAdversaire(f.adversaire)} couleurClub={couleurClub} photoClub={photoClub} afficheProps={propsAffiche} onFermer={() => { setPresentationOuverte(false); setExportAuto(null) }} />}
     </div>
   )
 }

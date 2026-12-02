@@ -86,7 +86,7 @@ const nomAvecNumero = (joueur, affichageNom) => {
 export default function CompositionTerrain({
   formation, titulaires = [], remplacants = [], modeEdit, titre, affichageNom = 'nom',
   onChangerFormation, onAssignerTitulaire, onDeplacerTitulaire,
-  onAjouterRemplacant, onRetirerRemplacant, onChangerAffichageNom, maxLargeur = '760px', claire,
+  onAjouterRemplacant, onRetirerRemplacant, onChangerNumeroRemplacant, onChangerAffichageNom, maxLargeur = '760px', claire,
 }) {
   // Hors terrain (boutons, titre, remplaçants) : le composant était pensé pour
   // un fond sombre, en blanc translucide — invisible sur une carte claire.
@@ -329,6 +329,13 @@ export default function CompositionTerrain({
                 )}
               </div>
               <span style={{ color: p.remplNom, fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', maxWidth: '54px', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nomAvecNumero(j, affichageNom)}</span>
+              {modeEdit && onChangerNumeroRemplacant && (
+                <input type="number" min="1" max="99" inputMode="numeric" placeholder="N°" aria-label={`Numéro de maillot de ${j.prenom || ''} ${j.nom || ''}`}
+                  key={`${j.joueur_id}-${j.numero ?? ''}`} defaultValue={j.numero ?? ''}
+                  onBlur={e => { const n = parseInt(e.target.value, 10); const v = Number.isFinite(n) && n > 0 && n < 100 ? n : null; if (v !== (j.numero ?? null)) onChangerNumeroRemplacant(i, v) }}
+                  onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                  style={{ width: '44px', boxSizing: 'border-box', background: 'rgba(255,255,255,0.08)', border: `1px solid ${p.remplBord}`, color: '#4ade80', borderRadius: '6px', padding: '3px 2px', fontSize: '12px', fontWeight: 800, textAlign: 'center' }} />
+              )}
             </div>
           ))}
           {modeEdit && remplacants.length < MAX_REMPLACANTS && (
@@ -369,14 +376,21 @@ export function ModalSelectionJoueur({ joueursDispo, dejaUtilises, onConfirmer, 
     setNumero(Number.isFinite(n) ? String(n) : '')
   }
 
+  // Numéros des remplaçants cochés : repris de numero_maillot, modifiables avant de valider.
+  const [numerosMultiple, setNumerosMultiple] = useState({})
   const toggleMultiple = (j) => {
-    setChoisisMultiple(prev => prev.some(x => x.joueur_id === j.joueur_id) ? prev.filter(x => x.joueur_id !== j.joueur_id) : [...prev, j])
+    const dejaCoche = choisisMultiple.some(x => x.joueur_id === j.joueur_id)
+    setChoisisMultiple(prev => dejaCoche ? prev.filter(x => x.joueur_id !== j.joueur_id) : [...prev, j])
+    if (!dejaCoche) {
+      const n = parseInt(j.numero_maillot, 10)
+      setNumerosMultiple(prev => ({ ...prev, [j.joueur_id]: Number.isFinite(n) ? String(n) : '' }))
+    }
   }
 
   const confirmerMultiple = () => {
     onConfirmerMultiple(choisisMultiple.map(j => {
-      const n = parseInt(j.numero_maillot, 10)
-      return { joueur_id: j.joueur_id, prenom: j.prenom, nom: j.nom, avatar_url: j.avatar_url || null, numero: Number.isFinite(n) ? n : null }
+      const n = parseInt(numerosMultiple[j.joueur_id], 10)
+      return { joueur_id: j.joueur_id, prenom: j.prenom, nom: j.nom, avatar_url: j.avatar_url || null, numero: Number.isFinite(n) && n > 0 && n < 100 ? n : null }
     }))
   }
 
@@ -436,6 +450,12 @@ export function ModalSelectionJoueur({ joueursDispo, dejaUtilises, onConfirmer, 
                 <span style={{ color: '#fff', fontWeight: 600, fontSize: '14px', flex: 1 }}>{j.prenom} {j.nom}</span>
                 {String(j.joueur_id).startsWith('effectif:') && !indisponible && <span style={{ color: '#777', fontSize: '11px' }}>sans compte</span>}
                 {indisponible && <span style={{ color: '#555', fontSize: '11px' }}>déjà placé</span>}
+                {multiSelect && estChoisiMultiple && (
+                  <input type="number" min="1" max="99" inputMode="numeric" placeholder="N°" aria-label={`Numéro de maillot de ${j.prenom} ${j.nom}`}
+                    value={numerosMultiple[j.joueur_id] ?? ''} onClick={e => e.stopPropagation()}
+                    onChange={e => setNumerosMultiple(prev => ({ ...prev, [j.joueur_id]: e.target.value }))}
+                    style={{ width: '58px', background: '#0a0a0a', border: '1px solid #3a3a3a', color: '#4ade80', borderRadius: '8px', padding: '6px', fontSize: '16px', fontWeight: 800, textAlign: 'center', flexShrink: 0 }} />
+                )}
                 {!multiSelect && choisi?.joueur_id === j.joueur_id && <span style={{ color: '#4ade80', display: 'inline-flex' }}><IconCheck size={13} /></span>}
               </div>
             )
