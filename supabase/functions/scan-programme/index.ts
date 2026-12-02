@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { verifierOutil } from '../_shared/verrouOutils.ts'
+import { appelerGemini } from '../_shared/geminiReprise.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -15,7 +16,7 @@ serve(async (req) => {
     const { imageBase64, mimeType } = await req.json()
     const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY')
 
-    const response = await fetch(
+    const response = await appelerGemini(
       // Épinglé (pas "-latest", alias que Google permute sans prévenir —
       // cf. scan-feuille-match/index.ts pour le détail).
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent?key=${GEMINI_API_KEY}`,
