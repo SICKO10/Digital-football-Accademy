@@ -248,11 +248,13 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
     slides.push({ titre: 'CONTEXTE DU MATCH', accent: '#f87171', type: 'contexte' })
   }
   // Dernière confrontation : juste après le contexte, absente si rien n'est saisi.
-  const dcForts = (f.dc_axes_forts || []).map(x => (x || '').trim()).filter(Boolean)
-  const dcFaibles = (f.dc_axes_faibles || []).map(x => (x || '').trim()).filter(Boolean)
-  const dcScore = f.dc_score_nous !== '' && f.dc_score_nous != null && f.dc_score_eux !== '' && f.dc_score_eux != null
-  if (f.dc_date || dcScore || dcForts.length || dcFaibles.length) {
-    slides.push({ titre: 'DERNIÈRE CONFRONTATION', accent: '#fb923c', type: 'derniere_confrontation', forts: dcForts, faibles: dcFaibles })
+  // La présentation reçoit la fiche enregistrée : la dernière confrontation y est dans la colonne jsonb derniere_confrontation.
+  const dc = lireConfrontation(f.derniere_confrontation) || {}
+  const dcForts = (dc.axes_forts || []).map(x => (x || '').trim()).filter(Boolean)
+  const dcFaibles = (dc.axes_faibles || []).map(x => (x || '').trim()).filter(Boolean)
+  const dcScore = dc.score_nous != null && dc.score_nous !== '' && dc.score_eux != null && dc.score_eux !== ''
+  if (dc.date || dcScore || dcForts.length || dcFaibles.length) {
+    slides.push({ titre: 'DERNIÈRE CONFRONTATION', accent: '#fb923c', type: 'derniere_confrontation', dc, forts: dcForts, faibles: dcFaibles })
   }
   if ((f.titulaires || []).some(Boolean)) {
     slides.push({ titre: 'COMPOSITION', accent: accentClub, type: 'composition' })
@@ -522,8 +524,9 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
 
         {slide.type === 'derniere_confrontation' && (() => {
           const court = isLandscapeCourt
-          const dateTxt = f.dc_date ? new Date(f.dc_date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
-          const lieuTxt = f.dc_domicile === 'domicile' ? 'À domicile' : f.dc_domicile === 'exterieur' ? 'À l\'extérieur' : ''
+          const dc = slide.dc
+          const dateTxt = dc.date ? new Date(dc.date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
+          const lieuTxt = dc.domicile === true ? 'À domicile' : dc.domicile === false ? 'À l\'extérieur' : ''
           const sousTitre = [dateTxt, lieuTxt].filter(Boolean).join(' · ')
           const colonnes = [
             { titre: 'Axes forts', items: slide.forts, color: '#f87171' },
@@ -536,7 +539,7 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
                   {dcScore && (
                     <p style={{ margin: 0, color: pal.texteFort, fontWeight: 900, fontSize: court ? 'clamp(22px, 6vh, 44px)' : 'clamp(36px, 6vw, 72px)', lineHeight: 1.1 }}>
                       <span style={{ fontSize: court ? '12px' : '16px', color: pal.texteFaint, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>{nomClubAffiche} · {f.adversaire}</span>
-                      {f.dc_score_nous} <span style={{ color: slide.accent }}>-</span> {f.dc_score_eux}
+                      {dc.score_nous} <span style={{ color: slide.accent }}>-</span> {dc.score_eux}
                     </p>
                   )}
                   {sousTitre && <p style={{ margin: '8px 0 0', color: pal.texteDoux, fontSize: court ? '12px' : '18px' }}>{sousTitre}</p>}
