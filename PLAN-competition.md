@@ -256,7 +256,7 @@ Rappel : `/clear` et une session neuve par bloc.
 - Journal : 2026-12-01, Sonnet 5.5. Créé `src/lib/competition/weekends.js` (listerWeekends, pure) et `tests/competitionWeekends.test.js`, `WeekendClub.jsx` (aperçu carré, choix du week-end, export PNG 1080 px par `capturer()`, bouton Partager si le téléphone le permet). `agregerClub` ajoute `adversaireNom` à chaque match (sans changer le reste). Branché dans `VueClubCompetition` sous le bilan. Décision : une ou deux colonnes selon le nombre de matchs (plus de 8), fond blanc fixe pour que l'image soit identique en clair et en sombre, résultat écrit en lettre (V, N, D) en plus de la couleur.
 
 ### Bloc 12 : vérification finale et nettoyage
-- Statut : à faire
+- Statut : fait (en attente de ta validation pour le commit)
 - Objectif : prouver que le module est complet en local et absent du site construit pour la production.
 - Résultat testable : `npm run build` passe ; aucune trace du module (« Données d'exemple », noms d'adversaires fictifs) dans le dossier `dist`.
 - Modèle : sonnet · Effort : medium · Coût estimé : faible
@@ -271,5 +271,5 @@ Rappel : `/clear` et une session neuve par bloc.
   - Écrire en tête de `src/lib/competition/index.js` la marche à suivre pour brancher une vraie source plus tard.
   - Mettre à jour la mémoire du projet, commit et push (avec ton ok).
 - Ce que je teste pour valider : le site en ligne n'affiche aucun onglet Compétition ; en local, tout le parcours fonctionne.
-- Reste à finir :
-- Journal :
+- Reste à finir : parcours à l'écran et captures non faits par moi (pas de navigateur piloté ici) : à toi de regarder éducateur (testfinal) puis club test en local, ordinateur et téléphone. Contrôle du site en ligne : seulement possible après un déploiement, mais le build prouve que le module n'y est pas. Commit et push pas encore faits (attente de ton ok). Mémoire du projet à mettre à jour après le commit. Les 6 échecs anciens (tarifs, stripe-webhook-outils : outil evaluations_video) restent hors périmètre.
+- Journal : 2026-12-01, Sonnet 5.5. Tests : 635, 628 réussis, 6 échecs anciens identiques. Lint du module propre. Build réussi ; dans `dist`, 0 occurrence de « Données d'exemple », des noms d'adversaires fictifs (Valmeraie, Rocheval, Trévenac), des fichiers sourceExemple, adversairesExemple, EspaceCompetition, WeekendClub. Aucun TODO ni code mort repéré ; les `console.error` du module sont de la gestion d'erreur, gardés. Ajouté en tête de `src/lib/competition/index.js` la marche à suivre pour brancher une vraie source.

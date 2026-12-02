@@ -1,4 +1,17 @@
 // Module Compétition : point d'entrée unique pour les écrans.
+//
+// ── Brancher une vraie source (FFF, Ligue, District) plus tard ────────
+// 1. Créer un fichier à côté de sourceExemple.js (ex. sourceFFF.js) qui exporte un objet
+//    { id, libelle, estExemple: false, getCompetitionsEquipe, getClassement, getCalendrier,
+//      getMatch, getClub, getStatsPoule }, avec les formes décrites ci-dessous.
+//    Il suffit de fournir les matchs : classement, forme, séries et stats se calculent
+//    avec les fonctions de calculs.js (ne rien saisir en dur).
+// 2. Dans ce fichier, remplacer SOURCE_EXEMPLE par la nouvelle source (ligne « sourceActive »).
+// 3. Vérifier les droits d'usage des données auprès de la FFF / Ligue avant toute mise en ligne.
+// 4. Retirer le garde `import.meta.env.DEV` dans DashboardEducateur.jsx et DashboardClub.jsx
+//    seulement après validation de Kevin. Aucun écran n'est à modifier d'autre part.
+// 5. La mention « Données d'exemple » disparaît d'elle-même quand estExemple vaut false.
+//
 // Les écrans n'importent QUE ce fichier, jamais une source directement.
 // Toutes les fonctions sont asynchrones : une vraie source (FFF, Ligue,
 // District) passera par le réseau.
