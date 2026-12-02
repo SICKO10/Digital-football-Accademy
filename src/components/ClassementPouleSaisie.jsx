@@ -217,6 +217,17 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
         </div>
       )}
 
+      {occupe === 'scan' && (
+        <div role="status" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '0 0 12px', padding: '12px 14px', borderRadius: '10px', border: `1px solid ${couleurNous}66`, background: `${couleurNous}14` }}>
+          <style>{'@keyframes classementTourne { to { transform: rotate(360deg) } } @keyframes classementPulse { 0%,100% { opacity: .5 } 50% { opacity: 1 } }'}</style>
+          <span aria-hidden="true" style={{ width: '18px', height: '18px', flex: 'none', borderRadius: '50%', border: `3px solid ${couleurNous}44`, borderTopColor: couleurNous, animation: 'classementTourne 0.9s linear infinite' }} />
+          <span style={{ fontSize: '14px', lineHeight: 1.45, color: colors.text.primary }}>
+            <strong style={{ animation: 'classementPulse 1.6s ease-in-out infinite' }}>L'IA est en train d'extraire le classement…</strong>
+            <br /><span style={{ color: colors.text.faint, fontSize: '13px' }}>Cela peut prendre une vingtaine de secondes. Ne ferme pas la page.</span>
+          </span>
+        </div>
+      )}
+
       {message && (
         <p role="status" style={{ margin: '0 0 12px', fontSize: '13px', lineHeight: 1.5, color: couleurMessage }}>
           {message.type !== 'info' && <Icone icone={TriangleAlert} taille={14} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />}{message.texte}
