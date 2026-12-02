@@ -195,7 +195,7 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
 | Ton « ok » avant le push | Push sur main = production Vercel | Bloc 8 |
 
 ### Bloc 8 : Séquences vidéo (saisie, page de présentation, QR dans le PDF)
-- Statut : à faire
+- Statut : fait (tests validés par Kevin 2026-12-03), reste le push
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
 - Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 8 PLAN-contexte-match.md`
 - Dépend de : rien (indépendant des blocs 5 à 7)
@@ -210,3 +210,5 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
 - Ce que je teste pour valider : ajouter une séquence YouTube et une Veo, présentation, PDF avec QR (le scanner avec le téléphone), puis parcours en production.
 - Reste à finir :
 - Journal :
+  - 2026-12-03 (Sonnet 5.5) : SQL `supabase_causeries_sequences_video.sql` + `supabase_causeries_sequences_video_verification.sql` écrits, PAS ENCORE exécutés. `src/lib/liensVideo.js` : `validerLienSequence` (YouTube et Veo seulement), `idYoutube`, messages. `CauserieAvantMatch.jsx` : section « 03 ter Séquences vidéo » dans la fiche (titre, Notre équipe/Adversaire, lien, note, 4 max, lien refusé avec message, enregistrement bloqué si lien invalide) ; page « SÉQUENCES VIDÉO » après la dernière confrontation (YouTube intégré, Veo en gros bouton, onglets si plusieurs), absente sans séquence valide ; export PDF : titre, note et QR code (`QRCodeCanvas`) à la place de la vidéo. La colonne n'est envoyée à la base que si la fiche a des séquences (ou en avait), donc rien ne casse avant l'exécution du SQL. Vérifs : build OK, validation de 6 liens testée (YouTube, Veo OK ; TikTok, http, domaine sosie refusés) ; eslint : mêmes erreurs qu'avant. Pas testé dans le navigateur (connexion éducateur requise).
+

@@ -9,6 +9,8 @@ import { sansPositions } from '../lib/compositionPositions'
 import { useColors, useTheme } from '../lib/theme'
 import EcussonClub from './EcussonClub'
 import ClassementPouleSaisie from './ClassementPouleSaisie'
+import { validerLienSequence, MESSAGE_LIEN_SEQUENCE, idYoutube } from '../lib/liensVideo'
+import { QRCodeCanvas } from 'qrcode.react'
 import { lireClassementPoule, preparerPourEnregistrement, differenceButs } from '../lib/classementPoule'
 import { Sun, CloudSun, CloudRain, Wind, Snowflake, Flame, Goal, ShieldCheck, Repeat, Target, Key, Timer, Printer, MonitorPlay, Check, ChevronLeft, TriangleAlert, Circle, Plus } from 'lucide-react'
 import { Icone, TitreEcran, EtiquetteStatut } from './identite'
@@ -45,6 +47,7 @@ const formVide = () => ({
   adversaire_classement: '', adversaire_points: '', adversaire_buts_pour: '', adversaire_buts_contre: '',
   meteo: 'soleil', temperature: '',
   terrain_type: '', terrain_precision: '',
+  sequences_video: [], // séquences vidéo (colonne jsonb sequences_video) : { titre, equipe, url, note }, 4 maximum
   classement_poule: null, // tableau complet de la poule (colonne jsonb classement_poule)
   // Dernière confrontation (enregistrée dans la colonne jsonb derniere_confrontation)
   dc_date: '', dc_score_nous: '', dc_score_eux: '', dc_domicile: '',
@@ -74,6 +77,15 @@ const lireConfrontation = (v) => {
   if (!v) return null
   if (typeof v === 'string') { try { return JSON.parse(v) } catch { return null } }
   return typeof v === 'object' ? v : null
+}
+
+// Colonne jsonb sequences_video (liste ou texte JSON) → liste de séquences saines (4 max).
+const lireSequences = (v) => {
+  let l = v
+  if (typeof l === 'string') { try { l = JSON.parse(l) } catch { l = null } }
+  if (!Array.isArray(l)) return []
+  return l.filter(x => x && typeof x.url === 'string').slice(0, 4)
+    .map(x => ({ titre: x.titre || '', equipe: x.equipe === 'adversaire' ? 'adversaire' : 'nous', url: x.url, note: x.note || '' }))
 }
 
 // Liste de points éditable (animation avec/sans ballon, CPA, tireurs) — au
@@ -259,6 +271,11 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
   if (dc.date || dcScore || dcForts.length || dcFaibles.length) {
     slides.push({ titre: 'DERNIÈRE CONFRONTATION', accent: '#fb923c', type: 'derniere_confrontation', dc, forts: dcForts, faibles: dcFaibles })
   }
+  // Séquences vidéo : juste après la dernière confrontation, absente si aucun lien valide.
+  const sequences = lireSequences(f.sequences_video).filter(s => validerLienSequence(s.url).ok)
+  if (sequences.length) {
+    slides.push({ titre: 'SÉQUENCES VIDÉO', accent: '#22d3ee', type: 'sequences', sequences })
+  }
   if ((f.titulaires || []).some(Boolean)) {
     slides.push({ titre: 'COMPOSITION', accent: accentClub, type: 'composition' })
   }
@@ -308,6 +325,7 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
   // PDF — pas de sélecteur séparé, on réutilise le bouton de thème déjà là.
   const contenuRef = useRef(null)
   const [exportEnCours, setExportEnCours] = useState(false)
+  const [seqIdx, setSeqIdx] = useState(0)
   const telechargerPresentation = async () => {
     if (exportEnCours) return
     setExportEnCours(true)
@@ -626,6 +644,62 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
           )
         })()}
 
+        {slide.type === 'sequences' && (() => {
+          const court = isLandscapeCourt
+          const seqs = slide.sequences
+          const actuelle = seqs[Math.min(seqIdx, seqs.length - 1)]
+          const etiquette = (s) => s.equipe === 'adversaire' ? `Adversaire` : `Notre équipe`
+          const couleurEq = (s) => s.equipe === 'adversaire' ? '#f87171' : accentClub
+          // Export PDF : pas de vidéo, mais titre, note et QR code de chaque séquence.
+          if (exportEnCours) {
+            return (
+              <div style={{ display: 'flex', gap: court ? '12px' : '28px', flexWrap: 'wrap', justifyContent: 'center', width: '100%', maxWidth: '1000px' }}>
+                {seqs.map((s, i) => (
+                  <div key={i} style={{ flex: '1 1 200px', maxWidth: '230px', border: `1px solid ${pal.bordure}`, borderTop: `3px solid ${couleurEq(s)}`, borderRadius: '12px', padding: '14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                    <QRCodeCanvas value={s.url} size={120} marginSize={2} />
+                    <p style={{ margin: 0, color: couleurEq(s), fontSize: '11px', fontWeight: 800, letterSpacing: '1.5px', textTransform: 'uppercase' }}>{etiquette(s)}</p>
+                    <p style={{ margin: 0, color: pal.texteFort, fontSize: '15px', fontWeight: 700, lineHeight: 1.25 }}>{s.titre || `Séquence ${i + 1}`}</p>
+                    {s.note && <p style={{ margin: 0, color: pal.texteDoux, fontSize: '12px', lineHeight: 1.35 }}>{s.note}</p>}
+                  </div>
+                ))}
+              </div>
+            )
+          }
+          const yt = validerLienSequence(actuelle.url).plateforme === 'youtube' ? idYoutube(actuelle.url) : null
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: court ? '8px' : '20px', width: '100%', maxWidth: '1000px' }}>
+              {seqs.length > 1 && (
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                  {seqs.map((s, i) => {
+                    const actif = s === actuelle
+                    return (
+                      <button key={i} onClick={() => setSeqIdx(i)} aria-pressed={actif}
+                        style={{ background: actif ? couleurEq(s) : 'transparent', color: actif ? '#fff' : pal.texteDoux, border: `1px solid ${actif ? couleurEq(s) : pal.bordure}`, borderRadius: '20px', padding: court ? '4px 12px' : '8px 18px', fontSize: court ? '12px' : '15px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        {s.titre || `Séquence ${i + 1}`}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              <p style={{ margin: 0, color: couleurEq(actuelle), fontSize: court ? '11px' : '14px', fontWeight: 800, letterSpacing: '2px', textTransform: 'uppercase' }}>{etiquette(actuelle)}</p>
+              {yt ? (
+                <div style={{ width: '100%', maxWidth: court ? '520px' : '900px', aspectRatio: '16 / 9', maxHeight: court ? '55vh' : '60vh', borderRadius: '12px', overflow: 'hidden', background: '#000' }}>
+                  <iframe key={yt} title={actuelle.titre || 'Séquence vidéo'} src={`https://www.youtube.com/embed/${yt}?rel=0&playsinline=1`}
+                    allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"
+                    style={{ width: '100%', height: '100%', border: 0 }} />
+                </div>
+              ) : (
+                <a href={actuelle.url} target="_blank" rel="noopener noreferrer"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '12px', background: couleurEq(actuelle), color: '#fff', borderRadius: '14px', padding: court ? '12px 24px' : '24px 48px', fontSize: court ? '16px' : '26px', fontWeight: 800, textDecoration: 'none' }}>
+                  <MonitorPlay size={court ? 20 : 32} aria-hidden="true" /> Ouvrir la vidéo
+                </a>
+              )}
+              {actuelle.titre && <p style={{ margin: 0, color: pal.texteFort, fontSize: court ? 'clamp(14px, 3.4vh, 22px)' : 'clamp(20px, 2.4vw, 30px)', fontWeight: 800 }}>{actuelle.titre}</p>}
+              {actuelle.note && <p style={{ margin: 0, color: pal.texteDoux, fontSize: court ? '12px' : 'clamp(15px, 1.6vw, 20px)', lineHeight: 1.4, maxWidth: '800px' }}>{actuelle.note}</p>}
+            </div>
+          )
+        })()}
+
         {slide.type === 'message' && (
           <p style={{ margin: 0, color: pal.texteFort, fontSize: isLandscapeCourt ? 'clamp(16px, 4vh, 30px)' : 'clamp(24px, 3.5vw, 40px)', fontWeight: 700, fontStyle: 'italic', lineHeight: 1.4, maxWidth: '1000px' }}>« {f.message_coach} »</p>
         )}
@@ -794,6 +868,8 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
 
   const sauvegarder = async () => {
     if (!form.adversaire.trim()) { alert("Renseigne le nom de l'adversaire.") ; return }
+    const lienKo = form.sequences_video.find(sq => sq.url.trim() && !validerLienSequence(sq.url).ok)
+    if (lienKo) { alert(`Séquence « ${lienKo.titre || 'sans titre'} » : ${MESSAGE_LIEN_SEQUENCE[validerLienSequence(lienKo.url).raison]}`); return }
     setSaving(true)
     const numOuNull = (v) => (v === '' || v === null || v === undefined ? null : parseInt(v, 10))
     const payload = {
@@ -821,6 +897,11 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
       terrain_type: form.terrain_type || null,
       terrain_precision: form.terrain_precision.trim() || null,
       classement_poule: preparerPourEnregistrement(form.classement_poule),
+      // Colonne envoyée seulement si utile : une fiche sans séquence ne touche pas à la colonne.
+      ...((() => {
+        const seq = form.sequences_video.filter(s => s.url.trim()).map(s => ({ titre: s.titre.trim(), equipe: s.equipe, url: s.url.trim(), note: s.note.trim() }))
+        return seq.length || lireSequences(ficheCourante?.sequences_video).length ? { sequences_video: seq.length ? seq : null } : {}
+      })()),
       derniere_confrontation: (() => {
         const forts = form.dc_axes_forts.map(x => x.trim()).filter(Boolean)
         const faibles = form.dc_axes_faibles.map(x => x.trim()).filter(Boolean)
@@ -906,6 +987,7 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
       terrain_type: f.terrain_type || '',
       terrain_precision: f.terrain_precision || '',
       classement_poule: lireClassementPoule(f.classement_poule),
+      sequences_video: lireSequences(f.sequences_video),
       ...(() => {
         const dc = lireConfrontation(f.derniere_confrontation) || {}
         return {
@@ -1325,6 +1407,42 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
           <ListeChamp valeurs={form.dc_axes_forts} onChange={(i, v) => setLigne('dc_axes_forts', i, v)} onAjouter={() => ajouterLigne('dc_axes_forts')} onSupprimer={i => supprimerLigne('dc_axes_forts', i)} inputStyle={inp} placeholder="Ex: Pressing haut, vitesse des ailiers…" />
           <label style={{ ...label, marginTop: '16px' }}>Axes faibles de l'adversaire</label>
           <ListeChamp valeurs={form.dc_axes_faibles} onChange={(i, v) => setLigne('dc_axes_faibles', i, v)} onAjouter={() => ajouterLigne('dc_axes_faibles')} onSupprimer={i => supprimerLigne('dc_axes_faibles', i)} inputStyle={inp} placeholder="Ex: Fragiles sur les ballons dans le dos de la défense…" />
+        </div>
+
+        <div style={card}>
+          {sectionTitle('03 ter', '#22d3ee', 'Séquences vidéo')}
+          <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Facultatif. Jusqu'à 4 liens YouTube ou Veo à montrer aux joueurs. Une vidéo YouTube « non répertoriée » ou un lien Veo s'ouvre, une vidéo privée non. Dans le PDF, chaque séquence devient un QR code à scanner.</p>
+          {form.sequences_video.map((sq, i) => {
+            const maj = (patch) => set('sequences_video', form.sequences_video.map((x, j) => j === i ? { ...x, ...patch } : x))
+            const verdict = sq.url.trim() ? validerLienSequence(sq.url) : null
+            return (
+              <div key={i} style={{ background: colors.background.base, border: `1px solid ${colors.border.subtle}`, borderRadius: '12px', padding: '14px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <input className={CLASSE_CHAMP} style={{ ...inp, flex: 1 }} placeholder={`Titre de la séquence ${i + 1} (ex: Leur corner côté gauche)`} maxLength={80} value={sq.titre} onChange={e => maj({ titre: e.target.value })} />
+                  <button type="button" aria-label={`Supprimer la séquence ${i + 1}`} onClick={() => set('sequences_video', form.sequences_video.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', color: colors.text.dim, fontSize: '18px', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}>×</button>
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  {[{ val: 'nous', label: 'Notre équipe' }, { val: 'adversaire', label: 'Adversaire' }].map(o => {
+                    const actif = sq.equipe === o.val
+                    return (
+                      <button key={o.val} type="button" aria-pressed={actif} className={CLASSE_BOUTON_SECONDAIRE} onClick={() => maj({ equipe: o.val })}
+                        style={{ ...styleBoutonSecondaire(colors), background: actif ? colors.accent.brand : 'transparent', borderColor: actif ? colors.accent.brand : colors.border.strong, color: actif ? colors.accent.onBrand : colors.text.primary }}>
+                        {o.label}
+                      </button>
+                    )
+                  })}
+                </div>
+                <input className={CLASSE_CHAMP} style={inp} placeholder="Lien YouTube ou Veo (https://…)" inputMode="url" value={sq.url} onChange={e => maj({ url: e.target.value })} />
+                {verdict && !verdict.ok && <p role="alert" style={{ margin: 0, color: '#f87171', fontSize: '12px' }}>{MESSAGE_LIEN_SEQUENCE[verdict.raison]}</p>}
+                <input className={CLASSE_CHAMP} style={inp} placeholder="Note facultative (ex: regarde le placement du n°9)" maxLength={200} value={sq.note} onChange={e => maj({ note: e.target.value })} />
+              </div>
+            )
+          })}
+          {form.sequences_video.length < 4 ? (
+            <button type="button" onClick={() => set('sequences_video', [...form.sequences_video, { titre: '', equipe: 'adversaire', url: '', note: '' }])} style={{ background: 'none', border: `1px dashed ${colors.border.faint}`, borderRadius: '8px', color: colors.text.dim, fontSize: '12px', padding: '6px', cursor: 'pointer', width: '100%', fontFamily: 'Barlow, sans-serif' }}>
+              + Ajouter une séquence
+            </button>
+          ) : <p style={{ margin: 0, color: colors.text.dim, fontSize: '12px' }}>4 séquences au maximum.</p>}
         </div>
 
         <div style={card}>

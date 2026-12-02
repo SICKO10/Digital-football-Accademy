@@ -55,3 +55,24 @@ export function estLienVideoAffichable(brut) {
 
 // Clé de traduction (translations.js) correspondant à une raison de refus.
 export const cleErreurLien = (raison) => (raison === 'protocole' ? 'lien_video_https' : raison === 'plateforme' ? 'lien_video_plateforme' : 'lien_video_format')
+
+// Séquences vidéo de la causerie : YouTube et Veo uniquement.
+// Résultat : { ok: true, url, plateforme } ou { ok: false, raison }
+// raison ∈ 'format' | 'protocole' | 'plateforme'
+export function validerLienSequence(brut) {
+  const r = validerLienVideo(brut)
+  if (r.ok && r.plateforme !== 'youtube' && r.plateforme !== 'veo') return { ok: false, raison: 'plateforme' }
+  return r
+}
+
+export const MESSAGE_LIEN_SEQUENCE = {
+  format: 'Lien invalide : colle l\'adresse complète de la vidéo (https://…).',
+  protocole: 'Seuls les liens sécurisés (https://) sont acceptés.',
+  plateforme: 'Seuls les liens YouTube et Veo sont acceptés.',
+}
+
+// Identifiant d'une vidéo YouTube (11 caractères) pour l'intégration, ou null.
+export function idYoutube(url) {
+  const m = (url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/)
+  return m ? m[1] : null
+}
