@@ -13,6 +13,8 @@ import { initialesClub } from '../lib/initialesClub'
 
 export const LARGEUR = 1080
 export const HAUTEUR = 1920
+export const HAUTEUR_CARRE = 1080
+export const hauteurFormat = format => (format === 'carre' ? HAUTEUR_CARRE : HAUTEUR)
 
 const POLICE_TITRE = "'Barlow Condensed', 'Barlow', sans-serif"
 const POLICE_TEXTE = "'Barlow', sans-serif"
@@ -22,6 +24,11 @@ const OR = '#FACC15'
 const TERRAIN = { haut: 360, bas: 1500, marge: 36 }
 const TERRAIN_L = LARGEUR - TERRAIN.marge * 2
 const TERRAIN_H = TERRAIN.bas - TERRAIN.haut
+
+// Format carré (1080 x 1080) : terrain resserré à gauche, remplaçants en colonne à droite.
+const ZONE_STORY = { x: TERRAIN.marge, haut: TERRAIN.haut, l: TERRAIN_L, h: TERRAIN_H }
+const ZONE_CARRE = { x: 24, haut: 226, l: 776, h: 780 }
+const COLONNE_CARRE = { x: 824, l: 232 }
 
 // Mêmes valeurs que CompositionTerrain pour la position par défaut d'un titulaire :
 // on réutilise la logique du terrain horizontal et on le fait pivoter d'un quart
@@ -120,13 +127,13 @@ function Cadre({ joueur, couleur, accent, largeur, nomAvecAffichage, estCapitain
   )
 }
 
-function LignesTerrain() {
+function LignesTerrain({ zone }) {
   const l = 'rgba(255,255,255,0.32)'
-  const w = TERRAIN_L, h = TERRAIN_H
+  const w = zone.l, h = zone.h
   const surfaceL = w * 0.56, surfaceH = h * 0.17
   const petiteL = w * 0.28, petiteH = h * 0.07
   return (
-    <div style={{ position: 'absolute', left: TERRAIN.marge, top: TERRAIN.haut, width: w, height: h }}>
+    <div style={{ position: 'absolute', left: zone.x, top: zone.haut, width: w, height: h }}>
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: 'block' }}>
       <rect x="3" y="3" width={w - 6} height={h - 6} rx="10" fill="none" stroke={l} strokeWidth="4" />
       <line x1="3" y1={h / 2} x2={w - 3} y2={h / 2} stroke={l} strokeWidth="4" />
@@ -144,7 +151,11 @@ function LignesTerrain() {
 export default function AfficheCompo({
   formation, titulaires = [], remplacants = [], affichageNom = 'nom',
   equipeNom, nomClub, logoClub, couleurClub, adversaire, dateMatch, heureMatch, logoCompetition = null,
+  format = 'story',
 }) {
+  const carre = format === 'carre'
+  const colonneVide = carre && !logoCompetition && !remplacants.some(Boolean)
+  const zone = carre ? (colonneVide ? { ...ZONE_CARRE, x: (LARGEUR - ZONE_CARRE.l) / 2 } : ZONE_CARRE) : ZONE_STORY
   const couleur = lireHex(couleurClub) ? couleurClub : COULEUR_DEFAUT
   const fondHaut = melange(couleur, '#0A0F1E', 0.2)
   const fondBas = melange(couleur, '#04060D', 0.07)
@@ -156,11 +167,13 @@ export default function AfficheCompo({
   const nMax = Math.max(...config.lignes.map(l => l.n))
   // Cadres plus petits quand une rangée compte 5 joueurs ou quand il y a 5 rangées
   // (4-2-3-1, 4-1-4-1) : sinon ils se touchent.
-  const largeurCadre = nMax >= 5 ? 130 : config.lignes.length >= 5 ? 136 : nMax === 4 ? 168 : 190
+  const largeurCadre = carre
+    ? (nMax >= 5 ? 98 : config.lignes.length >= 5 ? 90 : nMax === 4 ? 124 : 140)
+    : (nMax >= 5 ? 130 : config.lignes.length >= 5 ? 136 : nMax === 4 ? 168 : 190)
 
   const nomClubAffiche = (nomClub || equipeNom || '').toUpperCase()
   const titreEquipe = (equipeNom || nomClub || 'Mon équipe').toUpperCase()
-  const tailleTitre = titreEquipe.length <= 14 ? 96 : titreEquipe.length <= 22 ? 76 : 58
+  const tailleTitre = (titreEquipe.length <= 14 ? 96 : titreEquipe.length <= 22 ? 76 : 58) * (carre ? 0.62 : 1)
   const quand = libelleDate(dateMatch, heureMatch)
   const remp = remplacants.filter(Boolean)
   // Remplaçants : tous sur une rangée jusqu'à 7 ; au-delà (cas hors norme), deux rangées plus petites.
@@ -168,41 +181,52 @@ export default function AfficheCompo({
   const parRangee = deuxRangees ? Math.ceil(remp.length / 2) : remp.length
   const gapRemp = 16
   const largeurItemRemp = Math.min(deuxRangees ? 96 : 150, Math.floor((1000 - gapRemp * (parRangee - 1)) / Math.max(parRangee, 1)) - 1)
+  // Carré : colonne de remplaçants (2 colonnes, 3 au-delà de 8), taille limitée par la largeur et la hauteur dispo.
+  const listeCarre = remp.length > 8 // au-delà de 8, une liste de noms reste lisible là où des cadres seraient minuscules
+  const colsCarre = 2
+  const rangsCarre = Math.max(1, Math.ceil(remp.length / colsCarre))
+  const gapCarre = 12
+  const dispoCarre = ZONE_CARRE.h - 44 - (logoCompetition ? 112 : 0)
+  const itemCarre = Math.floor(Math.min(
+    (COLONNE_CARRE.l - gapCarre * (colsCarre - 1)) / colsCarre,
+    (dispoCarre / rangsCarre - gapCarre - 34) / 1.12 + 24,
+    112,
+  ))
 
   return (
-    <div style={{ position: 'relative', width: LARGEUR, height: HAUTEUR, overflow: 'hidden', background: `linear-gradient(180deg, ${fondHaut} 0%, ${fondBas} 100%)`, fontFamily: POLICE_TEXTE, color: '#fff' }}>
+    <div style={{ position: 'relative', width: LARGEUR, height: carre ? HAUTEUR_CARRE : HAUTEUR, overflow: 'hidden', background: `linear-gradient(180deg, ${fondHaut} 0%, ${fondBas} 100%)`, fontFamily: POLICE_TEXTE, color: '#fff' }}>
       {/* bandes de couleur du club en haut et en bas */}
       <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 14, background: couleur }} />
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 14, background: couleur }} />
       {/* lueur du club derrière le terrain */}
-      <div style={{ position: 'absolute', left: -200, right: -200, top: 500, height: 900, background: `radial-gradient(ellipse at center, ${rgba(couleur, 0.22)} 0%, transparent 65%)` }} />
+      <div style={{ position: 'absolute', left: -200, right: -200, top: carre ? 180 : 500, height: carre ? 800 : 900, background: `radial-gradient(ellipse at center, ${rgba(couleur, 0.22)} 0%, transparent 65%)` }} />
 
       {/* en-tête */}
-      <div style={{ position: 'absolute', left: 48, right: 48, top: 54, height: 270, display: 'grid', gridTemplateColumns: '190px 1fr 190px', alignItems: 'center', columnGap: 12 }}>
-        <div style={{ width: 190, height: 190, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ position: 'absolute', left: 48, right: 48, top: carre ? 28 : 54, height: carre ? 176 : 270, display: 'grid', gridTemplateColumns: carre ? '140px 1fr 140px' : '190px 1fr 190px', alignItems: 'center', columnGap: 12 }}>
+        <div style={{ width: carre ? 140 : 190, height: carre ? 140 : 190, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {logoClub ? (
             <img src={logoClub} crossOrigin="anonymous" alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', filter: 'drop-shadow(0 6px 14px rgba(0,0,0,0.5))' }} />
           ) : (
-            <div style={{ width: 170, height: 170, borderRadius: '50%', background: couleur, color: texteSur(couleur), display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: POLICE_TITRE, fontWeight: 800, fontSize: 84, border: '6px solid rgba(255,255,255,0.9)' }}>
+            <div style={{ width: carre ? 124 : 170, height: carre ? 124 : 170, borderRadius: '50%', background: couleur, color: texteSur(couleur), display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: POLICE_TITRE, fontWeight: 800, fontSize: carre ? 62 : 84, border: '6px solid rgba(255,255,255,0.9)' }}>
               {initialesClub(nomClub || equipeNom)}
             </div>
           )}
         </div>
         <div style={{ textAlign: 'center', minWidth: 0 }}>
-          <div style={{ fontFamily: POLICE_TITRE, fontWeight: 700, fontSize: 52, letterSpacing: 8, color: 'rgba(255,255,255,0.8)', lineHeight: 1 }}>LA COMPO DE</div>
-          <div style={{ fontFamily: POLICE_TITRE, fontWeight: 800, fontSize: tailleTitre, lineHeight: 1.02, marginTop: 8, textTransform: 'uppercase', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{titreEquipe}</div>
+          <div style={{ fontFamily: POLICE_TITRE, fontWeight: 700, fontSize: carre ? 32 : 52, letterSpacing: carre ? 6 : 8, color: 'rgba(255,255,255,0.8)', lineHeight: 1 }}>LA COMPO DE</div>
+          <div style={{ fontFamily: POLICE_TITRE, fontWeight: 800, fontSize: tailleTitre, lineHeight: 1.02, marginTop: carre ? 4 : 8, textTransform: 'uppercase', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{titreEquipe}</div>
           {adversaire && (
-            <div style={{ fontFamily: POLICE_TITRE, fontWeight: 700, fontSize: 46, marginTop: 10, color: accent, textTransform: 'uppercase', letterSpacing: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontFamily: POLICE_TITRE, fontWeight: 700, fontSize: carre ? 30 : 46, marginTop: carre ? 6 : 10, color: accent, textTransform: 'uppercase', letterSpacing: carre ? 2 : 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               <span style={{ color: 'rgba(255,255,255,0.7)' }}>VS</span> {adversaire}
             </div>
           )}
-          {quand && <div style={{ fontFamily: POLICE_TITRE, fontWeight: 600, fontSize: 34, marginTop: 6, letterSpacing: 4, color: 'rgba(255,255,255,0.75)' }}>{quand}</div>}
+          {quand && <div style={{ fontFamily: POLICE_TITRE, fontWeight: 600, fontSize: carre ? 24 : 34, marginTop: carre ? 4 : 6, letterSpacing: carre ? 3 : 4, color: 'rgba(255,255,255,0.75)' }}>{quand}</div>}
         </div>
         <div />
       </div>
 
       {/* terrain et titulaires */}
-      <LignesTerrain />
+      <LignesTerrain zone={zone} />
       {lignes.map((ligne, li) => Array.from({ length: ligne.n }).map((_, i) => {
         const index = ligne.debut + i
         const joueur = titulaires[index] || null
@@ -210,10 +234,12 @@ export default function AfficheCompo({
         const pos = joueur.pos || positionParDefaut(li, lignes.length, i, ligne.n)
         // Rotation d'un quart de tour : l'axe long du terrain horizontal (x) devient la hauteur.
         // Bornes : une position glissée à la main ne doit pas faire sortir le cadre de l'affiche.
-        const gauche = Math.min(LARGEUR - largeurCadre / 2 - 30, Math.max(largeurCadre / 2 + 30, TERRAIN.marge + (pos.y / 100) * TERRAIN_L))
-        const haut = Math.min(TERRAIN.bas - 80, Math.max(TERRAIN.haut + 100, TERRAIN.haut + ((100 - pos.x) / 100) * TERRAIN_H))
+        const bordG = carre ? zone.x + largeurCadre / 2 + 6 : largeurCadre / 2 + 30
+        const bordD = carre ? zone.x + zone.l - largeurCadre / 2 - 6 : LARGEUR - largeurCadre / 2 - 30
+        const gauche = Math.min(bordD, Math.max(bordG, zone.x + (pos.y / 100) * zone.l))
+        const haut = Math.min(zone.haut + zone.h - (carre ? 72 : 80), Math.max(zone.haut + (carre ? 84 : 100), zone.haut + ((100 - pos.x) / 100) * zone.h))
         // Largeur maximale de l'étiquette du nom : l'écart entre deux joueurs d'une même rangée.
-        const ecart = ligne.n > 1 ? (TERRAIN_L * (Y_MAX - Y_MIN)) / 100 / ligne.n - 12 : largeurCadre + 56
+        const ecart = ligne.n > 1 ? (zone.l * (Y_MAX - Y_MIN)) / 100 / ligne.n - 12 : largeurCadre + 56
         return (
           <div key={index} style={{ position: 'absolute', left: gauche, top: haut, transform: 'translate(-50%, -50%)' }}>
             <Cadre joueur={joueur} couleur={couleur} accent={accent} largeur={largeurCadre} largeurNomMax={ecart} nomAvecAffichage={nomAffiche(joueur, affichageNom)} estCapitaine={!!joueur.capitaine} />
@@ -222,7 +248,39 @@ export default function AfficheCompo({
       }))}
 
       {/* remplaçants : une rangée (7 au plus), deux rangées plus petites au-delà */}
-      {remp.length > 0 && (
+      {carre && (logoCompetition || remp.length > 0) && (
+        <div style={{ position: 'absolute', left: COLONNE_CARRE.x, width: COLONNE_CARRE.l, top: ZONE_CARRE.haut, height: ZONE_CARRE.h, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          {logoCompetition && (
+            <div style={{ height: 100, width: '100%', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <img src={logoCompetition} crossOrigin="anonymous" alt="" style={{ maxHeight: 100, maxWidth: COLONNE_CARRE.l, objectFit: 'contain' }} />
+            </div>
+          )}
+          {remp.length > 0 && (
+            <>
+              <div style={{ fontFamily: POLICE_TITRE, fontWeight: 700, fontSize: 24, letterSpacing: 5, color: 'rgba(255,255,255,0.7)', marginBottom: 16, flexShrink: 0 }}>REMPLAÇANTS</div>
+              {listeCarre ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: Math.min(12, Math.floor((dispoCarre - 16) / remp.length) - 30), width: '100%' }}>
+                  {remp.map((j, i) => (
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 30 }}>
+                      <div style={{ width: 34, height: 30, flexShrink: 0, borderRadius: 15, background: couleur, color: texteSur(couleur), border: '2px solid #fff', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: POLICE_TITRE, fontWeight: 800, fontSize: 18, lineHeight: 1 }}>{j.numero != null && j.numero !== '' ? j.numero : ''}</div>
+                      <div style={{ fontFamily: POLICE_TITRE, fontWeight: 700, fontSize: 24, letterSpacing: 1, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{nomAffiche(j, affichageNom)}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', flexWrap: 'wrap', gap: `${gapCarre}px ${gapCarre}px`, width: '100%' }}>
+                  {remp.map((j, i) => (
+                    <div key={i} style={{ width: itemCarre }}>
+                      <Cadre joueur={j} couleur={couleur} accent={accent} largeur={itemCarre - 24} largeurNomMax={itemCarre} nomAvecAffichage={nomAffiche(j, affichageNom)} estCapitaine={false} petit />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {!carre && remp.length > 0 && (
         <div style={{ position: 'absolute', left: 40, right: 40, top: deuxRangees ? 1516 : 1538, textAlign: 'center' }}>
           <div style={{ fontFamily: POLICE_TITRE, fontWeight: 700, fontSize: deuxRangees ? 26 : 30, letterSpacing: 8, color: 'rgba(255,255,255,0.7)', marginBottom: deuxRangees ? 14 : 22 }}>REMPLAÇANTS</div>
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', gap: `${deuxRangees ? 14 : 20}px ${gapRemp}px`, flexWrap: 'wrap' }}>
@@ -236,9 +294,11 @@ export default function AfficheCompo({
       )}
 
       {/* pied : club à gauche, logo de compétition à droite (rempli au bloc 5) */}
-      <div style={{ position: 'absolute', left: 48, right: 48, bottom: 36, height: 120, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ fontFamily: POLICE_TITRE, fontWeight: 700, fontSize: 36, letterSpacing: 5, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', maxWidth: 640, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomClubAffiche}</div>
-        {logoCompetition && <img src={logoCompetition} crossOrigin="anonymous" alt="" style={{ maxHeight: 120, maxWidth: 220, objectFit: 'contain' }} />}
+      <div style={carre
+        ? { position: 'absolute', left: 48, right: 48, bottom: 26, height: 40, display: 'flex', alignItems: 'center' }
+        : { position: 'absolute', left: 48, right: 48, bottom: 36, height: 120, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ fontFamily: POLICE_TITRE, fontWeight: 700, fontSize: carre ? 28 : 36, letterSpacing: carre ? 4 : 5, color: 'rgba(255,255,255,0.75)', textTransform: 'uppercase', maxWidth: carre ? 984 : 640, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomClubAffiche}</div>
+        {!carre && logoCompetition && <img src={logoCompetition} crossOrigin="anonymous" alt="" style={{ maxHeight: 120, maxWidth: 220, objectFit: 'contain' }} />}
       </div>
     </div>
   )
@@ -246,9 +306,9 @@ export default function AfficheCompo({
 
 // Nom de fichier sans accents ni espaces : compo-equipe-adversaire-date.png
 const versSlug = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-export function nomFichierAffiche({ equipeNom, nomClub, adversaire, dateMatch }) {
+export function nomFichierAffiche({ equipeNom, nomClub, adversaire, dateMatch, format }) {
   const morceaux = [versSlug(equipeNom || nomClub) || 'equipe', versSlug(adversaire), versSlug(dateMatch)].filter(Boolean)
-  return `compo-${morceaux.join('-')}.png`
+  return `compo-${morceaux.join('-')}${format === 'carre' ? '-carre' : ''}.png`
 }
 
 // Attend que les polices de l'affiche et toutes ses images soient chargées
@@ -387,7 +447,9 @@ export function ApercuAffiche({ onFermer, userId, equipeActiveId, typeMatch, ...
   const [logosOuverts, setLogosOuverts] = useState(false)
   const lc = useLogosCompetition(userId, equipeActiveId)
   const logoCompetition = typeMatch === 'championnat' ? lc.logos.championnat : typeMatch === 'coupe' ? lc.logos.coupe : null
-  const props = { ...autres, logoCompetition }
+  const [format, setFormat] = useState('story')
+  const props = { ...autres, logoCompetition, format }
+  const hautFormat = hauteurFormat(format)
   const [fenetre, setFenetre] = useState({ l: window.innerWidth, h: window.innerHeight })
   const [preparation, setPreparation] = useState(false)
   const [erreur, setErreur] = useState('')
@@ -413,11 +475,11 @@ export function ApercuAffiche({ onFermer, userId, equipeActiveId, typeMatch, ...
       await attendreContenu(racine)
       const html2canvas = (await import('html2canvas')).default
       const canvas = await html2canvas(racine, {
-        scale: 1, useCORS: true, backgroundColor: '#0A0F1E', width: LARGEUR, height: HAUTEUR,
-        windowWidth: LARGEUR, windowHeight: HAUTEUR, logging: false,
+        scale: 1, useCORS: true, backgroundColor: '#0A0F1E', width: LARGEUR, height: hautFormat,
+        windowWidth: LARGEUR, windowHeight: hautFormat, logging: false,
         onclone: (doc, clone) => { Object.assign(clone.style, { left: '0', top: '0' }) },
       })
-      if (canvas.width !== LARGEUR || canvas.height !== HAUTEUR) throw new Error('taille inattendue')
+      if (canvas.width !== LARGEUR || canvas.height !== hautFormat) throw new Error('taille inattendue')
       const blob = await new Promise(r => canvas.toBlob(r, 'image/png'))
       if (!blob || blob.size < 20000) throw new Error('fichier vide')
       await livrerPng(blob, nomFichierAffiche(props))
@@ -429,7 +491,7 @@ export function ApercuAffiche({ onFermer, userId, equipeActiveId, typeMatch, ...
     }
   }
 
-  const echelle = Math.min((fenetre.h - 190 - (logosOuverts ? 190 : 0)) / HAUTEUR, (fenetre.l - 32) / LARGEUR, 1)
+  const echelle = Math.min((fenetre.h - 230 - (logosOuverts ? 190 : 0)) / hautFormat, (fenetre.l - 32) / LARGEUR, 1)
   const bouton = { minHeight: 40, padding: '0 18px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.1)', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: POLICE_TEXTE }
   return (
     <div onClick={onFermer} role="dialog" aria-modal="true" aria-label="Aperçu de l'affiche de composition"
@@ -443,18 +505,24 @@ export function ApercuAffiche({ onFermer, userId, equipeActiveId, typeMatch, ...
         )}
         <button type="button" onClick={onFermer} style={bouton}>Fermer</button>
       </div>
+      <div onClick={e => e.stopPropagation()} role="group" aria-label="Format de l'affiche" style={{ display: 'flex', gap: 6 }}>
+        {[['story', 'Story 1080 x 1920'], ['carre', 'Carré 1080 x 1080']].map(([valeur, titre]) => (
+          <button key={valeur} type="button" onClick={() => setFormat(valeur)} aria-pressed={format === valeur} disabled={preparation}
+            style={{ ...bouton, minHeight: 34, padding: '0 14px', fontSize: 13, ...(format === valeur ? { background: 'rgba(255,255,255,0.28)', border: '1px solid #fff' } : {}) }}>{titre}</button>
+        ))}
+      </div>
       {logosOuverts && <PanneauLogos {...lc} bouton={bouton} />}
       <p onClick={e => e.stopPropagation()} style={{ margin: 0, maxWidth: 520, textAlign: 'center', fontSize: 12, lineHeight: 1.4, color: 'rgba(255,255,255,0.7)', fontFamily: POLICE_TEXTE }}>
         La publication sur les réseaux reste sous la responsabilité du club (droit à l'image des joueurs mineurs).
       </p>
       {erreur && <p role="alert" onClick={e => e.stopPropagation()} style={{ margin: 0, maxWidth: 520, textAlign: 'center', fontSize: 13, fontWeight: 600, lineHeight: 1.4, color: '#fecaca', fontFamily: POLICE_TEXTE }}>{erreur}</p>}
-      <div onClick={e => e.stopPropagation()} style={{ width: LARGEUR * echelle, height: HAUTEUR * echelle, borderRadius: 8 * echelle, overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.6)' }}>
-        <div style={{ width: LARGEUR, height: HAUTEUR, transform: `scale(${echelle})`, transformOrigin: 'top left' }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: LARGEUR * echelle, height: hautFormat * echelle, borderRadius: 8 * echelle, overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.6)' }}>
+        <div style={{ width: LARGEUR, height: hautFormat, transform: `scale(${echelle})`, transformOrigin: 'top left' }}>
           <AfficheCompo {...props} />
         </div>
       </div>
       {preparation && (
-        <div ref={exportRef} aria-hidden="true" style={{ position: 'fixed', left: -20000, top: 0, width: LARGEUR, height: HAUTEUR, pointerEvents: 'none' }}>
+        <div ref={exportRef} aria-hidden="true" style={{ position: 'fixed', left: -20000, top: 0, width: LARGEUR, height: hautFormat, pointerEvents: 'none' }}>
           <AfficheCompo {...props} />
         </div>
       )}

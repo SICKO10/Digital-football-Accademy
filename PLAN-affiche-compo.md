@@ -234,4 +234,8 @@ Rappel : `/clear` et une session neuve par bloc.
   - Commit et push après ton « ok ».
 - Ce que je teste pour valider : télécharger les deux formats pour un même match.
 - Reste à finir :
+  - Test réel par Kevin : télécharger les deux formats pour un même match (ordinateur et iPhone), vérifier le nom du fichier (`-carre` ajouté).
+  - Commit et push : attendent le « ok » (push = production Vercel). Fichier touché : `AfficheCompo.jsx` seul.
 - Journal :
+  - 2026-12-02, Sonnet 5.5. Choix « Story / Carré » dans l'aperçu (`format` dans `AfficheCompo`). Carré : terrain resserré à gauche (776 x 780), colonne à droite avec logo de compétition puis remplaçants (cadres jusqu'à 8, liste numéro + nom au-delà), terrain centré s'il n'y a ni remplaçant ni logo. Story inchangée (vérifiée).
+  - Cas vérifiés en image avec la vraie police : 4-4-2 + 7 remplaçants + logo, 4-2-3-1 + 12 remplaçants (cadres réduits à 90 pour éviter le chevauchement avec le gardien), 3-5-2 sans remplaçant ni logo, 4-3-3 avec nom d'équipe et d'adversaire très longs, nom composé long. `npm run build` sans erreur. Export PNG carré non essayé dans le navigateur connecté (même chemin html2canvas, hauteur 1080).
