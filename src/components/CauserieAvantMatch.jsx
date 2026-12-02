@@ -4,6 +4,7 @@ import { supabase } from '../supabase'
 import TacticalBoard from './TacticalBoard'
 import TactipadViewer from './TactipadViewer'
 import CompositionTerrain, { ModalSelectionJoueur } from './CompositionTerrain'
+import { ApercuAffiche } from './AfficheCompo'
 import { sansPositions } from '../lib/compositionPositions'
 import { useColors, useTheme } from '../lib/theme'
 import EcussonClub from './EcussonClub'
@@ -483,6 +484,7 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
   const [avatarsParJoueurId, setAvatarsParJoueurId] = useState({}) // profiles.avatar_url — equipe_joueurs n'a pas cette colonne
   const [compoModal, setCompoModal] = useState(null) // { type: 'titulaire', slotIndex } | { type: 'remplacant' }
   const [savingCompo, setSavingCompo] = useState(false)
+  const [afficheOuverte, setAfficheOuverte] = useState(false)
 
   const [form, setForm] = useState(formVide)
   const [saving, setSaving] = useState(false)
@@ -1385,12 +1387,17 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
       <div style={{ ...card, marginTop: '20px', padding: '28px 24px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
           <p style={{ margin: 0, fontWeight: 800, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.8px', color: colors.text.primary }}>Composition</p>
-          <button type="button" onClick={toggleCompositionPubliee} disabled={savingCompo} aria-pressed={!!f.composition_publiee} className={CLASSE_BOUTON_SECONDAIRE} style={{
-            ...styleBoutonSecondaire(colors), minHeight: '36px', fontSize: '13px',
-            boxShadow: f.composition_publiee ? `inset ${forme.lisere} 0 0 ${colors.accent.success}` : 'none',
-          }}>
-            {f.composition_publiee ? 'Visible par les joueurs' : 'Masquée aux joueurs'}
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button type="button" onClick={() => setAfficheOuverte(true)} disabled={!(f.titulaires || []).some(Boolean)} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonSecondaire(colors), minHeight: '36px', fontSize: '13px' }}>
+              Aperçu de l'affiche
+            </button>
+            <button type="button" onClick={toggleCompositionPubliee} disabled={savingCompo} aria-pressed={!!f.composition_publiee} className={CLASSE_BOUTON_SECONDAIRE} style={{
+              ...styleBoutonSecondaire(colors), minHeight: '36px', fontSize: '13px',
+              boxShadow: f.composition_publiee ? `inset ${forme.lisere} 0 0 ${colors.accent.success}` : 'none',
+            }}>
+              {f.composition_publiee ? 'Visible par les joueurs' : 'Masquée aux joueurs'}
+            </button>
+          </div>
         </div>
 
         <CompositionTerrain
@@ -1409,6 +1416,26 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
           onRetirerRemplacant={retirerRemplacantCompo}
         />
       </div>
+
+      {afficheOuverte && (
+        <ApercuAffiche
+          onFermer={() => setAfficheOuverte(false)}
+          userId={userId}
+          equipeActiveId={equipeActiveId}
+          typeMatch={f.type_match || 'championnat'}
+          formation={f.formation || '4-4-2'}
+          titulaires={(f.titulaires || []).map(j => (j ? { ...j, avatar_url: j.avatar_url || avatarsParJoueurId[j.joueur_id] || null } : j))}
+          remplacants={(f.remplacants || []).map(j => ({ ...j, avatar_url: j.avatar_url || avatarsParJoueurId[j.joueur_id] || null }))}
+          affichageNom={f.composition_affichage_nom || 'nom'}
+          equipeNom={equipeNom}
+          nomClub={nomClub}
+          logoClub={logoClub}
+          couleurClub={couleurClub}
+          adversaire={f.adversaire}
+          dateMatch={f.date_match}
+          heureMatch={f.heure_match}
+        />
+      )}
 
       {compoModal && (
         <ModalSelectionJoueur

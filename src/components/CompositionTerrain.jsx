@@ -69,7 +69,7 @@ const AvatarJoueur = ({ joueur, fontSize = '17px' }) =>
     <span style={{ color: 'rgba(255,255,255,0.15)', fontSize: `calc(${fontSize} * 1.3)` }}>+</span>
   )
 
-const nomAffiche = (joueur, affichageNom) => {
+export const nomAffiche = (joueur, affichageNom) => {
   if (!joueur) return '—'
   const val = affichageNom === 'prenom' ? joueur.prenom : joueur.nom
   return (val || joueur.nom || joueur.prenom || '')?.toUpperCase()
