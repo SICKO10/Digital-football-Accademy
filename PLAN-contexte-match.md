@@ -24,7 +24,7 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
 ## Blocs
 
 ### Bloc 0 : Base de données
-- Statut : à faire
+- Statut : fait
 - Modèle : opus · Effort : medium · Coût estimé : faible
 - Pourquoi : modification de la base de production, à préparer avec prudence.
 - Lancement : `/clear`, puis `/model opus`, puis `/effort medium`, puis `/bloc 0 PLAN-contexte-match.md`
@@ -35,11 +35,13 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
   - Lire la politique RLS de lecture de `rapports_analyse` pour confirmer que l'éducateur peut relire ses propres rapports de match (nécessaire au bloc 3).
   - Te montrer le SQL expliqué en français simple, attendre ton « ok », puis tu l'exécutes ; Claude lance la vérification en lecture (`supabase db query --linked`).
 - Ce que je teste pour valider : la vérification renvoie les 3 colonnes.
-- Reste à finir :
+- Reste à finir : rien.
 - Journal :
+  - 2026-12-02 (Opus 5.5) : SQL écrit (`supabase_causeries_contexte_match.sql`) + vérification (`supabase_causeries_contexte_match_verification.sql`). Lu en prod : `rapports_analyse` a `select_rapports` (auth.uid() = educateur_id) et `educateur owns ALL`, donc l'éducateur relit bien ses rapports (bloc 3 OK). `causeries` a déjà les droits insert/update au niveau table : les GRANT par colonne sont redondants mais gardés par sécurité. Note bloc 3 : les rapports sont rattachés par `club_categorie_id` (comme `causeries.club_categorie_id`), adversaire et score dans `contenu` (`contenu.adversaire`, `score_nous`, `score_eux`, `domicile`, `analyse.*`), date dans `date_analyse`.
+  - 2026-12-02 : SQL exécuté par Kevin en prod. Vérification lancée par Claude : 3 colonnes présentes (derniere_confrontation jsonb, terrain_precision text, terrain_type text), insert et update à true.
 
 ### Bloc 1 : Saisie du contexte dans la fiche
-- Statut : à faire
+- Statut : fait (reste ton test à l'écran)
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
 - Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 1 PLAN-contexte-match.md`
 - Dépend de : bloc 0 (SQL appliqué)
@@ -48,11 +50,12 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
   - Enregistrer dans `terrain_type` et `terrain_precision` ; relecture à la réouverture d'une fiche.
   - Ne rien casser pour les anciennes fiches (champs vides acceptés).
 - Ce que je teste pour valider : renseigner, quitter, rouvrir : tout est là.
-- Reste à finir :
+- Reste à finir : test à l'écran par Kevin. Les sections de la fiche gardent leur découpage (01 Contexte du match, 02 Classements, 03 Terrain & météo) : pas de regroupement, pour ne rien déplacer ; la présentation (bloc 2) les réunira en une seule page.
 - Journal :
+  - 2026-12-02 (Sonnet 5.5) : `CauserieAvantMatch.jsx` : `terrain_type` (4 boutons, re-clic = décocher) et `terrain_precision` ajoutés à `formVide`, à l'enregistrement et à la réouverture ; section 03 renommée « Terrain & météo ». Anciennes fiches : champs vides acceptés (null). Build Vite sans erreur. Pas testé dans le navigateur (connexion éducateur requise).
 
 ### Bloc 2 : Page « Contexte du match » dans la présentation
-- Statut : à faire
+- Statut : fait (reste ton test à l'écran)
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
 - Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 2 PLAN-contexte-match.md`
 - Dépend de : bloc 1
@@ -61,11 +64,12 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
   - Mêmes thèmes sombre et clair, mode paysage court de téléphone, et rendu dans le PDF.
   - Pas de page si aucune info n'est renseignée ; on n'affiche que les infos présentes.
 - Ce que je teste pour valider : présentation à l'écran, sur téléphone en paysage, et PDF téléchargé.
-- Reste à finir :
+- Reste à finir : test à l'écran par Kevin (présentation, téléphone en paysage, PDF).
 - Journal :
+  - 2026-12-02 (Sonnet 5.5) : slide `adversaire` remplacée par `contexte` dans `CauserieAvantMatch.jsx` : classements côte à côte (rang, points, buts marqués/encaissés et différence), puis pastilles Lieu, Date, Terrain, Météo, Match aller (seulement celles renseignées). La page apparaît si classement, terrain, température ou match aller est saisi (domicile et météo ont une valeur par défaut, donc ne comptent pas seuls). Styles paysage court inclus ; rendu PDF via la même zone capturée. Build Vite sans erreur, pas testé dans le navigateur (connexion éducateur requise).
 
 ### Bloc 3 : Saisie de la dernière confrontation et raccourci
-- Statut : à faire
+- Statut : fait (reste ton test à l'écran avec un vrai rapport)
 - Modèle : sonnet · Effort : high · Coût estimé : moyen
 - Lancement : `/clear`, puis `/model sonnet`, puis `/effort high`, puis `/bloc 3 PLAN-contexte-match.md`
 - Dépend de : bloc 0
@@ -74,11 +78,12 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
   - Bouton « Reprendre le dernier rapport contre cette équipe » : recherche dans `rapports_analyse` (mode match, même éducateur et même équipe, nom d'adversaire comparé sans accents ni majuscules), prend le plus récent, pré-remplit date, score et propose les 4 notes comme brouillon d'axes à relire et reformuler. Message clair s'il n'y a rien.
   - Le brouillon ne remplace jamais ce qui est déjà saisi sans confirmation.
 - Ce que je teste pour valider : avec un vrai rapport contre une équipe ; sans rapport ; avec des axes déjà saisis.
-- Reste à finir :
+- Reste à finir : test à l'écran par Kevin (avec un rapport existant, sans rapport, avec axes déjà saisis). La fiche en lecture (vue « fiche ») n'affiche pas encore la dernière confrontation : à voir au bloc 4 si utile.
 - Journal :
+  - 2026-12-02 (Sonnet 5.5) : `CauserieAvantMatch.jsx` : section « 03 bis Dernière confrontation » dans le formulaire (date, score, lieu, deux listes d'axes), enregistrée dans `derniere_confrontation` (null si tout est vide) et relue à la réouverture. Bouton « Reprendre le dernier rapport contre cette équipe » : cherche dans `rapports_analyse` (mode match, même éducateur, même équipe, nom d'adversaire sans accents ni majuscules), prend le plus récent, pré-remplit date, score, lieu et propose les notes en brouillon. Choix de répartition : `offensif_probleme` + `defensif_probleme` (ce qui nous a posé problème) vers axes forts de l'adversaire ; `offensif_positif` + `defensif_positif` (ce qui a marché) vers axes faibles. Confirmation avant de remplacer une saisie existante ; message clair si aucun rapport. Build Vite sans erreur, pas testé dans le navigateur.
 
 ### Bloc 4 : Page « Dernière confrontation », ordre des pages, vérification et mise en ligne
-- Statut : à faire
+- Statut : fait côté code, commité, push en attente de ton « ok » (reste ton test à l'écran)
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
 - Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 4 PLAN-contexte-match.md`
 - Dépend de : blocs 2 et 3
@@ -88,5 +93,6 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
   - Contrôles : thèmes, paysage court, PDF, anciennes fiches sans ces données, build sans erreur.
   - Commit en français, push seulement après ton « ok ».
 - Ce que je teste pour valider : parcours complet en production après le push.
-- Reste à finir :
+- Reste à finir : ton test à l'écran (présentation, téléphone en paysage, PDF, ancienne fiche sans ces données), puis ton « ok » pour le push (= production Vercel). La vue « fiche » en lecture n'affiche toujours pas la dernière confrontation (non demandé, à décider).
 - Journal :
+  - 2026-12-02 (Sonnet 5.5) : slide `derniere_confrontation` ajoutée dans `CauserieAvantMatch.jsx` : date, lieu et score en en-tête, deux colonnes « Axes forts de X » (rouge, ce qui nous menace) et « Axes faibles de X » (vert, ce qu'on peut exploiter) ; une colonne vide n'est pas affichée ; page absente si ni date, ni score, ni axes. Ordre vérifié dans le code : Intro, Contexte, Dernière confrontation, Composition, Avec ballon... Styles paysage court inclus, rendu PDF via la même zone capturée. Build Vite sans erreur. Pas testé dans le navigateur (connexion éducateur requise). Commit local fait, pas de push.

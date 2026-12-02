@@ -29,12 +29,23 @@ const TYPE_MATCH = [
   { val: 'tournoi', label: 'Tournoi' },
 ]
 
+const TERRAIN_OPTIONS = [
+  { val: 'synthetique', label: 'Synthétique' },
+  { val: 'naturel', label: 'Naturel' },
+  { val: 'stabilise', label: 'Stabilisé' },
+  { val: 'autre', label: 'Autre' },
+]
+
 const formVide = () => ({
   adversaire: '', date_match: '', heure_match: '', domicile_exterieur: 'domicile',
   type_match: 'championnat', objectifs: '', match_aller_resultat: '',
   notre_classement: '', notre_points: '', notre_buts_pour: '', notre_buts_contre: '',
   adversaire_classement: '', adversaire_points: '', adversaire_buts_pour: '', adversaire_buts_contre: '',
   meteo: 'soleil', temperature: '',
+  terrain_type: '', terrain_precision: '',
+  // Dernière confrontation (enregistrée dans la colonne jsonb derniere_confrontation)
+  dc_date: '', dc_score_nous: '', dc_score_eux: '', dc_domicile: '',
+  dc_axes_forts: [''], dc_axes_faibles: [''], dc_source_rapport_id: '',
   animation_avec_ballon: [''],
   animation_sans_ballon: [''],
   cpa_offensifs: [''],
@@ -50,6 +61,17 @@ const formVide = () => ({
 })
 
 const schemaVide = () => ({ nom: '', etapes: [{ joueurs: [], ballon: null }] })
+
+// Nom d'équipe comparable : sans accents, sans majuscules, espaces simplifiés.
+const nomComparable = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+// Un texte de rapport (plusieurs lignes) devient une liste de points courts.
+const lignesDe = (t) => (t || '').split(/\n+/).map(x => x.replace(/^[\s•\-–*]+/, '').trim()).filter(Boolean)
+// Colonne jsonb derniere_confrontation (objet ou texte JSON) → objet ou null.
+const lireConfrontation = (v) => {
+  if (!v) return null
+  if (typeof v === 'string') { try { return JSON.parse(v) } catch { return null } }
+  return typeof v === 'object' ? v : null
+}
 
 // Liste de points éditable (animation avec/sans ballon, CPA, tireurs) — au
 // niveau module plutôt que défini dans le rendu du composant parent : un
@@ -218,11 +240,19 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
   const logoCompetition = useLogoCompetition(afficheProps?.userId, afficheProps?.equipeActiveId, afficheProps?.typeMatch)
 
   const slides = [{ titre: 'NOTRE OBJECTIF', accent: accentClub, type: 'intro' }]
-  // Juste après l'intro (2e slide) si un classement a été renseigné, puis la
+  // Juste après l'intro (2e slide) si un contexte a été renseigné, puis la
   // composition juste après (3e) — absentes si rien n'a été renseigné/assigné,
   // comme les autres slides conditionnelles de cette présentation.
-  if (f.notre_classement || f.adversaire_classement) {
-    slides.push({ titre: 'ADVERSAIRE', accent: '#f87171', type: 'adversaire' })
+  const aInfosContexte = f.notre_classement || f.adversaire_classement || f.terrain_type || f.terrain_precision || (f.temperature !== '' && f.temperature != null) || f.match_aller_resultat
+  if (aInfosContexte) {
+    slides.push({ titre: 'CONTEXTE DU MATCH', accent: '#f87171', type: 'contexte' })
+  }
+  // Dernière confrontation : juste après le contexte, absente si rien n'est saisi.
+  const dcForts = (f.dc_axes_forts || []).map(x => (x || '').trim()).filter(Boolean)
+  const dcFaibles = (f.dc_axes_faibles || []).map(x => (x || '').trim()).filter(Boolean)
+  const dcScore = f.dc_score_nous !== '' && f.dc_score_nous != null && f.dc_score_eux !== '' && f.dc_score_eux != null
+  if (f.dc_date || dcScore || dcForts.length || dcFaibles.length) {
+    slides.push({ titre: 'DERNIÈRE CONFRONTATION', accent: '#fb923c', type: 'derniere_confrontation', forts: dcForts, faibles: dcFaibles })
   }
   if ((f.titulaires || []).some(Boolean)) {
     slides.push({ titre: 'COMPOSITION', accent: accentClub, type: 'composition' })
@@ -436,20 +466,101 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
           </div>
         )}
 
-        {slide.type === 'adversaire' && (
-          <div style={{ display: 'flex', gap: isLandscapeCourt ? '28px' : '64px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
-            {[
-              { nom: equipeNom || 'Nous', rang: f.notre_classement, pts: f.notre_points, color: accentClub },
-              { nom: f.adversaire, rang: f.adversaire_classement, pts: f.adversaire_points, color: slide.accent },
-            ].map((e, i) => (
-              <div key={i}>
-                <p style={{ margin: 0, color: e.color, fontWeight: 900, fontSize: isLandscapeCourt ? 'clamp(24px, 7vh, 60px)' : 'clamp(48px, 8vw, 96px)', lineHeight: 1 }}>{e.rang ? `${e.rang}e` : '—'}</p>
-                <p style={{ margin: '8px 0 0', color: pal.texteFaint, fontSize: isLandscapeCourt ? '12px' : '16px', textTransform: 'uppercase', letterSpacing: '1px' }}>{e.nom}</p>
-                {e.pts != null && <p style={{ margin: '4px 0 0', color: pal.texteFort, fontSize: isLandscapeCourt ? '13px' : '18px' }}>{e.pts} pts</p>}
-              </div>
-            ))}
-          </div>
-        )}
+        {slide.type === 'contexte' && (() => {
+          const court = isLandscapeCourt
+          const equipes = [
+            { nom: nomClubAffiche, rang: f.notre_classement, pts: f.notre_points, bp: f.notre_buts_pour, bc: f.notre_buts_contre, color: accentClub },
+            { nom: f.adversaire, rang: f.adversaire_classement, pts: f.adversaire_points, bp: f.adversaire_buts_pour, bc: f.adversaire_buts_contre, color: slide.accent },
+          ]
+          const diff = (bp, bc) => (bp != null && bp !== '' && bc != null && bc !== '') ? `${bp - bc > 0 ? '+' : ''}${bp - bc}` : null
+          const meteoObj = METEO_OPTIONS.find(m => m.val === f.meteo)
+          const terrainObj = TERRAIN_OPTIONS.find(t => t.val === f.terrain_type)
+          const terrainTxt = [terrainObj?.label, f.terrain_precision?.trim()].filter(Boolean).join(' · ')
+          const dateTxt = f.date_match ? new Date(f.date_match + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
+          const quand = [dateTxt, f.heure_match ? f.heure_match.slice(0, 5).replace(':', 'h') : ''].filter(Boolean).join(' à ')
+          const meteoTxt = [meteoObj?.label, (f.temperature !== '' && f.temperature != null) ? `${f.temperature}°C` : ''].filter(Boolean).join(' · ')
+          const infos = [
+            { lib: 'Lieu', val: f.domicile_exterieur === 'exterieur' ? 'À l\'extérieur' : 'À domicile' },
+            { lib: 'Date', val: quand },
+            { lib: 'Terrain', val: terrainTxt },
+            { lib: 'Météo', val: meteoTxt },
+            { lib: 'Match aller', val: f.match_aller_resultat },
+          ].filter(x => x.val)
+          const aClassement = f.notre_classement || f.adversaire_classement
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: court ? '14px' : '40px', width: '100%', maxWidth: '1000px' }}>
+              {aClassement && (
+                <div style={{ display: 'flex', gap: court ? '28px' : '72px', alignItems: 'flex-start', flexWrap: 'wrap', justifyContent: 'center' }}>
+                  {equipes.map((e, i) => {
+                    const d = diff(e.bp, e.bc)
+                    return (
+                      <div key={i} style={{ minWidth: court ? '120px' : '200px' }}>
+                        <p style={{ margin: 0, color: e.color, fontWeight: 900, fontSize: court ? 'clamp(24px, 7vh, 52px)' : 'clamp(48px, 8vw, 92px)', lineHeight: 1 }}>{e.rang ? `${e.rang}e` : '—'}</p>
+                        <p style={{ margin: '8px 0 0', color: pal.texteFaint, fontSize: court ? '12px' : '16px', textTransform: 'uppercase', letterSpacing: '1px' }}>{e.nom}</p>
+                        {e.pts != null && e.pts !== '' && <p style={{ margin: '4px 0 0', color: pal.texteFort, fontSize: court ? '14px' : '22px', fontWeight: 700 }}>{e.pts} pts</p>}
+                        {(e.bp != null && e.bp !== '') || (e.bc != null && e.bc !== '') ? (
+                          <p style={{ margin: '2px 0 0', color: pal.texteDoux, fontSize: court ? '12px' : '16px' }}>{e.bp ?? '?'} marqués, {e.bc ?? '?'} encaissés{d ? ` (${d})` : ''}</p>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+              {infos.length > 0 && (
+                <div style={{ display: 'flex', gap: court ? '8px' : '14px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                  {infos.map(x => (
+                    <div key={x.lib} style={{ border: `1px solid ${pal.bordure}`, borderRadius: '12px', padding: court ? '6px 12px' : '12px 20px', textAlign: 'center' }}>
+                      <p style={{ margin: 0, color: pal.texteFaint, fontSize: court ? '10px' : '12px', textTransform: 'uppercase', letterSpacing: '1px' }}>{x.lib}</p>
+                      <p style={{ margin: '3px 0 0', color: pal.texteFort, fontSize: court ? '13px' : '20px', fontWeight: 700 }}>{x.val}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })()}
+
+        {slide.type === 'derniere_confrontation' && (() => {
+          const court = isLandscapeCourt
+          const dateTxt = f.dc_date ? new Date(f.dc_date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
+          const lieuTxt = f.dc_domicile === 'domicile' ? 'À domicile' : f.dc_domicile === 'exterieur' ? 'À l\'extérieur' : ''
+          const sousTitre = [dateTxt, lieuTxt].filter(Boolean).join(' · ')
+          const colonnes = [
+            { titre: 'Axes forts', items: slide.forts, color: '#f87171' },
+            { titre: 'Axes faibles', items: slide.faibles, color: '#4ade80' },
+          ].filter(c => c.items.length)
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: court ? '12px' : '32px', width: '100%', maxWidth: '1000px' }}>
+              {(dcScore || sousTitre) && (
+                <div>
+                  {dcScore && (
+                    <p style={{ margin: 0, color: pal.texteFort, fontWeight: 900, fontSize: court ? 'clamp(22px, 6vh, 44px)' : 'clamp(36px, 6vw, 72px)', lineHeight: 1.1 }}>
+                      <span style={{ fontSize: court ? '12px' : '16px', color: pal.texteFaint, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>{nomClubAffiche} · {f.adversaire}</span>
+                      {f.dc_score_nous} <span style={{ color: slide.accent }}>-</span> {f.dc_score_eux}
+                    </p>
+                  )}
+                  {sousTitre && <p style={{ margin: '8px 0 0', color: pal.texteDoux, fontSize: court ? '12px' : '18px' }}>{sousTitre}</p>}
+                </div>
+              )}
+              {colonnes.length > 0 && (
+                <div style={{ display: 'flex', gap: court ? '16px' : '40px', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'flex-start', width: '100%' }}>
+                  {colonnes.map(c => (
+                    <div key={c.titre} style={{ flex: '1 1 300px', maxWidth: '480px', border: `1px solid ${pal.bordure}`, borderTop: `3px solid ${c.color}`, borderRadius: '12px', padding: court ? '10px 14px' : '20px 26px', textAlign: 'left' }}>
+                      <p style={{ margin: court ? '0 0 6px' : '0 0 14px', color: c.color, fontSize: court ? '11px' : '14px', fontWeight: 800, letterSpacing: '2px', textTransform: 'uppercase' }}>{c.titre} de {f.adversaire}</p>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: court ? '4px' : '10px' }}>
+                        {c.items.map((it, i) => (
+                          <p key={i} style={{ margin: 0, color: pal.texteFort, fontSize: court ? 'clamp(12px, 2.8vh, 18px)' : 'clamp(16px, 2vw, 24px)', fontWeight: 600, lineHeight: 1.3, display: 'flex', gap: '10px' }}>
+                            <span style={{ color: c.color }}>›</span>{it}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })()}
 
         {slide.type === 'message' && (
           <p style={{ margin: 0, color: pal.texteFort, fontSize: isLandscapeCourt ? 'clamp(16px, 4vh, 30px)' : 'clamp(24px, 3.5vw, 40px)', fontWeight: 700, fontStyle: 'italic', lineHeight: 1.4, maxWidth: '1000px' }}>« {f.message_coach} »</p>
@@ -579,6 +690,44 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
   })
   const majSchemaCpa = (champ, i, board) => setForm(p => ({ ...p, [champ]: p[champ].map((b, idx) => idx === i ? board : b) }))
 
+  // Raccourci : reprend le dernier rapport de match contre cette équipe
+  // (même éducateur, même équipe, nom d'adversaire comparé sans accents ni
+  // majuscules). Les notes du rapport sont posées comme brouillon à relire.
+  const [dcMessage, setDcMessage] = useState('')
+  const [dcRecherche, setDcRecherche] = useState(false)
+  useEffect(() => { setDcMessage('') }, [vue, ficheCourante?.id])
+  const reprendreDernierRapport = async () => {
+    const cible = nomComparable(form.adversaire)
+    if (!cible) { setDcMessage("Renseigne d'abord le nom de l'adversaire (section 01)."); return }
+    setDcRecherche(true); setDcMessage('')
+    let q = supabase.from('rapports_analyse').select('id, date_analyse, contenu').eq('educateur_id', userId).eq('mode_analyse', 'match').order('date_analyse', { ascending: false })
+    if (equipeActiveId) q = q.eq('club_categorie_id', equipeActiveId)
+    const { data, error } = await q
+    setDcRecherche(false)
+    if (error) { setDcMessage('Recherche impossible : ' + error.message); return }
+    const rapport = (data || []).find(r => nomComparable(r.contenu?.adversaire) === cible)
+    if (!rapport) { setDcMessage(`Aucun rapport de match enregistré contre ${form.adversaire.trim()}. Tu peux saisir la dernière confrontation à la main.`); return }
+    const deja = form.dc_date || form.dc_score_nous !== '' || form.dc_score_eux !== '' || form.dc_axes_forts.some(x => x.trim()) || form.dc_axes_faibles.some(x => x.trim())
+    if (deja && !window.confirm('Des informations sont déjà saisies dans « Dernière confrontation ». Les remplacer par celles du rapport ?')) return
+    const c = rapport.contenu || {}
+    const a = c.analyse || {}
+    // Ce qui nous a posé problème (attaque comme défense) décrit leurs points forts ;
+    // ce qui a bien marché pour nous décrit leurs failles. À relire et reformuler.
+    const forts = [...lignesDe(a.offensif_probleme), ...lignesDe(a.defensif_probleme)]
+    const faibles = [...lignesDe(a.offensif_positif), ...lignesDe(a.defensif_positif)]
+    setForm(p => ({
+      ...p,
+      dc_date: (rapport.date_analyse || '').slice(0, 10),
+      dc_score_nous: c.score_nous ?? '',
+      dc_score_eux: c.score_eux ?? '',
+      dc_domicile: c.domicile == null ? '' : (c.domicile ? 'domicile' : 'exterieur'),
+      dc_axes_forts: forts.length ? forts : [''],
+      dc_axes_faibles: faibles.length ? faibles : [''],
+      dc_source_rapport_id: rapport.id,
+    }))
+    setDcMessage('Rapport repris. Les points sont un brouillon : relis-les et reformule-les en axes forts et faibles de l\'adversaire, puis enregistre la fiche.')
+  }
+
   const sauvegarder = async () => {
     if (!form.adversaire.trim()) { alert("Renseigne le nom de l'adversaire.") ; return }
     setSaving(true)
@@ -605,6 +754,23 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
       adversaire_buts_contre: numOuNull(form.adversaire_buts_contre),
       meteo: form.meteo,
       temperature: numOuNull(form.temperature),
+      terrain_type: form.terrain_type || null,
+      terrain_precision: form.terrain_precision.trim() || null,
+      derniere_confrontation: (() => {
+        const forts = form.dc_axes_forts.map(x => x.trim()).filter(Boolean)
+        const faibles = form.dc_axes_faibles.map(x => x.trim()).filter(Boolean)
+        const vide = !form.dc_date && form.dc_score_nous === '' && form.dc_score_eux === '' && !forts.length && !faibles.length
+        if (vide) return null
+        return {
+          date: form.dc_date || null,
+          score_nous: numOuNull(form.dc_score_nous),
+          score_eux: numOuNull(form.dc_score_eux),
+          domicile: form.dc_domicile === '' ? null : form.dc_domicile === 'domicile',
+          axes_forts: forts,
+          axes_faibles: faibles,
+          source_rapport_id: form.dc_source_rapport_id || null,
+        }
+      })(),
       animation_avec_ballon: form.animation_avec_ballon.filter(Boolean),
       animation_sans_ballon: form.animation_sans_ballon.filter(Boolean),
       cpa_offensifs: form.cpa_offensifs.filter(Boolean),
@@ -672,6 +838,20 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
       adversaire_buts_contre: f.adversaire_buts_contre ?? '',
       meteo: f.meteo || 'soleil',
       temperature: f.temperature ?? '',
+      terrain_type: f.terrain_type || '',
+      terrain_precision: f.terrain_precision || '',
+      ...(() => {
+        const dc = lireConfrontation(f.derniere_confrontation) || {}
+        return {
+          dc_date: dc.date || '',
+          dc_score_nous: dc.score_nous ?? '',
+          dc_score_eux: dc.score_eux ?? '',
+          dc_domicile: dc.domicile == null ? '' : (dc.domicile ? 'domicile' : 'exterieur'),
+          dc_axes_forts: dc.axes_forts?.length ? dc.axes_forts : [''],
+          dc_axes_faibles: dc.axes_faibles?.length ? dc.axes_faibles : [''],
+          dc_source_rapport_id: dc.source_rapport_id || '',
+        }
+      })(),
       animation_avec_ballon: f.animation_avec_ballon?.length ? f.animation_avec_ballon : [''],
       animation_sans_ballon: f.animation_sans_ballon?.length ? f.animation_sans_ballon : [''],
       cpa_offensifs: f.cpa_offensifs?.length ? f.cpa_offensifs : [''],
@@ -1002,7 +1182,30 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
         </div>
 
         <div style={card}>
-          {sectionTitle('03', '#fbbf24', 'Conditions & météo')}
+          {sectionTitle('03', '#fbbf24', 'Terrain & météo')}
+          <label style={label}>Type de terrain</label>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+            {TERRAIN_OPTIONS.map(t => {
+              const actif = form.terrain_type === t.val
+              return (
+                <button key={t.val} type="button" aria-pressed={actif} className={CLASSE_BOUTON_SECONDAIRE}
+                  onClick={() => set('terrain_type', actif ? '' : t.val)}
+                  style={{
+                    ...styleBoutonSecondaire(colors),
+                    background: actif ? colors.accent.brand : 'transparent',
+                    borderColor: actif ? colors.accent.brand : colors.border.strong,
+                    color: actif ? colors.accent.onBrand : colors.text.primary,
+                  }}>
+                  {t.label}
+                </button>
+              )
+            })}
+          </div>
+          <div style={{ marginBottom: '16px' }}>
+            <label style={label}>Précision sur le terrain (facultatif)</label>
+            <input className={CLASSE_CHAMP} style={inp} placeholder="Terrain étroit, pelouse irrégulière, vestiaires loin…" value={form.terrain_precision} onChange={e => set('terrain_precision', e.target.value)} />
+          </div>
+          <label style={label}>Météo</label>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
             {METEO_OPTIONS.map(m => (
               <button key={m.val} onClick={() => set('meteo', m.val)}
@@ -1021,6 +1224,39 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
             <label style={label}>Température (°C)</label>
             <input type="number" className={CLASSE_CHAMP} style={inp} placeholder="18" value={form.temperature} onChange={e => set('temperature', e.target.value)} />
           </div>
+        </div>
+
+        <div style={card}>
+          {sectionTitle('03 bis', '#f87171', 'Dernière confrontation')}
+          <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Facultatif. Le dernier match contre cette équipe et ce qu'il en reste : leurs points forts et leurs failles.</p>
+          <button type="button" onClick={reprendreDernierRapport} disabled={dcRecherche} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonSecondaire(colors), marginBottom: '8px', opacity: dcRecherche ? 0.6 : 1 }}>
+            {dcRecherche ? 'Recherche…' : 'Reprendre le dernier rapport contre cette équipe'}
+          </button>
+          {dcMessage && <p role="status" style={{ margin: '0 0 12px', color: colors.text.secondary, fontSize: '13px', lineHeight: 1.5 }}>{dcMessage}</p>}
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end', margin: '8px 0 16px' }}>
+            <div><label style={label}>Date</label><input type="date" className={CLASSE_CHAMP} style={{ ...inp, width: '170px' }} value={form.dc_date} onChange={e => set('dc_date', e.target.value)} /></div>
+            <div><label style={label}>{equipeNom || 'Nous'}</label><input type="number" min="0" className={CLASSE_CHAMP} style={numInp} placeholder="2" value={form.dc_score_nous} onChange={e => set('dc_score_nous', e.target.value)} /></div>
+            <div><label style={label}>{form.adversaire || 'Adversaire'}</label><input type="number" min="0" className={CLASSE_CHAMP} style={numInp} placeholder="1" value={form.dc_score_eux} onChange={e => set('dc_score_eux', e.target.value)} /></div>
+            <div>
+              <label style={label}>Lieu</label>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                {[{ val: 'domicile', label: 'Domicile' }, { val: 'exterieur', label: 'Extérieur' }].map(o => {
+                  const actif = form.dc_domicile === o.val
+                  return (
+                    <button key={o.val} type="button" aria-pressed={actif} className={CLASSE_BOUTON_SECONDAIRE}
+                      onClick={() => set('dc_domicile', actif ? '' : o.val)}
+                      style={{ ...styleBoutonSecondaire(colors), background: actif ? colors.accent.brand : 'transparent', borderColor: actif ? colors.accent.brand : colors.border.strong, color: actif ? colors.accent.onBrand : colors.text.primary }}>
+                      {o.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+          <label style={label}>Axes forts de l'adversaire</label>
+          <ListeChamp valeurs={form.dc_axes_forts} onChange={(i, v) => setLigne('dc_axes_forts', i, v)} onAjouter={() => ajouterLigne('dc_axes_forts')} onSupprimer={i => supprimerLigne('dc_axes_forts', i)} inputStyle={inp} placeholder="Ex: Pressing haut, vitesse des ailiers…" />
+          <label style={{ ...label, marginTop: '16px' }}>Axes faibles de l'adversaire</label>
+          <ListeChamp valeurs={form.dc_axes_faibles} onChange={(i, v) => setLigne('dc_axes_faibles', i, v)} onAjouter={() => ajouterLigne('dc_axes_faibles')} onSupprimer={i => supprimerLigne('dc_axes_faibles', i)} inputStyle={inp} placeholder="Ex: Fragiles sur les ballons dans le dos de la défense…" />
         </div>
 
         <div style={card}>
