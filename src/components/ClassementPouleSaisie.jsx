@@ -51,6 +51,7 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
   const fichierRef = useRef(null)
 
   const lignes = valeur?.lignes || []
+  const compact = lignes.length > 0
   const bordure = '1px solid rgba(128,128,128,0.28)'
   const cellule = { padding: '4px 4px', borderBottom: bordure, verticalAlign: 'middle' }
   const champCellule = { ...inp, width: '100%', minWidth: 0, padding: '6px 4px', fontSize: '14px', textAlign: 'center' }
@@ -169,6 +170,12 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
     maj(nouvelles.length ? { ...valeur, nous: decale(valeur.nous), adversaire: decale(valeur.adversaire), lignes: nouvelles } : null)
   }
 
+  const cliquerMethode = (cle) => {
+    if (cle === 'scan') fichierRef.current?.click()
+    else if (cle === 'colle') setCollerOuvert(o => !o)
+    else ajouterLigne()
+  }
+
   const choisir = (role, i) => {
     const autre = role === 'nous' ? 'adversaire' : 'nous'
     const cl = { ...valeur, [role]: valeur[role] === i ? null : i }
@@ -190,21 +197,34 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
         Il apparaît en entier dans la présentation, avec vos deux équipes surlignées. Choisis la façon la plus simple de le remplir, puis relis-le.
       </p>
 
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
-        <input ref={fichierRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => scanner([...e.target.files])} />
-        <button type="button" className={CLASSE_BOUTON_SECONDAIRE} disabled={!!occupe} onClick={() => fichierRef.current?.click()}>
-          <Icone icone={Camera} taille={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />{occupe === 'scan' ? 'Lecture en cours…' : "Scanner une capture d'écran"}
-        </button>
-        <button type="button" className={CLASSE_BOUTON_SECONDAIRE} aria-pressed={collerOuvert} onClick={() => setCollerOuvert(o => !o)}>
-          <Icone icone={ClipboardPaste} taille={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />Coller le classement
-        </button>
-        <button type="button" className={CLASSE_BOUTON_SECONDAIRE} onClick={ajouterLigne}>
-          <Icone icone={Plus} taille={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />Ajouter une équipe
-        </button>
-        <button type="button" className={CLASSE_BOUTON_SECONDAIRE} disabled={!!occupe} onClick={reprendreDernier}>
-          <Icone icone={History} taille={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />{occupe === 'dernier' ? 'Recherche…' : 'Reprendre le classement de la dernière causerie'}
-        </button>
+      <input ref={fichierRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => scanner([...e.target.files])} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px', marginBottom: '10px' }}>
+        {[
+          { cle: 'scan', Ic: Camera, titre: "Capture d'écran", texte: "L'IA lit le tableau pour toi", actif: occupe === 'scan', off: !!occupe },
+          { cle: 'colle', Ic: ClipboardPaste, titre: 'Copier-coller', texte: 'Le texte du site de la poule', actif: collerOuvert, off: false },
+          { cle: 'main', Ic: Plus, titre: 'À la main', texte: 'Ajouter les équipes une à une', actif: false, off: false },
+        ].map(m => (
+          <button key={m.cle} type="button" className="df-cliquable" disabled={m.off} aria-pressed={m.actif} onClick={() => cliquerMethode(m.cle)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '12px', textAlign: 'left', cursor: m.off ? 'default' : 'pointer', opacity: m.off && !m.actif ? 0.55 : 1,
+              padding: compact ? '10px 12px' : '14px', borderRadius: '12px', fontFamily: 'inherit',
+              color: colors.text.primary, background: m.actif ? `${colors.accent.brand}18` : colors.background.sunken,
+              border: `1px solid ${m.actif ? colors.accent.brand : colors.border.strong}`,
+            }}>
+            <span aria-hidden="true" style={{ flex: 'none', width: compact ? '32px' : '40px', height: compact ? '32px' : '40px', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: `${colors.accent.brand}22`, color: colors.accent.brand }}>
+              <Icone icone={m.Ic} taille={compact ? 17 : 20} />
+            </span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontWeight: 700, fontSize: '15px' }}>{m.actif && m.cle === 'scan' ? 'Lecture en cours…' : m.titre}</span>
+              {!compact && <span style={{ display: 'block', marginTop: '2px', fontSize: '13px', color: colors.text.faint, lineHeight: 1.35 }}>{m.texte}</span>}
+            </span>
+          </button>
+        ))}
       </div>
+      <button type="button" disabled={!!occupe} onClick={reprendreDernier}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', margin: '0 0 14px', padding: '4px 0', background: 'none', border: 'none', cursor: occupe ? 'default' : 'pointer', fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, color: colors.text.secondary, textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+        <Icone icone={History} taille={14} />{occupe === 'dernier' ? 'Recherche…' : 'Reprendre le classement de la dernière causerie'}
+      </button>
 
       {collerOuvert && (
         <div style={{ marginBottom: '12px' }}>

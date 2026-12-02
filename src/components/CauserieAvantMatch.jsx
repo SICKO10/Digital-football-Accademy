@@ -1186,7 +1186,7 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
 
         <div style={card}>
           {sectionTitle('01', '#4ade80', 'Contexte du match')}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '14px' }}>
             <div>
               <label style={label}>Adversaire *</label>
               <input className={CLASSE_CHAMP} style={inp} placeholder="AS Monaco U17…" value={form.adversaire} onChange={e => set('adversaire', e.target.value)} />
@@ -1197,6 +1197,8 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
                 {TYPE_MATCH.map(t => <option key={t.val} value={t.val}>{t.label}</option>)}
               </select>
             </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '14px', marginBottom: '14px' }}>
             <div>
               <label style={label}>Date du match</label>
               <input type="date" className={CLASSE_CHAMP} style={inp} value={form.date_match} onChange={e => set('date_match', e.target.value)} />
@@ -1206,16 +1208,21 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
               <input type="time" className={CLASSE_CHAMP} style={inp} value={form.heure_match} onChange={e => set('heure_match', e.target.value)} />
             </div>
             <div>
-              <label style={label}>Lieu</label>
-              <select className={CLASSE_CHAMP} style={inp} value={form.domicile_exterieur} onChange={e => set('domicile_exterieur', e.target.value)}>
-                <option value="domicile">Domicile</option>
-                <option value="exterieur">Extérieur</option>
-              </select>
+              <label style={label} id="lbl-lieu-match">Lieu</label>
+              <div role="radiogroup" aria-labelledby="lbl-lieu-match" style={{ display: 'flex', gap: '4px', padding: '3px', borderRadius: '10px', background: colors.background.sunken, border: `1px solid ${colors.border.strong}`, minHeight: '40px', boxSizing: 'border-box' }}>
+                {[['domicile', 'Domicile'], ['exterieur', 'Extérieur']].map(([val, lib]) => {
+                  const actif = form.domicile_exterieur === val
+                  return (
+                    <button key={val} type="button" role="radio" aria-checked={actif} onClick={() => set('domicile_exterieur', val)}
+                      style={{ flex: 1, border: 'none', borderRadius: '8px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '14px', fontWeight: 700, background: actif ? colors.accent.brand : 'transparent', color: actif ? colors.accent.onBrand : colors.text.secondary }}>{lib}</button>
+                  )
+                })}
+              </div>
             </div>
-            <div>
-              <label style={label}>Match aller — résultat</label>
-              <input className={CLASSE_CHAMP} style={inp} placeholder="Victoire 2-1, Défaite 0-3…" value={form.match_aller_resultat} onChange={e => set('match_aller_resultat', e.target.value)} />
-            </div>
+          </div>
+          <div style={{ marginBottom: '14px' }}>
+            <label style={label}>Match aller : résultat</label>
+            <input className={CLASSE_CHAMP} style={inp} placeholder="Victoire 2-1, Défaite 0-3…" value={form.match_aller_resultat} onChange={e => set('match_aller_resultat', e.target.value)} />
           </div>
           <div>
             <label style={label}>Objectifs du match</label>
