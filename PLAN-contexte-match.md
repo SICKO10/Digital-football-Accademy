@@ -127,7 +127,7 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
 2. Blocs 6 et 7 : tester avec la causerie AS Cannes U18 vs Digne.
 
 ### Bloc 5 : Base de données du classement
-- Statut : à faire
+- Statut : fait
 - Modèle : opus · Effort : medium · Coût estimé : faible
 - Lancement : `/clear`, puis `/model opus`, puis `/effort medium`, puis `/bloc 5 PLAN-contexte-match.md`
 - Étapes :
@@ -136,11 +136,12 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
   - Fixer le format du jsonb : `{ maj: date, source: 'scan'|'colle'|'manuel', nous: index, adversaire: index, lignes: [{ rang, equipe, pts, j, g, n, p, bp, bc, incertain }] }`.
   - Te montrer le SQL en français simple, attendre ton « ok », tu l'exécutes, Claude lance la vérification en lecture.
 - Ce que je teste pour valider : la vérification renvoie la colonne.
-- Reste à finir :
+- Reste à finir : rien pour ce bloc. Les fichiers SQL ne sont pas encore commités (commit groupé avec le bloc 6 ou 7).
 - Journal :
+  - 2026-12-02 (Opus 5.5) : `supabase_causeries_classement.sql` écrit et appliqué en prod par Kevin. Colonne `classement_poule` jsonb nullable, GRANT insert + update par colonne. Ajout par rapport au plan : contrôle de forme (objet, et `lignes` forcément une liste si présent), testé en lecture sur 4 exemples (2 acceptés, 2 refusés comme prévu). `nous` et `adversaire` peuvent valoir null si aucune ligne ne correspond. Vérification : 1 ligne, jsonb, insert_ok et update_ok à true, 0 fiche remplie. Avant le bloc : confirmé que `notre_buts_pour/contre` et `adversaire_buts_pour/contre` existent déjà, le bloc 6 peut les remplir.
 
 ### Bloc 6 : Saisie du classement dans la fiche (3 méthodes)
-- Statut : à faire
+- Statut : fait côté code (fonction scan-classement déployée en production le 2026-12-02 ; reste ton test à l'écran)
 - Modèle : sonnet · Effort : high · Coût estimé : élevé
 - Lancement : `/clear`, puis `/model sonnet`, puis `/effort high`, puis `/bloc 6 PLAN-contexte-match.md`
 - Dépend de : bloc 5 ; ta capture et ton texte copié
@@ -154,11 +155,12 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
   - Enregistrement dans `classement_poule`, relecture à la réouverture, anciennes fiches inchangées.
   - Déployer la fonction seulement après ton « ok ».
 - Ce que je teste pour valider : les trois méthodes avec ta vraie poule ; enregistrer, quitter, rouvrir.
-- Reste à finir :
+- Reste à finir : (1) ton « ok » pour déployer `scan-classement` (`supabase functions deploy scan-classement`), sans quoi le bouton « Scanner une capture d'écran » renvoie une erreur ; (2) ton test à l'écran avec la vraie poule (3 méthodes, enregistrer, quitter, rouvrir) ; (3) la fonction n'a pas pu être testée en vrai (pas de Deno ni de clé Gemini ici). Les sections de la fiche ne sont pas regroupées : le tableau est tout en haut de la section 02, et les 8 champs rang/points/buts restent dessous (remplis automatiquement, modifiables). Le tableau n'est pas encore affiché dans la présentation : c'est le bloc 7. La lecture du texte collé se règle seule sur la disposition des colonnes (10 colonnes FFF, ou 9, 8, 7).
 - Journal :
+  - 2026-12-02 (Sonnet 5.5) : capture et texte copié reçus de Kevin (poule de 12 équipes, AS Cannes 6e, Digne 12e). Nouveau `src/lib/classementPoule.js` (lecture du texte collé, repérage des équipes, nettoyage). Le texte collé de la FFF a une forme particulière (rang, flèche de progression et « undefined » à la place de l'écusson sur des lignes séparées) : lu correctement, 12 lignes sur 12, cohérence vérifiée (J = G + N + P, Diff = Bp - Bc), les lignes incohérentes sont marquées à relire ; testé aussi avec CRLF, une ligne par équipe en tabulations, en espaces, avec série, texte vide et texte sans rapport. Repérage : « AS CANNES U18 » trouve « AS CANNES » (6e) et « DIGNES » trouve « C.A. DIGNE 04 F. » (12e) ; deux candidats à égalité donnent « non reconnu », choix manuel par boutons « Nous » / « Adv. ». Nouveau `src/components/ClassementPouleSaisie.jsx` (tableau modifiable, capture réduite en JPEG avant envoi, texte collé, ajout/suppression de ligne, reprise de la dernière causerie, remplissage automatique des 8 champs avec confirmation si des valeurs existent déjà). Intégré dans `CauserieAvantMatch.jsx` (formVide, enregistrement `classement_poule`, réouverture). Nouvelle fonction `supabase/functions/scan-classement/index.ts` (Gemini, schéma JSON, relance si lignes manquantes, `incertain`), déployée ensuite en production après le « ok » de Kevin (non testée en vrai). Vérifs : build Vite sans erreur, eslint sans erreur sur les fichiers nouveaux, rendu du composant testé (avec tableau, vide, sans repérage). Pas testé dans le navigateur (connexion éducateur requise). Rien commité (fichiers SQL des blocs 5 et 6 à commiter ensemble au bloc 7).
 
 ### Bloc 7 : Tableau surligné dans la page « Contexte du match », vérification, mise en ligne
-- Statut : à faire
+- Statut : fait côté code (commité, pas poussé ; reste tes contrôles à l'écran puis ton « ok » pour le push)
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
 - Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 7 PLAN-contexte-match.md`
 - Dépend de : bloc 6
@@ -169,5 +171,6 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
   - Contrôles : thèmes sombre et clair, téléphone en paysage, PDF, anciennes fiches, build sans erreur.
   - Commit en français, push seulement après ton « ok ».
 - Ce que je teste pour valider : présentation à l'écran, téléphone en paysage, PDF, puis parcours complet en production.
-- Reste à finir :
+- Reste à finir : (1) tes contrôles à l'écran (thèmes clair/sombre, téléphone en paysage, PDF, ancienne fiche) ; (2) ton « ok » pour le push (= production Vercel) ; (3) les modifs non commitées des fonctions scan-* (reprise Gemini) et backups/, modele-affiche.jpg n'ont pas été touchés.
 - Journal :
+  - 2026-12-02 (Sonnet 5.5) : slide `contexte` de `CauserieAvantMatch.jsx` : tableau complet (rang, équipe, Pts, J, G, N, P, Bp, Bc, +/-), ligne du club surlignée à la couleur du club, ligne adverse à la couleur de la page, autres atténuées ; rangée d'infos conservée dessous. Plus de 14 lignes (8 en paysage court) : top 3 + nos deux équipes avec voisines, « ··· » entre les trous ; téléphone étroit : colonnes réduites à Pts, J, +/-. Sans tableau : ancien affichage rang/points. La slide apparaît aussi si seul le tableau est rempli. Vérifs : build Vite OK, choix des lignes testé (12 équipes, paysage : 1-3, 5-7, 11-12) ; eslint : mêmes 4 erreurs qu'avant mon changement (non liées). Pas testé dans le navigateur (connexion éducateur requise).

@@ -8,6 +8,8 @@ import { ApercuAffiche, AfficheSlide, useLogoCompetition } from './AfficheCompo'
 import { sansPositions } from '../lib/compositionPositions'
 import { useColors, useTheme } from '../lib/theme'
 import EcussonClub from './EcussonClub'
+import ClassementPouleSaisie from './ClassementPouleSaisie'
+import { lireClassementPoule, preparerPourEnregistrement, differenceButs } from '../lib/classementPoule'
 import { Sun, CloudSun, CloudRain, Wind, Snowflake, Flame, Goal, ShieldCheck, Repeat, Target, Key, Timer, Printer, MonitorPlay, Check, ChevronLeft, TriangleAlert, Circle, Plus } from 'lucide-react'
 import { Icone, TitreEcran, EtiquetteStatut } from './identite'
 import { styleCarte, styleCarteLiseree, styleEtiquette, styleChiffreHeros, styleBoutonPrincipal, styleBoutonSecondaire, styleChamp, couleurCraie, couleurClub as couleurDuClub, texteSur, CLASSE_BOUTON, CLASSE_BOUTON_SECONDAIRE, CLASSE_CHAMP, CLASSE_CLIQUABLE } from '../lib/identite'
@@ -43,6 +45,7 @@ const formVide = () => ({
   adversaire_classement: '', adversaire_points: '', adversaire_buts_pour: '', adversaire_buts_contre: '',
   meteo: 'soleil', temperature: '',
   terrain_type: '', terrain_precision: '',
+  classement_poule: null, // tableau complet de la poule (colonne jsonb classement_poule)
   // Dernière confrontation (enregistrée dans la colonne jsonb derniere_confrontation)
   dc_date: '', dc_score_nous: '', dc_score_eux: '', dc_domicile: '',
   dc_axes_forts: [''], dc_axes_faibles: [''], dc_source_rapport_id: '',
@@ -243,7 +246,7 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
   // Juste après l'intro (2e slide) si un contexte a été renseigné, puis la
   // composition juste après (3e) — absentes si rien n'a été renseigné/assigné,
   // comme les autres slides conditionnelles de cette présentation.
-  const aInfosContexte = f.notre_classement || f.adversaire_classement || f.terrain_type || f.terrain_precision || (f.temperature !== '' && f.temperature != null) || f.match_aller_resultat
+  const aInfosContexte = lireClassementPoule(f.classement_poule) || f.notre_classement || f.adversaire_classement || f.terrain_type || f.terrain_precision || (f.temperature !== '' && f.temperature != null) || f.match_aller_resultat
   if (aInfosContexte) {
     slides.push({ titre: 'CONTEXTE DU MATCH', accent: '#f87171', type: 'contexte' })
   }
@@ -489,9 +492,70 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
             { lib: 'Match aller', val: f.match_aller_resultat },
           ].filter(x => x.val)
           const aClassement = f.notre_classement || f.adversaire_classement
+          const cl = lireClassementPoule(f.classement_poule)
+          const etroit = typeof window !== 'undefined' && window.innerWidth < 560
+          // Lignes à montrer : tout si ça tient, sinon le haut, nos deux équipes et leurs voisines.
+          const n = cl ? cl.lignes.length : 0
+          const maxLignes = court ? 8 : 14
+          let visibles = []
+          if (cl) {
+            const garde = new Set()
+            if (n <= maxLignes) cl.lignes.forEach((_, i) => garde.add(i))
+            else {
+              ;[0, 1, 2].forEach(i => garde.add(i))
+              ;[cl.nous, cl.adversaire].forEach(i => { if (i != null) { garde.add(i - 1); garde.add(i); garde.add(i + 1) } })
+              if (garde.size < maxLignes) for (let i = 3; garde.size < maxLignes && i < n; i++) garde.add(i)
+            }
+            const idxs = [...garde].filter(i => i >= 0 && i < n).sort((a, b) => a - b)
+            idxs.forEach((i, k) => {
+              if (k > 0 && i - idxs[k - 1] > 1) visibles.push({ trou: true, cle: `t${i}` })
+              visibles.push({ l: cl.lignes[i], i })
+            })
+          }
+          const densite = Math.max(visibles.length, 6)
+          const tailleLigne = court ? Math.max(10, Math.min(14, Math.floor(100 / densite))) : Math.max(13, Math.min(20, Math.floor(240 / densite)))
+          const colonnes = etroit
+            ? [['pts', 'Pts'], ['j', 'J'], ['diff', '+/-']]
+            : [['pts', 'Pts'], ['j', 'J'], ['g', 'G'], ['n', 'N'], ['p', 'P'], ['bp', 'Bp'], ['bc', 'Bc'], ['diff', '+/-']]
+          const celluleNum = { padding: court ? '2px 6px' : '4px 8px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
+          const valeur = (l, k) => {
+            if (k === 'diff') { const d = differenceButs(l); return d == null ? '' : `${d > 0 ? '+' : ''}${d}` }
+            return l[k] == null ? '' : l[k]
+          }
           return (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: court ? '14px' : '40px', width: '100%', maxWidth: '1000px' }}>
-              {aClassement && (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: court ? '12px' : '32px', width: '100%', maxWidth: '1000px' }}>
+              {cl && (
+                <table style={{ width: '100%', maxWidth: '860px', borderCollapse: 'separate', borderSpacing: 0, fontSize: `${tailleLigne}px`, color: pal.texteDoux, textAlign: 'left' }}>
+                  <thead>
+                    <tr style={{ color: pal.texteFaint, fontSize: `${Math.max(9, tailleLigne - 3)}px`, textTransform: 'uppercase', letterSpacing: '1px' }}>
+                      <th style={{ ...celluleNum, textAlign: 'center', fontWeight: 700 }}>#</th>
+                      <th style={{ padding: court ? '2px 6px' : '4px 8px', fontWeight: 700 }}>Équipe</th>
+                      {colonnes.map(([k, lib]) => <th key={k} style={{ ...celluleNum, fontWeight: 700 }}>{lib}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibles.map(v => {
+                      if (v.trou) return (
+                        <tr key={v.cle}><td colSpan={colonnes.length + 2} style={{ textAlign: 'center', color: pal.texteFaint, lineHeight: 0.8, opacity: 0.6 }}>···</td></tr>
+                      )
+                      const estNous = v.i === cl.nous, estAdv = v.i === cl.adversaire
+                      const couleur = estNous ? accentClub : estAdv ? slide.accent : null
+                      const fond = couleur ? { background: `${couleur}2e` } : {}
+                      const bord = couleur ? `3px solid ${couleur}` : '3px solid transparent'
+                      return (
+                        <tr key={v.i} style={{ opacity: couleur ? 1 : 0.55 }}>
+                          <td style={{ ...celluleNum, ...fond, textAlign: 'center', borderLeft: bord, borderRadius: '8px 0 0 8px', color: couleur || pal.texteFaint, fontWeight: 800 }}>{v.l.rang}</td>
+                          <td style={{ padding: court ? '2px 6px' : '4px 8px', ...fond, color: couleur ? pal.texteFort : pal.texteDoux, fontWeight: couleur ? 800 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: etroit ? '120px' : '320px' }}>{v.l.equipe}</td>
+                          {colonnes.map(([k], ci) => (
+                            <td key={k} style={{ ...celluleNum, ...fond, color: couleur && k === 'pts' ? couleur : couleur ? pal.texteFort : undefined, fontWeight: k === 'pts' || couleur ? 800 : 500, borderRadius: ci === colonnes.length - 1 ? '0 8px 8px 0' : 0 }}>{valeur(v.l, k)}</td>
+                          ))}
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              )}
+              {!cl && aClassement && (
                 <div style={{ display: 'flex', gap: court ? '28px' : '72px', alignItems: 'flex-start', flexWrap: 'wrap', justifyContent: 'center' }}>
                   {equipes.map((e, i) => {
                     const d = diff(e.bp, e.bc)
@@ -759,6 +823,7 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
       temperature: numOuNull(form.temperature),
       terrain_type: form.terrain_type || null,
       terrain_precision: form.terrain_precision.trim() || null,
+      classement_poule: preparerPourEnregistrement(form.classement_poule),
       derniere_confrontation: (() => {
         const forts = form.dc_axes_forts.map(x => x.trim()).filter(Boolean)
         const faibles = form.dc_axes_faibles.map(x => x.trim()).filter(Boolean)
@@ -843,6 +908,7 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
       temperature: f.temperature ?? '',
       terrain_type: f.terrain_type || '',
       terrain_precision: f.terrain_precision || '',
+      classement_poule: lireClassementPoule(f.classement_poule),
       ...(() => {
         const dc = lireConfrontation(f.derniere_confrontation) || {}
         return {
@@ -1162,6 +1228,22 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
 
         <div style={card}>
           {sectionTitle('02', '#60a5fa', 'Classements & statistiques')}
+          <ClassementPouleSaisie
+            valeur={form.classement_poule}
+            onChange={cl => set('classement_poule', cl)}
+            nomNous={equipeNom}
+            nomAdversaire={form.adversaire}
+            champsActuels={form}
+            onChampsAuto={champs => setForm(p => ({ ...p, ...champs }))}
+            userId={userId}
+            equipeActiveId={equipeActiveId}
+            ficheId={ficheCourante?.id}
+            colors={colors}
+            label={label}
+            inp={inp}
+            couleurNous={/^#[0-9a-f]{6}$/i.test(couleurClub || '') ? couleurClub : '#4ade80'}
+          />
+          <p style={{ ...label, marginBottom: '10px' }}>Chiffres des deux équipes</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
             <div>
               <p style={{ ...label, marginBottom: '10px' }}><Icone icone={Circle} taille={12} style={{ display: 'inline', fill: 'currentColor' }} /> {equipeNom || 'Notre équipe'}</p>

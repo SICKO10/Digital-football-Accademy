@@ -1,0 +1,281 @@
+import { useRef, useState } from 'react'
+import { supabase } from '../supabase'
+import { Icone } from './identite'
+import { Camera, ClipboardPaste, Plus, History, Trash2, TriangleAlert, X } from 'lucide-react'
+import { CLASSE_BOUTON_SECONDAIRE, CLASSE_CHAMP } from '../lib/identite'
+import { lireClassementColle, reperer, champsDepuisClassement, trouverEquipe } from '../lib/classementPoule'
+
+// Capture d'écran → JPEG réduit en base64 (une capture d'écran de Mac pèse plusieurs Mo).
+const imageEnBase64 = (fichier, largeurMax = 1800) => new Promise((resolve, reject) => {
+  const lecteur = new FileReader()
+  lecteur.onerror = reject
+  lecteur.onload = (ev) => {
+    const img = new Image()
+    img.onerror = reject
+    img.onload = () => {
+      const ratio = Math.min(1, largeurMax / img.width)
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * ratio)
+      canvas.height = Math.round(img.height * ratio)
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+      resolve({ base64: canvas.toDataURL('image/jpeg', 0.88).split(',')[1], mimeType: 'image/jpeg' })
+    }
+    img.src = ev.target.result
+  }
+  lecteur.readAsDataURL(fichier)
+})
+
+const aujourdhui = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const dateFr = (iso) => (iso ? iso.split('-').reverse().join('/') : '')
+const LIBELLE_SOURCE = { scan: 'capture d\'écran', colle: 'texte collé', manuel: 'saisie à la main' }
+
+const COLONNES = [
+  { cle: 'pts', titre: 'Pts' }, { cle: 'j', titre: 'J' }, { cle: 'g', titre: 'G' }, { cle: 'n', titre: 'N' },
+  { cle: 'p', titre: 'P' }, { cle: 'bp', titre: 'BP' }, { cle: 'bc', titre: 'BC' },
+]
+
+/**
+ * Tableau du classement de la poule, modifiable : capture d'écran lue par l'IA, texte collé, saisie à la main.
+ * valeur : classement (forme de causeries.classement_poule) ou null.
+ * onChange(classement) : le parent le garde dans la fiche. onChampsAuto(champs) : rang, points et buts des deux équipes.
+ */
+export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAdversaire, champsActuels, onChampsAuto, userId, equipeActiveId, ficheId, colors, label, inp, couleurNous, couleurAdversaire = '#60a5fa' }) {
+  const [message, setMessage] = useState(null) // { type: 'info' | 'alerte' | 'erreur', texte }
+  const [occupe, setOccupe] = useState(null) // 'scan' | 'dernier'
+  const [collerOuvert, setCollerOuvert] = useState(false)
+  const [texteColle, setTexteColle] = useState('')
+  const fichierRef = useRef(null)
+
+  const lignes = valeur?.lignes || []
+  const bordure = '1px solid rgba(128,128,128,0.28)'
+  const cellule = { padding: '4px 4px', borderBottom: bordure, verticalAlign: 'middle' }
+  const champCellule = { ...inp, width: '100%', minWidth: 0, padding: '6px 6px', fontSize: '14px', textAlign: 'center' }
+  const note = (type, texte) => setMessage({ type, texte })
+
+  // Met à jour le tableau et remplit les champs de la fiche (rang, points, buts) depuis les deux lignes repérées.
+  const maj = (cl, { confirmer = false } = {}) => {
+    onChange(cl)
+    if (!cl) return
+    const champs = champsDepuisClassement(cl)
+    if (!Object.keys(champs).length) return
+    if (confirmer) {
+      const conflit = Object.entries(champs).some(([k, v]) => champsActuels?.[k] !== '' && champsActuels?.[k] != null && String(champsActuels[k]) !== v)
+      if (conflit && !window.confirm('Des chiffres de classement sont déjà saisis pour ces équipes (place, points, buts). Les remplacer par ceux du tableau ?')) return
+    }
+    onChampsAuto(champs)
+  }
+
+  // Tableau fraîchement lu (capture, texte ou dernière causerie) : repérage de nos deux équipes puis message clair.
+  const adopter = (nouvelles, source, majDate = aujourdhui()) => {
+    const { nous, adversaire } = reperer(nouvelles, nomNous, nomAdversaire)
+    const cl = { maj: majDate, source, nous, adversaire, lignes: nouvelles }
+    if (valeur?.lignes?.length && !window.confirm('Un classement est déjà dans la fiche. Le remplacer par celui-ci ?')) return false
+    maj(cl, { confirmer: true })
+    const douteuses = nouvelles.filter(l => l.incertain).length
+    const morceaux = [`${nouvelles.length} équipes lues.`]
+    if (nous == null || adversaire == null) morceaux.push(`${nous == null && adversaire == null ? 'Nos deux équipes ne sont pas reconnues' : nous == null ? 'Notre équipe n\'est pas reconnue' : 'L\'adversaire n\'est pas reconnu'} : choisis-les dans le tableau avec les boutons « Nous » et « Adv. ».`)
+    if (douteuses) morceaux.push(`${douteuses} ligne${douteuses > 1 ? 's' : ''} surlignée${douteuses > 1 ? 's' : ''} en orange à relire.`)
+    note(nous == null || adversaire == null || douteuses ? 'alerte' : 'info', morceaux.join(' '))
+    return true
+  }
+
+  const scanner = async (fichiers) => {
+    if (!fichiers.length) return
+    setOccupe('scan'); setMessage(null)
+    try {
+      const images = await Promise.all(fichiers.map(f => imageEnBase64(f)))
+      const { data, error } = await supabase.functions.invoke('scan-classement', { body: { images } })
+      if (error) {
+        let detail = error.message
+        if ([546, 504].includes(error.context?.status)) detail = 'La lecture a pris trop de temps. Réessaie dans une minute.'
+        try { const corps = await error.context?.json(); if (corps?.error) detail = corps.error } catch { /* corps illisible */ }
+        throw new Error(detail)
+      }
+      if (data?.error) throw new Error(data.error)
+      const lues = (data?.lignes || []).map((l, i) => ({
+        rang: l.rang ?? i + 1, equipe: String(l.equipe || '').trim(),
+        pts: l.pts ?? null, j: l.j ?? null, g: l.g ?? null, n: l.n ?? null, p: l.p ?? null, bp: l.bp ?? null, bc: l.bc ?? null,
+        // Une ligne dont les chiffres ne s'additionnent pas est à relire, même si l'IA n'a pas de doute.
+        incertain: !!l.incertain || (l.j != null && l.g != null && l.n != null && l.p != null && l.j < l.g + l.n + l.p),
+      }))
+      if (!lues.length) { note('erreur', 'Aucune équipe lue sur la capture. Prends le tableau entier, bien net, ou colle le texte.'); return }
+      adopter(lues, 'scan')
+    } catch (e) {
+      note('erreur', 'Lecture impossible : ' + e.message + ' Tu peux coller le texte du classement ou le saisir à la main.')
+    } finally {
+      setOccupe(null)
+      if (fichierRef.current) fichierRef.current.value = ''
+    }
+  }
+
+  const lireTexte = () => {
+    const { lignes: lues, avertissement } = lireClassementColle(texteColle)
+    if (!lues.length) { note('erreur', avertissement); return }
+    if (adopter(lues, 'colle')) {
+      if (avertissement) note('alerte', avertissement)
+      setTexteColle(''); setCollerOuvert(false)
+    }
+  }
+
+  const reprendreDernier = async () => {
+    setOccupe('dernier'); setMessage(null)
+    let q = supabase.from('causeries').select('id, date_match, classement_poule').eq('educateur_id', userId).not('classement_poule', 'is', null).order('date_match', { ascending: false }).limit(1)
+    if (equipeActiveId) q = q.eq('club_categorie_id', equipeActiveId)
+    if (ficheId) q = q.neq('id', ficheId)
+    const { data, error } = await q
+    setOccupe(null)
+    if (error) { note('erreur', 'Recherche impossible : ' + error.message); return }
+    const cl = data?.[0]?.classement_poule
+    const anciennes = Array.isArray(cl?.lignes) ? cl.lignes : []
+    if (!anciennes.length) { note('info', 'Aucune causerie précédente avec un classement complet. Scanne ou colle le classement actuel.'); return }
+    const reprises = anciennes.map((l, i) => ({
+      rang: l.rang ?? i + 1, equipe: String(l.equipe || ''), pts: l.pts ?? null, j: l.j ?? null, g: l.g ?? null,
+      n: l.n ?? null, p: l.p ?? null, bp: l.bp ?? null, bc: l.bc ?? null, incertain: false,
+    }))
+    if (adopter(reprises, cl.source || 'manuel', cl.maj || data[0].date_match)) {
+      note('alerte', `Classement repris de la causerie du ${dateFr(data[0].date_match)} (photo du ${dateFr(cl.maj || data[0].date_match)}). Il peut avoir changé depuis : scanne ou colle le classement actuel si besoin.`)
+    }
+  }
+
+  // ─── Édition du tableau ───
+  const modifierLigne = (i, cle, v) => {
+    const nouvelles = lignes.map((l, k) => (k === i ? { ...l, [cle]: v, incertain: false } : l))
+    const { nous, adversaire } = valeur
+    const cl = { ...valeur, lignes: nouvelles }
+    // Le nom d'une équipe peut changer le repérage (seulement si rien n'était repéré).
+    if (cle === 'equipe') {
+      if (nous == null) cl.nous = trouverEquipe(nouvelles, nomNous)
+      if (adversaire == null) { const a = trouverEquipe(nouvelles, nomAdversaire); cl.adversaire = a === cl.nous ? null : a }
+    }
+    maj(cl)
+  }
+  const num = (s) => { if (s === '') return null; const n = parseInt(s, 10); return Number.isFinite(n) ? n : null }
+
+  const ajouterLigne = () => {
+    const base = valeur || { maj: aujourdhui(), source: 'manuel', nous: null, adversaire: null, lignes: [] }
+    maj({ ...base, lignes: [...base.lignes, { rang: base.lignes.length + 1, equipe: '', pts: null, j: null, g: null, n: null, p: null, bp: null, bc: null, incertain: false }] })
+  }
+
+  const supprimerLigne = (i) => {
+    const decale = (idx) => (idx == null || idx === i ? null : idx > i ? idx - 1 : idx)
+    const nouvelles = lignes.filter((_, k) => k !== i).map((l, k) => ({ ...l, rang: k + 1 }))
+    maj(nouvelles.length ? { ...valeur, nous: decale(valeur.nous), adversaire: decale(valeur.adversaire), lignes: nouvelles } : null)
+  }
+
+  const choisir = (role, i) => {
+    const autre = role === 'nous' ? 'adversaire' : 'nous'
+    const cl = { ...valeur, [role]: valeur[role] === i ? null : i }
+    if (cl[autre] === i) cl[autre] = null
+    maj(cl)
+  }
+
+  const viderTout = () => {
+    if (!window.confirm('Vider tout le tableau du classement ? Les chiffres déjà copiés dans la fiche (place, points, buts) restent.')) return
+    maj(null); setMessage(null)
+  }
+
+  const couleurMessage = message?.type === 'erreur' ? '#f87171' : message?.type === 'alerte' ? '#f59e0b' : colors.text.faint
+
+  return (
+    <div style={{ marginBottom: '18px' }}>
+      <p style={{ ...label, marginBottom: '8px' }}>Classement de la poule</p>
+      <p style={{ margin: '0 0 12px', fontSize: '13px', color: colors.text.faint, lineHeight: 1.5 }}>
+        Le tableau entier apparaît dans la présentation avec vos deux équipes surlignées. Trois façons de le remplir : une capture d'écran, le texte copié depuis la page de la poule, ou à la main. Relis toujours le tableau avant d'enregistrer.
+      </p>
+
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+        <input ref={fichierRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => scanner([...e.target.files])} />
+        <button type="button" className={CLASSE_BOUTON_SECONDAIRE} disabled={!!occupe} onClick={() => fichierRef.current?.click()}>
+          <Icone icone={Camera} taille={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />{occupe === 'scan' ? 'Lecture en cours…' : "Scanner une capture d'écran"}
+        </button>
+        <button type="button" className={CLASSE_BOUTON_SECONDAIRE} aria-pressed={collerOuvert} onClick={() => setCollerOuvert(o => !o)}>
+          <Icone icone={ClipboardPaste} taille={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />Coller le classement
+        </button>
+        <button type="button" className={CLASSE_BOUTON_SECONDAIRE} onClick={ajouterLigne}>
+          <Icone icone={Plus} taille={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />Ajouter une équipe
+        </button>
+        <button type="button" className={CLASSE_BOUTON_SECONDAIRE} disabled={!!occupe} onClick={reprendreDernier}>
+          <Icone icone={History} taille={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />{occupe === 'dernier' ? 'Recherche…' : 'Reprendre le classement de la dernière causerie'}
+        </button>
+      </div>
+
+      {collerOuvert && (
+        <div style={{ marginBottom: '12px' }}>
+          <p style={{ margin: '0 0 6px', fontSize: '13px', color: colors.text.faint }}>Sur la page du classement, sélectionne le tableau, copie, puis colle ici.</p>
+          <textarea className={CLASSE_CHAMP} style={{ ...inp, minHeight: '120px', resize: 'vertical', fontSize: '13px', fontFamily: 'monospace' }} placeholder="Pr.  Equipe  Pts  J.  G.  N.  P. …" value={texteColle} onChange={e => setTexteColle(e.target.value)} />
+          <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+            <button type="button" className={CLASSE_BOUTON_SECONDAIRE} disabled={!texteColle.trim()} onClick={lireTexte}>Lire ce texte</button>
+            <button type="button" className={CLASSE_BOUTON_SECONDAIRE} onClick={() => { setCollerOuvert(false); setTexteColle('') }}>Annuler</button>
+          </div>
+        </div>
+      )}
+
+      {message && (
+        <p role="status" style={{ margin: '0 0 12px', fontSize: '13px', lineHeight: 1.5, color: couleurMessage }}>
+          {message.type !== 'info' && <Icone icone={TriangleAlert} taille={14} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />}{message.texte}
+        </p>
+      )}
+
+      {lignes.length > 0 && (
+        <>
+          <div style={{ overflowX: 'auto', border: bordure, borderRadius: '8px' }}>
+            <table style={{ width: '100%', minWidth: '640px', borderCollapse: 'collapse', fontSize: '14px' }}>
+              <thead>
+                <tr style={{ color: colors.text.faint, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  <th style={{ ...cellule, width: '44px' }}>Rang</th>
+                  <th style={{ ...cellule, textAlign: 'left' }}>Équipe</th>
+                  {COLONNES.map(c => <th key={c.cle} style={{ ...cellule, width: '52px' }}>{c.titre}</th>)}
+                  <th style={{ ...cellule, width: '120px' }}>Repère</th>
+                  <th style={{ ...cellule, width: '36px' }} />
+                </tr>
+              </thead>
+              <tbody>
+                {lignes.map((l, i) => {
+                  const estNous = valeur.nous === i, estAdv = valeur.adversaire === i
+                  const fond = l.incertain ? 'rgba(245,158,11,0.16)' : estNous ? `${couleurNous}26` : estAdv ? `${couleurAdversaire}26` : 'transparent'
+                  return (
+                    <tr key={i} style={{ background: fond, boxShadow: estNous ? `inset 3px 0 0 ${couleurNous}` : estAdv ? `inset 3px 0 0 ${couleurAdversaire}` : 'none' }}>
+                      <td style={{ ...cellule, textAlign: 'center' }}>
+                        <input aria-label={`Rang ligne ${i + 1}`} type="number" className={CLASSE_CHAMP} style={{ ...champCellule, fontWeight: 700 }} value={l.rang ?? ''} onChange={e => modifierLigne(i, 'rang', num(e.target.value))} />
+                      </td>
+                      <td style={cellule}>
+                        <input aria-label={`Équipe ligne ${i + 1}`} className={CLASSE_CHAMP} style={{ ...champCellule, textAlign: 'left', fontWeight: estNous || estAdv ? 700 : 400 }} value={l.equipe} placeholder="Nom de l'équipe" onChange={e => modifierLigne(i, 'equipe', e.target.value)} />
+                      </td>
+                      {COLONNES.map(c => (
+                        <td key={c.cle} style={cellule}>
+                          <input aria-label={`${c.titre} ligne ${i + 1}`} type="number" min="0" className={CLASSE_CHAMP} style={champCellule} value={l[c.cle] ?? ''} onChange={e => modifierLigne(i, c.cle, num(e.target.value))} />
+                        </td>
+                      ))}
+                      <td style={{ ...cellule, textAlign: 'center', whiteSpace: 'nowrap' }}>
+                        <button type="button" aria-pressed={estNous} className={CLASSE_BOUTON_SECONDAIRE} style={{ padding: '4px 8px', fontSize: '12px', marginRight: '4px', ...(estNous ? { background: couleurNous, color: '#fff' } : {}) }} onClick={() => choisir('nous', i)}>Nous</button>
+                        <button type="button" aria-pressed={estAdv} className={CLASSE_BOUTON_SECONDAIRE} style={{ padding: '4px 8px', fontSize: '12px', ...(estAdv ? { background: couleurAdversaire, color: '#fff' } : {}) }} onClick={() => choisir('adversaire', i)}>Adv.</button>
+                      </td>
+                      <td style={{ ...cellule, textAlign: 'center' }}>
+                        <button type="button" aria-label={`Supprimer la ligne ${i + 1}`} className={CLASSE_BOUTON_SECONDAIRE} style={{ padding: '4px 6px' }} onClick={() => supprimerLigne(i)}><Icone icone={X} taille={14} /></button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginTop: '8px', fontSize: '12px', color: colors.text.faint }}>
+            <span>{lignes.length} équipes · {valeur.maj ? `photo du ${dateFr(valeur.maj)}` : ''}{valeur.source ? ` · ${LIBELLE_SOURCE[valeur.source] || valeur.source}` : ''}</span>
+            <button type="button" className={CLASSE_BOUTON_SECONDAIRE} style={{ padding: '4px 10px', fontSize: '12px' }} onClick={viderTout}>
+              <Icone icone={Trash2} taille={13} style={{ display: 'inline', marginRight: '5px', verticalAlign: '-2px' }} />Vider le tableau
+            </button>
+          </div>
+          {(valeur.nous == null || valeur.adversaire == null) && (
+            <p style={{ margin: '8px 0 0', fontSize: '13px', color: '#f59e0b' }}>
+              <Icone icone={TriangleAlert} taille={14} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />
+              {valeur.nous == null && valeur.adversaire == null ? 'Choisis nos deux équipes' : valeur.nous == null ? 'Choisis notre équipe' : "Choisis l'adversaire"} avec les boutons « Nous » et « Adv. » pour qu'elles soient surlignées.
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
