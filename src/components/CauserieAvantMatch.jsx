@@ -4,7 +4,7 @@ import { supabase } from '../supabase'
 import TacticalBoard from './TacticalBoard'
 import TactipadViewer from './TactipadViewer'
 import CompositionTerrain, { ModalSelectionJoueur } from './CompositionTerrain'
-import { ApercuAffiche, AfficheSlide } from './AfficheCompo'
+import { ApercuAffiche, AfficheSlide, useLogoCompetition } from './AfficheCompo'
 import { sansPositions } from '../lib/compositionPositions'
 import { useColors, useTheme } from '../lib/theme'
 import EcussonClub from './EcussonClub'
@@ -213,6 +213,9 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
     localStorage.setItem('causerie_presentation_photo', avecPhoto ? 'non' : 'oui')
   }
   const accentClub = couleurLisible(couleurClub, theme) || '#4ade80'
+  // Titre sans la catégorie (le logo du club suffit) + logo de la compétition (championnat ou coupe) sur chaque page.
+  const nomClubAffiche = afficheProps?.nomClub || equipeNom || 'Nous'
+  const logoCompetition = useLogoCompetition(afficheProps?.userId, afficheProps?.equipeActiveId, afficheProps?.typeMatch)
 
   const slides = [{ titre: 'NOTRE OBJECTIF', accent: accentClub, type: 'intro' }]
   // Juste après l'intro (2e slide) si un classement a été renseigné, puis la
@@ -387,19 +390,21 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
           match sont dedans pour se retrouver sur chaque page du PDF. */}
       <div ref={contenuRef} style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: isLandscapeCourt ? '52px 24px 50px' : '96px 60px 96px', boxSizing: 'border-box', textAlign: 'center', overflowY: 'auto', WebkitOverflowScrolling: 'touch', ...fondPresentation(pal, theme, avecPhoto ? photoClub : null, accentClub, slide.type === 'intro') }}>
         <div style={{ position: 'absolute', top: isLandscapeCourt ? '12px' : '26px', left: isLandscapeCourt ? '20px' : '40px', display: 'flex', alignItems: 'center', gap: isLandscapeCourt ? '8px' : '12px', maxWidth: '45%' }}>
-          <EcussonClub nom={equipeNom || 'Nous'} logo={logoClub} taille={isLandscapeCourt ? 24 : 36} />
-          <p style={{ margin: 0, color: pal.texteFaint, fontSize: isLandscapeCourt ? '12px' : '14px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{equipeNom || 'Nous'} vs {f.adversaire}</p>
+          <EcussonClub nom={nomClubAffiche} logo={logoClub} taille={isLandscapeCourt ? 24 : 36} />
+          {logoCompetition && <img src={logoCompetition} crossOrigin="anonymous" alt="" style={{ height: isLandscapeCourt ? 24 : 36, maxWidth: isLandscapeCourt ? 48 : 72, objectFit: 'contain', flexShrink: 0 }} />}
+          <p style={{ margin: 0, color: pal.texteFaint, fontSize: isLandscapeCourt ? '12px' : '14px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomClubAffiche} vs {f.adversaire}</p>
         </div>
         <p style={{ margin: isLandscapeCourt ? '0 0 10px' : '0 0 32px', color: slide.accent, fontSize: isLandscapeCourt ? '13px' : '18px', fontWeight: 800, letterSpacing: '4px' }}>{slide.icone && <slide.icone size={isLandscapeCourt ? 14 : 20} strokeWidth={2} aria-hidden="true" style={{ verticalAlign: '-3px', marginRight: '10px' }} />}{slide.titre}</p>
 
         {slide.type === 'intro' && (
           <>
+            {logoCompetition && <img src={logoCompetition} crossOrigin="anonymous" alt="" style={{ height: isLandscapeCourt ? 44 : 110, maxWidth: isLandscapeCourt ? 120 : 260, objectFit: 'contain', margin: isLandscapeCourt ? '0 0 8px' : '0 0 24px' }} />}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: isLandscapeCourt ? '20px' : '40px', margin: isLandscapeCourt ? '0 0 10px' : '0 0 28px' }}>
-              <EcussonClub nom={equipeNom || 'Nous'} logo={logoClub} taille={isLandscapeCourt ? 56 : 120} />
+              <EcussonClub nom={nomClubAffiche} logo={logoClub} taille={isLandscapeCourt ? 56 : 120} />
               <span style={{ color: pal.texteFaint, fontSize: isLandscapeCourt ? '16px' : '26px', fontWeight: 900, letterSpacing: '2px' }}>VS</span>
               <EcussonClub nom={f.adversaire} logo={logoAdversaire} taille={isLandscapeCourt ? 56 : 120} />
             </div>
-            <h1 style={{ margin: isLandscapeCourt ? '0 0 10px' : '0 0 24px', color: pal.texteFort, fontSize: isLandscapeCourt ? 'clamp(20px, 4.5vh, 40px)' : 'clamp(32px, 5vw, 64px)', fontWeight: 900 }}>{equipeNom || 'Nous'} <span style={{ color: slide.accent }}>vs</span> {f.adversaire}</h1>
+            <h1 style={{ margin: isLandscapeCourt ? '0 0 10px' : '0 0 24px', color: pal.texteFort, fontSize: isLandscapeCourt ? 'clamp(20px, 4.5vh, 40px)' : 'clamp(32px, 5vw, 64px)', fontWeight: 900 }}>{nomClubAffiche} <span style={{ color: slide.accent }}>vs</span> {f.adversaire}</h1>
             {f.objectifs ? <p style={{ color: pal.texteDoux, fontSize: isLandscapeCourt ? 'clamp(13px, 2.6vh, 22px)' : 'clamp(18px, 2.4vw, 28px)', lineHeight: 1.5, maxWidth: '900px' }}>{f.objectifs}</p> : <p style={{ color: pal.texteGhost }}>—</p>}
           </>
         )}

@@ -257,3 +257,8 @@ Rappel : `/clear` et une session neuve par bloc.
 ### Complément 3 (2026-12-02) : titre « club VS adversaire »
 - Titre de l'affiche : nom du club (`nomClub`, sans la catégorie) puis « VS adversaire » en couleur du club. Sans nom de club, repli sur le nom de l'équipe. Taille réduite automatiquement pour les noms longs (coupe par « … » au-delà d'environ 28 caractères pour le club).
 - Vérifié : build sans erreur ; story et carré contrôlés en image. Reste : test par Kevin, commit et push après son « ok ».
+
+### Complément 4 (2026-12-02) : logo de compétition dans la présentation
+- Présentation de la causerie : plus de catégorie (« U18 ») dans le titre de la première page ni dans le libellé en haut à gauche, on affiche le nom du club. Le logo de la compétition du match (celui du championnat ou de la coupe envoyé dans « Logos de compétition ») apparaît en grand sur la première page et, à côté de l'écusson du club, en haut à gauche de chaque page. Amical, tournoi ou aucun logo envoyé : rien n'est affiché. Pour une Gambardella, envoyer son logo comme logo de coupe de l'équipe.
+- Vérifié : build sans erreur. Pas vu à l'écran (compte connecté nécessaire).
+- Reste : test par Kevin, commit et push après son « ok ».

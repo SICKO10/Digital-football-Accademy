@@ -443,6 +443,12 @@ function PanneauLogos({ logos, occupe, message, envoyer, supprimer, bouton }) {
   )
 }
 
+// Logo de la compétition du match (championnat ou coupe de l'équipe), ou null : amical, tournoi, rien d'envoyé.
+export function useLogoCompetition(userId, equipeActiveId, typeMatch) {
+  const lc = useLogosCompetition(userId, equipeActiveId)
+  return typeMatch === 'championnat' ? lc.logos.championnat : typeMatch === 'coupe' ? lc.logos.coupe : null
+}
+
 // Slide « Composition » de la présentation de la causerie : l'affiche carrée à la place
 // du terrain, mise à l'échelle de la largeur disponible (`largeur` = valeur CSS).
 // Elle se retrouve telle quelle dans le PDF de la présentation.
