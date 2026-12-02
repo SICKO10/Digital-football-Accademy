@@ -5426,7 +5426,13 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       const { data, error } = await supabase.functions.invoke('scan-calendrier', {
         body: { images: calendarImages.map(img => ({ base64: img.base64 })) },
       })
-      if (error || data?.error) throw new Error(error?.message || data?.error)
+      if (error) {
+        // Erreur HTTP : le vrai message (ex. service saturé) est dans le corps de la réponse.
+        let messageServeur = null
+        try { messageServeur = (await error.context?.json())?.error } catch { /* corps illisible */ }
+        throw new Error(messageServeur || error.message)
+      }
+      if (data?.error) throw new Error(data.error)
       const newMatchs = (data.matchs || []).filter(m => m.equipe_domicile && m.equipe_exterieur)
       const merged = [
         ...calendarMatchs.filter(m => !newMatchs.find(nm => nm.date === m.date && nm.equipe_domicile === m.equipe_domicile && nm.equipe_exterieur === m.equipe_exterieur)),
