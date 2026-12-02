@@ -97,3 +97,77 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
 - Journal :
   - 2026-12-02 (Sonnet 5.5) : slide `derniere_confrontation` ajoutée dans `CauserieAvantMatch.jsx` : date, lieu et score en en-tête, deux colonnes « Axes forts de X » (rouge, ce qui nous menace) et « Axes faibles de X » (vert, ce qu'on peut exploiter) ; une colonne vide n'est pas affichée ; page absente si ni date, ni score, ni axes. Ordre vérifié dans le code : Intro, Contexte, Dernière confrontation, Composition, Avec ballon... Styles paysage court inclus, rendu PDF via la même zone capturée. Build Vite sans erreur. Pas testé dans le navigateur (connexion éducateur requise). Commit local fait. Push sur main fait après le « ok » de Kevin (a7080b4), déploiement Vercel en cours.
   - 2026-12-02 (Sonnet 5.5) : retour de Kevin après la mise en ligne : la dernière confrontation n'apparaissait pas. Cause : la présentation reçoit la fiche enregistrée (colonne jsonb `derniere_confrontation`), alors que la slide cherchait les champs du formulaire (`dc_*`). Corrigé : la slide lit maintenant la colonne jsonb. Classement : en base, la fiche DIGNES a bien 2e/21 pts et 12e/1 pt, et le code les affiche ; non reproduit, cause probable = ancienne version en cache ou autre fiche ouverte. Le classement ne vient pas de la FFF (jamais de scraping, module Compétition en DEV seulement) : il est saisi à la main.
+
+---
+
+# Suite : classement complet dans « Contexte du match » (ajouté le 2026-12-02)
+
+## Décisions prises (2026-12-02)
+- Le classement de la poule est un **tableau complet** (rang, équipe, points, joués, gagnés, nuls, perdus, buts pour et contre). Il **remplace** les deux blocs « rang et points » actuels de la page Contexte du match, qui reste une seule page : tableau en haut, rangée d'infos (lieu, date, terrain, météo, match aller) en dessous.
+- **Les deux lignes des équipes qui s'affrontent sont surlignées** (couleur du club pour nous, couleur de la page pour l'adversaire) ; les autres lignes sont atténuées. Les noms sont comparés sans accents ni majuscules.
+- **Trois façons d'alimenter le tableau**, toutes aboutissent au même tableau modifiable que l'éducateur relit avant d'enregistrer :
+  1. **Capture d'écran** lue par l'IA (même méthode que le calendrier scanné : Gemini, fonction `scan-classement`, lignes douteuses marquées à relire).
+  2. **Texte copié-collé** depuis le site de la FFF ou de la ligue (lecture locale, sans IA, sans coût).
+  3. **Saisie à la main** (ajouter, modifier, supprimer une ligne).
+- Aucun accès automatique au site de la FFF (pas de scraping) : le geste reste celui de l'éducateur, comme sur PowerPoint.
+- Stockage : une colonne `classement_poule` (jsonb) sur `causeries` (photo du classement au moment du match), pas de nouvelle table : aucune nouvelle règle d'accès à écrire. Bouton « Reprendre le classement de la dernière causerie » pour ne pas tout rescanner. Les champs existants (`notre_classement`, `notre_points`, `adversaire_*`) sont remplis tout seuls depuis le tableau, donc l'affiche et le reste continuent de marcher.
+- Anciennes fiches sans tableau : l'ancien affichage (rang et points) reste en secours.
+
+## Ce que je dois fournir
+| Élément | Pourquoi | Nécessaire avant |
+|---|---|---|
+| Une capture d'écran du classement de ta poule (site FFF ou ligue) | Calibrer la lecture par l'IA et la lecture du texte collé | Bloc 6 |
+| Le texte copié de ce même classement (sélectionner le tableau, copier) | Calibrer le copier-coller | Bloc 6 |
+| Ton « ok » sur le SQL | Une colonne est ajoutée à la base de production | Bloc 5 |
+| Ton « ok » pour déployer la fonction `scan-classement` | Action vers l'extérieur (Supabase) | Bloc 6 |
+| Ton « ok » avant le push | Push sur main = production Vercel | Bloc 7 |
+
+## Manipulations à faire moi-même
+1. Bloc 5 : lancer `~/Sauvegardes-DigitalFootball/sauvegarder.sh`, puis coller `supabase_causeries_classement.sql` dans Supabase (SQL Editor) et l'exécuter en entier.
+2. Blocs 6 et 7 : tester avec la causerie AS Cannes U18 vs Digne.
+
+### Bloc 5 : Base de données du classement
+- Statut : à faire
+- Modèle : opus · Effort : medium · Coût estimé : faible
+- Lancement : `/clear`, puis `/model opus`, puis `/effort medium`, puis `/bloc 5 PLAN-contexte-match.md`
+- Étapes :
+  - Écrire `supabase_causeries_classement.sql` : colonne `classement_poule` (jsonb, nullable) sur `causeries`, `GRANT update (classement_poule)` dans le même SQL, même style que `supabase_causeries_contexte_match.sql`.
+  - Écrire `supabase_causeries_classement_verification.sql` (SELECT seulement).
+  - Fixer le format du jsonb : `{ maj: date, source: 'scan'|'colle'|'manuel', nous: index, adversaire: index, lignes: [{ rang, equipe, pts, j, g, n, p, bp, bc, incertain }] }`.
+  - Te montrer le SQL en français simple, attendre ton « ok », tu l'exécutes, Claude lance la vérification en lecture.
+- Ce que je teste pour valider : la vérification renvoie la colonne.
+- Reste à finir :
+- Journal :
+
+### Bloc 6 : Saisie du classement dans la fiche (3 méthodes)
+- Statut : à faire
+- Modèle : sonnet · Effort : high · Coût estimé : élevé
+- Lancement : `/clear`, puis `/model sonnet`, puis `/effort high`, puis `/bloc 6 PLAN-contexte-match.md`
+- Dépend de : bloc 5 ; ta capture et ton texte copié
+- Étapes :
+  - Dans la section « Classements » de la fiche : tableau modifiable (ajouter, modifier, supprimer une ligne) = méthode 3.
+  - Méthode 2 : zone « Coller le classement », lecture locale du texte (lignes séparées par tabulations ou espaces, colonnes reconnues par leur ordre), lignes illisibles signalées.
+  - Méthode 1 : bouton « Scanner une capture d'écran » ; nouvelle fonction `supabase/functions/scan-classement/index.ts` construite sur le modèle de `scan-calendrier` (Gemini, sortie JSON imposée par un schéma, `_shared/geminiReprise.ts`, champ `incertain`). Lignes douteuses surlignées pour relecture.
+  - Repérage automatique de notre ligne et de la ligne adverse (noms sans accents ni majuscules) ; choix manuel si aucun nom ne correspond.
+  - Remplissage automatique de `notre_classement`, `notre_points`, `notre_buts_pour`, `notre_buts_contre` et des équivalents adversaire, après confirmation si des valeurs existent déjà.
+  - Bouton « Reprendre le classement de la dernière causerie ».
+  - Enregistrement dans `classement_poule`, relecture à la réouverture, anciennes fiches inchangées.
+  - Déployer la fonction seulement après ton « ok ».
+- Ce que je teste pour valider : les trois méthodes avec ta vraie poule ; enregistrer, quitter, rouvrir.
+- Reste à finir :
+- Journal :
+
+### Bloc 7 : Tableau surligné dans la page « Contexte du match », vérification, mise en ligne
+- Statut : à faire
+- Modèle : sonnet · Effort : medium · Coût estimé : moyen
+- Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 7 PLAN-contexte-match.md`
+- Dépend de : bloc 6
+- Étapes :
+  - Dans la slide `contexte` : tableau complet à la place des deux blocs rang et points ; deux lignes surlignées, autres atténuées ; rangée d'infos en dessous.
+  - Beaucoup d'équipes ou écran bas : lignes resserrées ; si ça ne tient pas, garder le haut du tableau et les deux lignes surlignées avec leurs voisines.
+  - Secours : sans tableau, l'ancien affichage rang et points.
+  - Contrôles : thèmes sombre et clair, téléphone en paysage, PDF, anciennes fiches, build sans erreur.
+  - Commit en français, push seulement après ton « ok ».
+- Ce que je teste pour valider : présentation à l'écran, téléphone en paysage, PDF, puis parcours complet en production.
+- Reste à finir :
+- Journal :
