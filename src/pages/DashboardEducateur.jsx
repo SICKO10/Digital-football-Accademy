@@ -5463,6 +5463,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       const estNousExterieur = clubNorm && extNorm.includes(clubNorm) && !domNorm.includes(clubNorm)
       return {
         educateur_id: userId,
+        club_categorie_id: equipeActive?.id || null,
         date: m.date,
         heure: m.heure || null,
         adversaire: estNousExterieur ? (m.equipe_domicile || '') : (m.equipe_exterieur || m.equipe_domicile || ''),
