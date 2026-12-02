@@ -253,3 +253,7 @@ Rappel : `/clear` et une session neuve par bloc.
 - Remplaçants : numéro de maillot saisissable à l'ajout (champ N° à côté de chaque joueur coché) et modifiable ensuite sous chaque remplaçant sur l'écran de composition. Le numéro apparaît sur l'affiche (cadres et liste).
 - Vérifié : build sans erreur ; affiche story et carré contrôlées en image. Saisie des numéros non testée dans l'application connectée.
 - Reste : test par Kevin ; commit et push après son « ok ».
+
+### Complément 3 (2026-12-02) : titre « club VS adversaire »
+- Titre de l'affiche : nom du club (`nomClub`, sans la catégorie) puis « VS adversaire » en couleur du club. Sans nom de club, repli sur le nom de l'équipe. Taille réduite automatiquement pour les noms longs (coupe par « … » au-delà d'environ 28 caractères pour le club).
+- Vérifié : build sans erreur ; story et carré contrôlés en image. Reste : test par Kevin, commit et push après son « ok ».

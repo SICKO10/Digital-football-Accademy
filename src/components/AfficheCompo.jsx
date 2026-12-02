@@ -171,9 +171,12 @@ export default function AfficheCompo({
     ? (nMax >= 5 ? 98 : config.lignes.length >= 5 ? 90 : nMax === 4 ? 124 : 140)
     : (nMax >= 5 ? 130 : config.lignes.length >= 5 ? 136 : nMax === 4 ? 168 : 190)
 
-  // Titre = le nom de l'adversaire ; sans adversaire renseigné, on retombe sur le nom de l'équipe.
-  const titreEquipe = (adversaire || equipeNom || nomClub || 'Mon équipe').toUpperCase()
-  const tailleTitre = (titreEquipe.length <= 14 ? 120 : titreEquipe.length <= 22 ? 92 : 64) * (carre ? 0.62 : 1)
+  // Titre = « NOM DU CLUB / VS ADVERSAIRE », sans la catégorie (le logo suffit).
+  // Sans nom de club, on retombe sur le nom de l'équipe.
+  const titreClub = (nomClub || equipeNom || 'Mon équipe').toUpperCase()
+  const titreAdversaire = (adversaire || '').toUpperCase()
+  const plusLong = Math.max(titreClub.length, titreAdversaire.length + 3)
+  const tailleTitre = (plusLong <= 14 ? 96 : plusLong <= 22 ? 74 : plusLong <= 28 ? 56 : 44) * (carre ? 0.62 : 1)
   const quand = libelleDate(dateMatch, heureMatch)
   const remp = remplacants.filter(Boolean)
   // Remplaçants : tous sur une rangée jusqu'à 7 ; au-delà (cas hors norme), deux rangées plus petites.
@@ -213,7 +216,12 @@ export default function AfficheCompo({
           )}
         </div>
         <div style={{ textAlign: 'center', minWidth: 0 }}>
-          <div style={{ fontFamily: POLICE_TITRE, fontWeight: 800, fontSize: tailleTitre, lineHeight: 1.02, textTransform: 'uppercase', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{titreEquipe}</div>
+          <div style={{ fontFamily: POLICE_TITRE, fontWeight: 800, fontSize: tailleTitre, lineHeight: 1.04, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{titreClub}</div>
+          {titreAdversaire && (
+            <div style={{ fontFamily: POLICE_TITRE, fontWeight: 800, fontSize: tailleTitre, lineHeight: 1.04, textTransform: 'uppercase', color: accent, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <span style={{ color: 'rgba(255,255,255,0.7)' }}>VS</span> {titreAdversaire}
+            </div>
+          )}
           {quand && <div style={{ fontFamily: POLICE_TITRE, fontWeight: 600, fontSize: carre ? 24 : 34, marginTop: carre ? 8 : 14, letterSpacing: carre ? 3 : 4, color: 'rgba(255,255,255,0.75)' }}>{quand}</div>}
         </div>
         <div />
