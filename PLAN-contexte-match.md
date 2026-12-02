@@ -174,3 +174,39 @@ Objectif : deux nouvelles pages dans la présentation de la causerie (et son PDF
 - Reste à finir : (1) tes contrôles à l'écran (thèmes clair/sombre, téléphone en paysage, PDF, ancienne fiche) ; (2) ton « ok » pour le push (= production Vercel) ; (3) les modifs non commitées des fonctions scan-* (reprise Gemini) et backups/, modele-affiche.jpg n'ont pas été touchés.
 - Journal :
   - 2026-12-02 (Sonnet 5.5) : slide `contexte` de `CauserieAvantMatch.jsx` : tableau complet (rang, équipe, Pts, J, G, N, P, Bp, Bc, +/-), ligne du club surlignée à la couleur du club, ligne adverse à la couleur de la page, autres atténuées ; rangée d'infos conservée dessous. Plus de 14 lignes (8 en paysage court) : top 3 + nos deux équipes avec voisines, « ··· » entre les trous ; téléphone étroit : colonnes réduites à Pts, J, +/-. Sans tableau : ancien affichage rang/points. La slide apparaît aussi si seul le tableau est rempli. Vérifs : build Vite OK, choix des lignes testé (12 équipes, paysage : 1-3, 5-7, 11-12) ; eslint : mêmes 4 erreurs qu'avant mon changement (non liées). Pas testé dans le navigateur (connexion éducateur requise).
+
+---
+
+# Suite : séquences vidéo dans la causerie (ajouté le 2026-12-03)
+
+## Décisions prises (2026-12-03)
+- **Liens seulement, jamais de fichier vidéo** : rien à héberger, aucun coût de stockage. Plateformes acceptées : **YouTube et Veo uniquement** (pas Instagram ni TikTok). Validation par `src/lib/liensVideo.js` (liste blanche existante), à restreindre à ces deux plateformes pour cette fonction.
+- Par séquence : un titre court, une étiquette « Notre équipe » ou « Adversaire », une note facultative. Maximum 4 séquences par fiche.
+- **Qui voit** : l'éducateur dans sa fiche. Les joueurs ne voient les séquences que si l'éducateur ouvre la présentation (vidéoprojecteur), jamais en consultation seule. Comme le reste de la causerie : aucun nouvel accès à ouvrir.
+- **PDF** : pas de vidéo, mais titre, note et **QR code** du lien (`qrcode.react`, déjà installé).
+- Stockage : une colonne `sequences_video` (jsonb) sur `causeries`, pas de nouvelle table.
+- Texte d'aide dans la fiche : une vidéo YouTube « non répertoriée » ou un lien Veo s'ouvre, une vidéo privée non.
+
+## Ce que je dois fournir
+| Élément | Pourquoi | Nécessaire avant |
+|---|---|---|
+| Ton « ok » sur le SQL | Une colonne est ajoutée à la base de production | Bloc 8, étape SQL |
+| Un vrai lien YouTube et un vrai lien Veo | Tester l'intégration et le QR avec de vrais liens | Bloc 8 |
+| Ton « ok » avant le push | Push sur main = production Vercel | Bloc 8 |
+
+### Bloc 8 : Séquences vidéo (saisie, page de présentation, QR dans le PDF)
+- Statut : à faire
+- Modèle : sonnet · Effort : medium · Coût estimé : moyen
+- Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 8 PLAN-contexte-match.md`
+- Dépend de : rien (indépendant des blocs 5 à 7)
+- Étapes :
+  - SQL `supabase_causeries_sequences_video.sql` : colonne `sequences_video` jsonb nullable, contrôle de forme (liste), `GRANT insert, update (sequences_video)` dans le même SQL, même style que `supabase_causeries_classement.sql` ; fichier de vérification en SELECT. Te le montrer, attendre ton « ok », tu l'exécutes, vérification en lecture.
+  - Format : `[{ titre, equipe: 'nous'|'adversaire', url, note }]`, 4 maximum.
+  - Fiche : section « Séquences vidéo » (même style que les sections récentes, thèmes clair et sombre), ajout, modification, suppression, lien refusé avec message clair si autre plateforme.
+  - Présentation : page « Séquences » après « Dernière confrontation », absente si aucune séquence ; vidéo intégrée (YouTube) ou gros bouton d'ouverture (Veo) ; titre, étiquette, note.
+  - PDF : titre, note et QR code par séquence, pas de vidéo.
+  - Anciennes fiches inchangées ; contrôles : thèmes sombre et clair, téléphone en paysage, PDF, build sans erreur.
+  - Commit en français, push seulement après ton « ok ».
+- Ce que je teste pour valider : ajouter une séquence YouTube et une Veo, présentation, PDF avec QR (le scanner avec le téléphone), puis parcours en production.
+- Reste à finir :
+- Journal :
