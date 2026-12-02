@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { Icone } from './identite'
-import { Camera, ClipboardPaste, Plus, History, Trash2, TriangleAlert, X } from 'lucide-react'
+import { Camera, ClipboardPaste, Plus, History, Trash2, TriangleAlert, X, Pencil, Check } from 'lucide-react'
 import { CLASSE_BOUTON_SECONDAIRE, CLASSE_CHAMP } from '../lib/identite'
-import { lireClassementColle, reperer, champsDepuisClassement, trouverEquipe } from '../lib/classementPoule'
+import { lireClassementColle, reperer, champsDepuisClassement, trouverEquipe, differenceButs } from '../lib/classementPoule'
 
 // Capture d'écran → JPEG réduit en base64 (une capture d'écran de Mac pèse plusieurs Mo).
 const imageEnBase64 = (fichier, largeurMax = 1800) => new Promise((resolve, reject) => {
@@ -47,12 +47,14 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
   const [occupe, setOccupe] = useState(null) // 'scan' | 'dernier'
   const [collerOuvert, setCollerOuvert] = useState(false)
   const [texteColle, setTexteColle] = useState('')
+  const [edition, setEdition] = useState(false) // false : tableau lisible ; true : cases modifiables
   const fichierRef = useRef(null)
 
   const lignes = valeur?.lignes || []
   const bordure = '1px solid rgba(128,128,128,0.28)'
   const cellule = { padding: '4px 4px', borderBottom: bordure, verticalAlign: 'middle' }
-  const champCellule = { ...inp, width: '100%', minWidth: 0, padding: '6px 6px', fontSize: '14px', textAlign: 'center' }
+  const champCellule = { ...inp, width: '100%', minWidth: 0, padding: '6px 4px', fontSize: '14px', textAlign: 'center' }
+  const entier = { type: 'text', inputMode: 'numeric', pattern: '[0-9]*' }
   const note = (type, texte) => setMessage({ type, texte })
 
   // Met à jour le tableau et remplit les champs de la fiche (rang, points, buts) depuis les deux lignes repérées.
@@ -78,6 +80,7 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
     const morceaux = [`${nouvelles.length} équipes lues.`]
     if (nous == null || adversaire == null) morceaux.push(`${nous == null && adversaire == null ? 'Nos deux équipes ne sont pas reconnues' : nous == null ? 'Notre équipe n\'est pas reconnue' : 'L\'adversaire n\'est pas reconnu'} : choisis-les dans le tableau avec les boutons « Nous » et « Adv. ».`)
     if (douteuses) morceaux.push(`${douteuses} ligne${douteuses > 1 ? 's' : ''} surlignée${douteuses > 1 ? 's' : ''} en orange à relire.`)
+    if (douteuses) setEdition(true)
     note(nous == null || adversaire == null || douteuses ? 'alerte' : 'info', morceaux.join(' '))
     return true
   }
@@ -155,6 +158,7 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
   const num = (s) => { if (s === '') return null; const n = parseInt(s, 10); return Number.isFinite(n) ? n : null }
 
   const ajouterLigne = () => {
+    setEdition(true)
     const base = valeur || { maj: aujourdhui(), source: 'manuel', nous: null, adversaire: null, lignes: [] }
     maj({ ...base, lignes: [...base.lignes, { rang: base.lignes.length + 1, equipe: '', pts: null, j: null, g: null, n: null, p: null, bp: null, bc: null, incertain: false }] })
   }
@@ -182,8 +186,8 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
   return (
     <div style={{ marginBottom: '18px' }}>
       <p style={{ ...label, marginBottom: '8px' }}>Classement de la poule</p>
-      <p style={{ margin: '0 0 12px', fontSize: '13px', color: colors.text.faint, lineHeight: 1.5 }}>
-        Le tableau entier apparaît dans la présentation avec vos deux équipes surlignées. Trois façons de le remplir : une capture d'écran, le texte copié depuis la page de la poule, ou à la main. Relis toujours le tableau avant d'enregistrer.
+      <p style={{ margin: '0 0 14px', fontSize: '13px', color: colors.text.faint, lineHeight: 1.5 }}>
+        Il apparaît en entier dans la présentation, avec vos deux équipes surlignées. Choisis la façon la plus simple de le remplir, puis relis-le.
       </p>
 
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
@@ -221,11 +225,12 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
 
       {lignes.length > 0 && (
         <>
+          {edition ? (
           <div style={{ overflowX: 'auto', border: bordure, borderRadius: '8px' }}>
-            <table style={{ width: '100%', minWidth: '640px', borderCollapse: 'collapse', fontSize: '14px' }}>
+            <table style={{ width: '100%', minWidth: '700px', borderCollapse: 'collapse', fontSize: '14px' }}>
               <thead>
                 <tr style={{ color: colors.text.faint, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  <th style={{ ...cellule, width: '44px' }}>Rang</th>
+                  <th style={{ ...cellule, width: '56px' }}>Rang</th>
                   <th style={{ ...cellule, textAlign: 'left' }}>Équipe</th>
                   {COLONNES.map(c => <th key={c.cle} style={{ ...cellule, width: '52px' }}>{c.titre}</th>)}
                   <th style={{ ...cellule, width: '120px' }}>Repère</th>
@@ -239,14 +244,14 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
                   return (
                     <tr key={i} style={{ background: fond, boxShadow: estNous ? `inset 3px 0 0 ${couleurNous}` : estAdv ? `inset 3px 0 0 ${couleurAdversaire}` : 'none' }}>
                       <td style={{ ...cellule, textAlign: 'center' }}>
-                        <input aria-label={`Rang ligne ${i + 1}`} type="number" className={CLASSE_CHAMP} style={{ ...champCellule, fontWeight: 700 }} value={l.rang ?? ''} onChange={e => modifierLigne(i, 'rang', num(e.target.value))} />
+                        <input aria-label={`Rang ligne ${i + 1}`} {...entier} className={CLASSE_CHAMP} style={{ ...champCellule, fontWeight: 700 }} value={l.rang ?? ''} onChange={e => modifierLigne(i, 'rang', num(e.target.value))} />
                       </td>
                       <td style={cellule}>
                         <input aria-label={`Équipe ligne ${i + 1}`} className={CLASSE_CHAMP} style={{ ...champCellule, textAlign: 'left', fontWeight: estNous || estAdv ? 700 : 400 }} value={l.equipe} placeholder="Nom de l'équipe" onChange={e => modifierLigne(i, 'equipe', e.target.value)} />
                       </td>
                       {COLONNES.map(c => (
                         <td key={c.cle} style={cellule}>
-                          <input aria-label={`${c.titre} ligne ${i + 1}`} type="number" min="0" className={CLASSE_CHAMP} style={champCellule} value={l[c.cle] ?? ''} onChange={e => modifierLigne(i, c.cle, num(e.target.value))} />
+                          <input aria-label={`${c.titre} ligne ${i + 1}`} {...entier} className={CLASSE_CHAMP} style={champCellule} value={l[c.cle] ?? ''} onChange={e => modifierLigne(i, c.cle, num(e.target.value))} />
                         </td>
                       ))}
                       <td style={{ ...cellule, textAlign: 'center', whiteSpace: 'nowrap' }}>
@@ -262,11 +267,52 @@ export default function ClassementPouleSaisie({ valeur, onChange, nomNous, nomAd
               </tbody>
             </table>
           </div>
+          ) : (
+          <div style={{ border: bordure, borderRadius: '12px', padding: '8px 10px', overflowX: 'auto' }}>
+            <table style={{ width: '100%', minWidth: '560px', borderCollapse: 'separate', borderSpacing: '0 2px', fontSize: '14px' }}>
+              <thead>
+                <tr style={{ color: colors.text.faint, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  <th style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 700 }}>#</th>
+                  <th style={{ padding: '4px 8px', textAlign: 'left', fontWeight: 700 }}>Équipe</th>
+                  {COLONNES.map(c => <th key={c.cle} style={{ padding: '4px 8px', textAlign: 'right', fontWeight: 700 }}>{c.titre}</th>)}
+                  <th style={{ padding: '4px 8px', textAlign: 'right', fontWeight: 700 }}>+/-</th>
+                  <th style={{ padding: '4px 8px', textAlign: 'right', fontWeight: 700 }}>Repère</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lignes.map((l, i) => {
+                  const estNous = valeur.nous === i, estAdv = valeur.adversaire === i
+                  const couleur = estNous ? couleurNous : estAdv ? couleurAdversaire : null
+                  const fond = l.incertain ? { background: 'rgba(245,158,11,0.16)' } : couleur ? { background: `${couleur}26` } : {}
+                  const d = differenceButs(l)
+                  const num = { padding: '7px 8px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', ...fond }
+                  return (
+                    <tr key={i} style={{ color: couleur ? colors.text.primary : colors.text.faint, opacity: couleur || l.incertain ? 1 : 0.8 }}>
+                      <td style={{ ...num, textAlign: 'center', fontWeight: 800, borderRadius: '8px 0 0 8px', boxShadow: couleur ? `inset 3px 0 0 ${couleur}` : 'none' }}>{l.rang}</td>
+                      <td style={{ padding: '7px 8px', fontWeight: couleur ? 800 : 500, whiteSpace: 'nowrap', ...fond }}>{l.equipe || '—'}</td>
+                      {COLONNES.map(c => <td key={c.cle} style={{ ...num, fontWeight: c.cle === 'pts' ? 800 : 500 }}>{l[c.cle] ?? ''}</td>)}
+                      <td style={num}>{d == null ? '' : `${d > 0 ? '+' : ''}${d}`}</td>
+                      <td style={{ ...num, borderRadius: '0 8px 8px 0', whiteSpace: 'nowrap' }}>
+                        <button type="button" aria-pressed={estNous} className={CLASSE_BOUTON_SECONDAIRE} style={{ padding: '2px 8px', fontSize: '12px', marginRight: '4px', ...(estNous ? { background: couleurNous, color: '#fff' } : {}) }} onClick={() => choisir('nous', i)}>Nous</button>
+                        <button type="button" aria-pressed={estAdv} className={CLASSE_BOUTON_SECONDAIRE} style={{ padding: '2px 8px', fontSize: '12px', ...(estAdv ? { background: couleurAdversaire, color: '#fff' } : {}) }} onClick={() => choisir('adversaire', i)}>Adv.</button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginTop: '8px', fontSize: '12px', color: colors.text.faint }}>
             <span>{lignes.length} équipes · {valeur.maj ? `photo du ${dateFr(valeur.maj)}` : ''}{valeur.source ? ` · ${LIBELLE_SOURCE[valeur.source] || valeur.source}` : ''}</span>
+            <span style={{ display: 'flex', gap: '8px' }}>
+            <button type="button" className={CLASSE_BOUTON_SECONDAIRE} style={{ padding: '4px 10px', fontSize: '12px' }} onClick={() => setEdition(e => !e)}>
+              <Icone icone={edition ? Check : Pencil} taille={13} style={{ display: 'inline', marginRight: '5px', verticalAlign: '-2px' }} />{edition ? 'Terminer' : 'Corriger les chiffres'}
+            </button>
             <button type="button" className={CLASSE_BOUTON_SECONDAIRE} style={{ padding: '4px 10px', fontSize: '12px' }} onClick={viderTout}>
               <Icone icone={Trash2} taille={13} style={{ display: 'inline', marginRight: '5px', verticalAlign: '-2px' }} />Vider le tableau
             </button>
+            </span>
           </div>
           {(valeur.nous == null || valeur.adversaire == null) && (
             <p style={{ margin: '8px 0 0', fontSize: '13px', color: '#f59e0b' }}>

@@ -1243,27 +1243,6 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
             inp={inp}
             couleurNous={/^#[0-9a-f]{6}$/i.test(couleurClub || '') ? couleurClub : '#4ade80'}
           />
-          <p style={{ ...label, marginBottom: '10px' }}>Chiffres des deux équipes</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-            <div>
-              <p style={{ ...label, marginBottom: '10px' }}><Icone icone={Circle} taille={12} style={{ display: 'inline', fill: 'currentColor' }} /> {equipeNom || 'Notre équipe'}</p>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <div><label style={label}>Place</label><input type="number" className={CLASSE_CHAMP} style={numInp} placeholder="3" value={form.notre_classement} onChange={e => set('notre_classement', e.target.value)} /></div>
-                <div><label style={label}>Points</label><input type="number" className={CLASSE_CHAMP} style={numInp} placeholder="21" value={form.notre_points} onChange={e => set('notre_points', e.target.value)} /></div>
-                <div><label style={label}>Buts marqués</label><input type="number" className={CLASSE_CHAMP} style={numInp} placeholder="18" value={form.notre_buts_pour} onChange={e => set('notre_buts_pour', e.target.value)} /></div>
-                <div><label style={label}>Buts encaissés</label><input type="number" className={CLASSE_CHAMP} style={numInp} placeholder="9" value={form.notre_buts_contre} onChange={e => set('notre_buts_contre', e.target.value)} /></div>
-              </div>
-            </div>
-            <div>
-              <p style={{ ...label, marginBottom: '10px' }}><Icone icone={Circle} taille={12} style={{ display: 'inline', fill: 'currentColor' }} /> {form.adversaire || 'Adversaire'}</p>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <div><label style={label}>Place</label><input type="number" className={CLASSE_CHAMP} style={numInp} placeholder="1" value={form.adversaire_classement} onChange={e => set('adversaire_classement', e.target.value)} /></div>
-                <div><label style={label}>Points</label><input type="number" className={CLASSE_CHAMP} style={numInp} placeholder="28" value={form.adversaire_points} onChange={e => set('adversaire_points', e.target.value)} /></div>
-                <div><label style={label}>Buts marqués</label><input type="number" className={CLASSE_CHAMP} style={numInp} placeholder="24" value={form.adversaire_buts_pour} onChange={e => set('adversaire_buts_pour', e.target.value)} /></div>
-                <div><label style={label}>Buts encaissés</label><input type="number" className={CLASSE_CHAMP} style={numInp} placeholder="7" value={form.adversaire_buts_contre} onChange={e => set('adversaire_buts_contre', e.target.value)} /></div>
-              </div>
-            </div>
-          </div>
         </div>
 
         <div style={card}>
