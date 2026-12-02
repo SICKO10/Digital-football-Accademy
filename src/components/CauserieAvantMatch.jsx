@@ -481,12 +481,9 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
           const meteoObj = METEO_OPTIONS.find(m => m.val === f.meteo)
           const terrainObj = TERRAIN_OPTIONS.find(t => t.val === f.terrain_type)
           const terrainTxt = [terrainObj?.label, f.terrain_precision?.trim()].filter(Boolean).join(' · ')
-          const dateTxt = f.date_match ? new Date(f.date_match + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
-          const quand = [dateTxt, f.heure_match ? f.heure_match.slice(0, 5).replace(':', 'h') : ''].filter(Boolean).join(' à ')
           const meteoTxt = [meteoObj?.label, (f.temperature !== '' && f.temperature != null) ? `${f.temperature}°C` : ''].filter(Boolean).join(' · ')
           const infos = [
             { lib: 'Lieu', val: f.domicile_exterieur === 'exterieur' ? 'À l\'extérieur' : 'À domicile' },
-            { lib: 'Date', val: quand },
             { lib: 'Terrain', val: terrainTxt },
             { lib: 'Météo', val: meteoTxt },
             { lib: 'Match aller', val: f.match_aller_resultat },
