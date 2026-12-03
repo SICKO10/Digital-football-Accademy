@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { PHASES_JEU } from '../../constants/phasesJeu'
 import { lireHex, contraste } from '../../lib/paletteClub'
 
@@ -70,16 +70,40 @@ function TerrainVierge() {
 // Schéma du dashboard (horizontal) intégré dans le cadre vertical de la fiche : si l'image
 // est plus large que haute, on la pivote d'un quart de tour pour qu'elle remplisse le cadre.
 // Le schéma d'origine n'est pas modifié, seule l'affichage dans la fiche change.
+// Le pivot est fait dans l'image elle-même (canvas) et non en CSS : la capture du PDF
+// (html2canvas) ne reproduit pas fiablement une rotation CSS. Repli sur le pivot CSS
+// si l'image ne peut pas être relue (ex. autre domaine sans autorisation).
 function SchemaVertical({ src, alt }) {
-  const [paysage, setPaysage] = useState(false)
+  const [etat, setEtat] = useState({ src, pivote: false, css: false })
+  useEffect(() => {
+    let annule = false
+    const img = new Image()
+    if (!String(src).startsWith('data:')) img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      if (annule) return
+      if (img.naturalWidth <= img.naturalHeight * 1.05) { setEtat({ src, pivote: false, css: false }); return }
+      try {
+        const c = document.createElement('canvas')
+        c.width = img.naturalHeight
+        c.height = img.naturalWidth
+        const ctx = c.getContext('2d')
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(0, 0, c.width, c.height)
+        ctx.translate(c.width / 2, c.height / 2)
+        ctx.rotate(Math.PI / 2)
+        ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2)
+        setEtat({ src: c.toDataURL('image/png'), pivote: true, css: false })
+      } catch {
+        setEtat({ src, pivote: true, css: true })
+      }
+    }
+    img.onerror = () => { if (!annule) setEtat({ src, pivote: false, css: false }) }
+    img.src = src
+    return () => { annule = true }
+  }, [src])
   return (
     <div className="fc-schema-cadre">
-      <img
-        className={paysage ? 'fc-schema fc-schema-pivote' : 'fc-schema'}
-        src={src}
-        alt={alt}
-        onLoad={e => setPaysage(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * 1.05)}
-      />
+      <img className={etat.css ? 'fc-schema fc-schema-pivote' : 'fc-schema'} src={etat.src} alt={alt} />
     </div>
   )
 }
