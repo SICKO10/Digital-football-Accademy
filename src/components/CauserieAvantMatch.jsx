@@ -12,7 +12,7 @@ import ClassementPouleSaisie from './ClassementPouleSaisie'
 import { validerLienSequence, MESSAGE_LIEN_SEQUENCE, idYoutube } from '../lib/liensVideo'
 import { QRCodeCanvas } from 'qrcode.react'
 import { lireClassementPoule, preparerPourEnregistrement, differenceButs } from '../lib/classementPoule'
-import { Sun, CloudSun, CloudRain, Wind, Snowflake, Flame, Goal, ShieldCheck, Repeat, Target, Key, Timer, Printer, MonitorPlay, Check, ChevronLeft, TriangleAlert, Circle, Plus } from 'lucide-react'
+import { Sun, CloudSun, CloudRain, Wind, Snowflake, Flame, Goal, ShieldCheck, Repeat, Target, Key, Timer, Printer, MonitorPlay, Check, ChevronLeft, ChevronDown, ChevronRight, TriangleAlert, Circle, Plus } from 'lucide-react'
 import { Icone, TitreEcran, EtiquetteStatut } from './identite'
 import { styleCarte, styleCarteLiseree, styleEtiquette, styleChiffreHeros, styleBoutonPrincipal, styleBoutonSecondaire, styleChamp, couleurCraie, couleurClub as couleurDuClub, texteSur, CLASSE_BOUTON, CLASSE_BOUTON_SECONDAIRE, CLASSE_CHAMP, CLASSE_CLIQUABLE } from '../lib/identite'
 import { police, forme } from '../tokens'
@@ -453,9 +453,9 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
           <>
             {logoCompetition && <img src={logoCompetition} crossOrigin="anonymous" alt="" style={{ height: isLandscapeCourt ? 44 : 110, maxWidth: isLandscapeCourt ? 120 : 260, objectFit: 'contain', margin: isLandscapeCourt ? '0 0 8px' : '0 0 24px' }} />}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: isLandscapeCourt ? '20px' : '40px', margin: isLandscapeCourt ? '0 0 10px' : '0 0 28px' }}>
-              <EcussonClub nom={nomClubAffiche} logo={logoClub} taille={isLandscapeCourt ? 56 : 120} />
+              <EcussonClub pastille nom={nomClubAffiche} logo={logoClub} taille={isLandscapeCourt ? 56 : 120} />
               <span style={{ color: pal.texteFaint, fontSize: isLandscapeCourt ? '16px' : '26px', fontWeight: 900, letterSpacing: '2px' }}>VS</span>
-              <EcussonClub nom={f.adversaire} logo={logoAdversaire} taille={isLandscapeCourt ? 56 : 120} />
+              <EcussonClub pastille nom={f.adversaire} logo={logoAdversaire} taille={isLandscapeCourt ? 56 : 120} />
             </div>
             <h1 style={{ margin: isLandscapeCourt ? '0 0 10px' : '0 0 24px', color: pal.texteFort, fontSize: isLandscapeCourt ? 'clamp(20px, 4.5vh, 40px)' : 'clamp(32px, 5vw, 64px)', fontWeight: 900 }}>{nomClubAffiche} <span style={{ color: slide.accent }}>vs</span> {f.adversaire}</h1>
             {f.objectifs ? <p style={{ color: pal.texteDoux, fontSize: isLandscapeCourt ? 'clamp(13px, 2.6vh, 22px)' : 'clamp(18px, 2.4vw, 28px)', lineHeight: 1.5, maxWidth: '900px' }}>{f.objectifs}</p> : <p style={{ color: pal.texteGhost }}>—</p>}
@@ -720,6 +720,32 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
   )
 }
 
+// Aides des sections repliables du formulaire
+const nbListe = (l) => (l || []).filter(x => String(x || '').trim()).length
+const resumeCompte = (n, un, plusieurs) => n > 0 ? `${n} ${n > 1 ? plusieurs : un}` : ''
+const schemaRempli = (b) => (b?.etapes || []).some(e => (e.joueurs || []).length > 0 || e.ballon)
+
+// Bloc repliable : ouvert au départ s'il contient déjà quelque chose, replié sinon.
+// Le contenu reste monté quand le bloc est fermé : rien de la saisie n'est perdu.
+function SectionRepliable({ num, titre, resume, children }) {
+  const colors = useColors()
+  const [ouvert, setOuvert] = useState(!!resume)
+  const idCorps = 'sec-' + String(num).replace(/\s+/g, '-')
+  return (
+    <div style={{ ...styleCarte(colors), padding: ouvert ? '20px' : '12px 20px' }}>
+      <button type="button" onClick={() => setOuvert(o => !o)} aria-expanded={ouvert} aria-controls={idCorps}
+        style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', color: colors.text.primary, fontFamily: 'inherit' }}>
+        <span style={{ flex: 1, minWidth: 0, fontFamily: police.titre, fontWeight: 700, fontSize: '18px', textTransform: 'uppercase', letterSpacing: '0.01em', borderLeft: `${forme.lisere} solid ${couleurDuClub(colors)}`, paddingLeft: '10px' }}>
+          <span style={{ color: colors.text.dim, marginRight: '8px', fontVariantNumeric: 'tabular-nums' }}>{num}</span>{titre}
+        </span>
+        {!ouvert && <span style={{ color: resume ? colors.text.secondary : colors.text.dim, fontSize: '13px', fontWeight: resume ? 600 : 400 }}>{resume || 'Vide'}</span>}
+        <Icone icone={ouvert ? ChevronDown : ChevronRight} />
+      </button>
+      <div id={idCorps} style={{ display: ouvert ? 'block' : 'none', marginTop: '14px' }}>{children}</div>
+    </div>
+  )
+}
+
 export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, equipeUnique = true, clubId, joueurs = [], nomClub, logoClub = null, couleurClub = null, photoClub = null, logoAdversaire = () => null, preparation = null, onPreparationLue = null }) {
   const colors = useColors()
   const { theme: themeApp } = useTheme()
@@ -845,7 +871,7 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
     if (error) { setDcMessage('Recherche impossible : ' + error.message); return }
     const rapport = (data || []).find(r => nomComparable(r.contenu?.adversaire) === cible)
     if (!rapport) { setDcMessage(`Aucun rapport de match enregistré contre ${form.adversaire.trim()}. Tu peux saisir la dernière confrontation à la main.`); return }
-    const deja = form.dc_date || form.dc_score_nous !== '' || form.dc_score_eux !== '' || form.dc_axes_forts.some(x => x.trim()) || form.dc_axes_faibles.some(x => x.trim())
+    const deja = form.dc_date || String(form.dc_score_nous ?? '') !== '' || String(form.dc_score_eux ?? '') !== '' || form.dc_axes_forts.some(x => x.trim()) || form.dc_axes_faibles.some(x => x.trim())
     if (deja && !window.confirm('Des informations sont déjà saisies dans « Dernière confrontation ». Les remplacer par celles du rapport ?')) return
     const c = rapport.contenu || {}
     const a = c.analyse || {}
@@ -1258,14 +1284,32 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
 
   // ─── VUE FORMULAIRE ────────────────────────────────────────────────────
   if (vue === 'form') return (
-    <div style={{ maxWidth: '720px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
+    <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
+      <div style={{ ...card, display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', marginBottom: '16px', borderLeft: `${forme.lisere} solid ${couleurDuClub(colors)}` }}>
         <button type="button" onClick={() => setVue('liste')} className={CLASSE_BOUTON_SECONDAIRE} style={btnO}><Icone icone={ChevronLeft} /> Retour</button>
-        <h2 style={{ ...styleTitreEcranLocal, fontSize: '24px' }}>{ficheCourante ? 'Modifier la fiche' : 'Nouvelle fiche de match'}</h2>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 260px', minWidth: 0 }}>
+          <EcussonClub nom={nomClub || equipeNom || 'Nous'} logo={logoClub} taille={48} />
+          <span style={{ ...styleEtiquette(colors), fontSize: '12px' }}>vs</span>
+          <EcussonClub nom={form.adversaire} logo={logoAdversaire(form.adversaire)} taille={48} />
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ ...styleTitreEcranLocal, fontSize: '24px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {form.adversaire.trim() ? `${nomClub || equipeNom || 'Nous'} vs ${form.adversaire.trim()}` : (ficheCourante ? 'Modifier la fiche' : 'Nouvelle fiche de match')}
+            </h2>
+            <p style={{ margin: '2px 0 0', fontSize: '13px', color: colors.text.secondary }}>
+              {[
+                form.date_match ? new Date(form.date_match + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : null,
+                form.heure_match ? String(form.heure_match).slice(0, 5) : null,
+                form.domicile_exterieur === 'domicile' ? 'Domicile' : 'Extérieur',
+              ].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+        </div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
 
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(460px, 100%), 1fr))', gap: '14px', alignItems: 'start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
         <div style={card}>
           {sectionTitle('01', '#4ade80', 'Contexte du match')}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '14px' }}>
@@ -1313,25 +1357,6 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
         </div>
 
         <div style={card}>
-          {sectionTitle('02', '#60a5fa', 'Classements & statistiques')}
-          <ClassementPouleSaisie
-            valeur={form.classement_poule}
-            onChange={cl => set('classement_poule', cl)}
-            nomNous={equipeNom}
-            nomAdversaire={form.adversaire}
-            champsActuels={form}
-            onChampsAuto={champs => setForm(p => ({ ...p, ...champs }))}
-            userId={userId}
-            equipeActiveId={equipeActiveId}
-            ficheId={ficheCourante?.id}
-            colors={colors}
-            label={label}
-            inp={inp}
-            couleurNous={/^#[0-9a-f]{6}$/i.test(couleurClub || '') ? couleurClub : '#4ade80'}
-          />
-        </div>
-
-        <div style={card}>
           {sectionTitle('03', '#fbbf24', 'Terrain & météo')}
           <label style={label}>Type de terrain</label>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
@@ -1376,8 +1401,31 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
           </div>
         </div>
 
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
         <div style={card}>
-          {sectionTitle('03 bis', '#f87171', 'Dernière confrontation')}
+          {sectionTitle('02', '#60a5fa', 'Classements & statistiques')}
+          <ClassementPouleSaisie
+            valeur={form.classement_poule}
+            onChange={cl => set('classement_poule', cl)}
+            nomNous={equipeNom}
+            nomAdversaire={form.adversaire}
+            champsActuels={form}
+            onChampsAuto={champs => setForm(p => ({ ...p, ...champs }))}
+            userId={userId}
+            equipeActiveId={equipeActiveId}
+            ficheId={ficheCourante?.id}
+            colors={colors}
+            label={label}
+            inp={inp}
+            couleurNous={/^#[0-9a-f]{6}$/i.test(couleurClub || '') ? couleurClub : '#4ade80'}
+          />
+        </div>
+
+          </div>
+        </div>
+
+        <SectionRepliable num="03 bis" titre="Dernière confrontation" resume={resumeCompte(nbListe(form.dc_axes_forts) + nbListe(form.dc_axes_faibles), 'point', 'points') || ((form.dc_date || String(form.dc_score_nous ?? '') !== '' || String(form.dc_score_eux ?? '') !== '') ? 'Match renseigné' : '')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Facultatif. Le dernier match contre cette équipe et ce qu'il en reste : leurs points forts et leurs failles.</p>
           <button type="button" onClick={reprendreDernierRapport} disabled={dcRecherche} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonSecondaire(colors), marginBottom: '8px', opacity: dcRecherche ? 0.6 : 1 }}>
             {dcRecherche ? 'Recherche…' : 'Reprendre le dernier rapport contre cette équipe'}
@@ -1407,10 +1455,9 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
           <ListeChamp valeurs={form.dc_axes_forts} onChange={(i, v) => setLigne('dc_axes_forts', i, v)} onAjouter={() => ajouterLigne('dc_axes_forts')} onSupprimer={i => supprimerLigne('dc_axes_forts', i)} inputStyle={inp} placeholder="Ex: Pressing haut, vitesse des ailiers…" />
           <label style={{ ...label, marginTop: '16px' }}>Axes faibles de l'adversaire</label>
           <ListeChamp valeurs={form.dc_axes_faibles} onChange={(i, v) => setLigne('dc_axes_faibles', i, v)} onAjouter={() => ajouterLigne('dc_axes_faibles')} onSupprimer={i => supprimerLigne('dc_axes_faibles', i)} inputStyle={inp} placeholder="Ex: Fragiles sur les ballons dans le dos de la défense…" />
-        </div>
+        </SectionRepliable>
 
-        <div style={card}>
-          {sectionTitle('03 ter', '#22d3ee', 'Séquences vidéo')}
+        <SectionRepliable num="03 ter" titre="Séquences vidéo" resume={resumeCompte(form.sequences_video.filter(s => s.url.trim()).length, 'séquence', 'séquences')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Facultatif. Jusqu'à 4 liens YouTube ou Veo à montrer aux joueurs. Une vidéo YouTube « non répertoriée » ou un lien Veo s'ouvre, une vidéo privée non. Dans le PDF, chaque séquence devient un QR code à scanner.</p>
           {form.sequences_video.map((sq, i) => {
             const maj = (patch) => set('sequences_video', form.sequences_video.map((x, j) => j === i ? { ...x, ...patch } : x))
@@ -1443,28 +1490,24 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
               + Ajouter une séquence
             </button>
           ) : <p style={{ margin: 0, color: colors.text.dim, fontSize: '12px' }}>4 séquences au maximum.</p>}
-        </div>
+        </SectionRepliable>
 
-        <div style={card}>
-          {sectionTitle('04', '#818cf8', 'Animation avec ballon')}
+        <SectionRepliable num="04" titre="Animation avec ballon" resume={resumeCompte(nbListe(form.animation_avec_ballon), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Consignes offensives, organisation avec ballon</p>
           <ListeChamp valeurs={form.animation_avec_ballon} onChange={(i, v) => setLigne('animation_avec_ballon', i, v)} onAjouter={() => ajouterLigne('animation_avec_ballon')} onSupprimer={i => supprimerLigne('animation_avec_ballon', i)} inputStyle={inp} placeholder="Ex: Jouer derrière leur ligne défensive, exploiter les espaces…" />
-        </div>
+        </SectionRepliable>
 
-        <div style={card}>
-          {sectionTitle('05', '#f97316', 'Animation sans ballon')}
+        <SectionRepliable num="05" titre="Animation sans ballon" resume={resumeCompte(nbListe(form.animation_sans_ballon), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Consignes défensives, organisation sans ballon</p>
           <ListeChamp valeurs={form.animation_sans_ballon} onChange={(i, v) => setLigne('animation_sans_ballon', i, v)} onAjouter={() => ajouterLigne('animation_sans_ballon')} onSupprimer={i => supprimerLigne('animation_sans_ballon', i)} inputStyle={inp} placeholder="Ex: Rester compact, presser haut sur leur relance…" />
-        </div>
+        </SectionRepliable>
 
-        <div style={card}>
-          {sectionTitle('06', '#2dd4bf', 'Transitions')}
+        <SectionRepliable num="06" titre="Transitions" resume={resumeCompte(nbListe(form.transitions), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Ce qu'on fait dès la perte ou la récupération du ballon</p>
           <ListeChamp valeurs={form.transitions} onChange={(i, v) => setLigne('transitions', i, v)} onAjouter={() => ajouterLigne('transitions')} onSupprimer={i => supprimerLigne('transitions', i)} inputStyle={inp} placeholder="Ex: Contre-presser 5 secondes après la perte…" />
-        </div>
+        </SectionRepliable>
 
-        <div style={card}>
-          {sectionTitle('07', '#22d3ee', 'Coups de pied arrêtés')}
+        <SectionRepliable num="07" titre="Coups de pied arrêtés" resume={resumeCompte(nbListe(form.cpa_offensifs) + nbListe(form.cpa_defensifs) + nbListe(form.tireurs) + [...form.schemas_cpa_offensif, ...form.schemas_cpa_defensif].filter(schemaRempli).length, 'élément', 'éléments')}>
 
           <div style={{ marginBottom: '24px' }}>
             <p style={{ ...label, marginBottom: '10px' }}>Offensifs : corners, coups francs, penalties</p>
@@ -1522,28 +1565,24 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
             <p style={{ ...label, marginBottom: '10px' }}>Tireurs</p>
             <ListeChamp valeurs={form.tireurs} onChange={(i, v) => setLigne('tireurs', i, v)} onAjouter={() => ajouterLigne('tireurs')} onSupprimer={i => supprimerLigne('tireurs', i)} inputStyle={inp} placeholder="Ex: Kevin (penaltys), Mehdi (CFL directs)…" />
           </div>
-        </div>
+        </SectionRepliable>
 
-        <div style={card}>
-          {sectionTitle('08', '#fbbf24', 'Nos clés du match')}
+        <SectionRepliable num="08" titre="Nos clés du match" resume={resumeCompte(nbListe(form.cles_du_match), 'clé', 'clés')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Les points à ne pas oublier — l'essentiel à retenir</p>
           <ListeChamp valeurs={form.cles_du_match} onChange={(i, v) => setLigne('cles_du_match', i, v)} onAjouter={() => ajouterLigne('cles_du_match')} onSupprimer={i => supprimerLigne('cles_du_match', i)} inputStyle={inp} placeholder="Ex: Gagner les duels aériens sur coup de pied arrêté…" />
-        </div>
+        </SectionRepliable>
 
-        <div style={card}>
-          {sectionTitle('09', '#60a5fa', 'Premières minutes')}
+        <SectionRepliable num="09" titre="Premières minutes" resume={resumeCompte(nbListe(form.premieres_minutes), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Comment on démarre le match</p>
           <ListeChamp valeurs={form.premieres_minutes} onChange={(i, v) => setLigne('premieres_minutes', i, v)} onAjouter={() => ajouterLigne('premieres_minutes')} onSupprimer={i => supprimerLigne('premieres_minutes', i)} inputStyle={inp} placeholder="Ex: Presser haut d'entrée, montrer qu'on est prêts…" />
-        </div>
+        </SectionRepliable>
 
-        <div style={card}>
-          {sectionTitle('10', '#a78bfa', 'Message du coach')}
+        <SectionRepliable num="10" titre="Message du coach" resume={form.message_coach.trim() ? 'Message rédigé' : ''}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Le mot de la fin, celui qu'on garde en tête en rentrant sur le terrain</p>
           <textarea className={CLASSE_CHAMP} style={txa} placeholder="Ex: On a tout ce qu'il faut pour gagner ce match, on y croit du premier au dernier ballon…" value={form.message_coach} onChange={e => set('message_coach', e.target.value)} />
-        </div>
+        </SectionRepliable>
 
-        <div style={card}>
-          {sectionTitle('11', '#38bdf8', 'Mouvement tactique')}
+        <SectionRepliable num="11" titre="Mouvement tactique" resume={resumeCompte(form.tactipad_ids.length, 'schéma', 'schémas')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>
             Mouvements enregistrés dans le Tactipad à montrer à l'équipe pendant la causerie (schémas animés)
           </p>
@@ -1572,9 +1611,9 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
               })}
             </div>
           )}
-        </div>
+        </SectionRepliable>
 
-        <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', paddingBottom: '32px' }}>
+        <div style={{ position: 'sticky', bottom: 0, zIndex: 20, display: 'flex', gap: '10px', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', padding: '12px 0 calc(12px + env(safe-area-inset-bottom))', marginTop: '8px', background: colors.background.base, borderTop: `1px solid ${colors.border.faint}` }}>
           <button onClick={() => setVue('liste')} className={CLASSE_BOUTON_SECONDAIRE} style={btnO}>Annuler</button>
           <button onClick={sauvegarder} disabled={saving} className={CLASSE_BOUTON} style={{ ...btnG, opacity: saving ? 0.6 : 1 }}>
             {saving ? 'Sauvegarde…' : <><Icone icone={Check} /> Enregistrer la fiche</>}
