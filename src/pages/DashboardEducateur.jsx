@@ -3808,9 +3808,19 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     return pdf.output('blob')
   }
 
+  // Les schémas horizontaux sont pivotés après leur chargement (cf. SchemaVertical) :
+  // on attend qu'ils soient tous prêts avant de photographier la fiche (5 s maximum).
+  const attendreSchemasPrets = async (racine) => {
+    const debut = Date.now()
+    while (racine.querySelector('img[data-pret="0"]') && Date.now() - debut < 5000) {
+      await new Promise(r => setTimeout(r, 100))
+    }
+  }
+
   const genererPdfFiche = async () => {
     const el = document.getElementById('fiche-print')
     if (!el) return null
+    await attendreSchemasPrets(el)
     const prevDisplay = el.style.display
     const prevPosition = el.style.position
     const prevLeft = el.style.left
@@ -3935,6 +3945,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     // Neutraliser le transform ne suffisait pas (Safari mesurait encore le texte à la
     // taille réduite : lettres écrasées). On capture donc une COPIE du rendu, posée
     // hors écran à taille réelle, comme #fiche-print.
+    await attendreSchemasPrets(el)
     const copie = el.cloneNode(true)
     const hote = document.createElement('div')
     hote.style.cssText = 'position:fixed;left:-9999px;top:0;'

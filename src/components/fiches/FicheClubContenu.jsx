@@ -74,14 +74,14 @@ function TerrainVierge() {
 // (html2canvas) ne reproduit pas fiablement une rotation CSS. Repli sur le pivot CSS
 // si l'image ne peut pas être relue (ex. autre domaine sans autorisation).
 function SchemaVertical({ src, alt }) {
-  const [etat, setEtat] = useState({ src, pivote: false, css: false })
+  const [etat, setEtat] = useState({ src, pret: false, css: false })
   useEffect(() => {
     let annule = false
     const img = new Image()
     if (!String(src).startsWith('data:')) img.crossOrigin = 'anonymous'
     img.onload = () => {
       if (annule) return
-      if (img.naturalWidth <= img.naturalHeight * 1.05) { setEtat({ src, pivote: false, css: false }); return }
+      if (img.naturalWidth <= img.naturalHeight * 1.05) { setEtat({ src, pret: true, css: false }); return }
       try {
         const c = document.createElement('canvas')
         c.width = img.naturalHeight
@@ -92,18 +92,18 @@ function SchemaVertical({ src, alt }) {
         ctx.translate(c.width / 2, c.height / 2)
         ctx.rotate(Math.PI / 2)
         ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2)
-        setEtat({ src: c.toDataURL('image/png'), pivote: true, css: false })
+        setEtat({ src: c.toDataURL('image/png'), pret: true, css: false })
       } catch {
-        setEtat({ src, pivote: true, css: true })
+        setEtat({ src, pret: true, css: true })
       }
     }
-    img.onerror = () => { if (!annule) setEtat({ src, pivote: false, css: false }) }
+    img.onerror = () => { if (!annule) setEtat({ src, pret: true, css: false }) }
     img.src = src
     return () => { annule = true }
   }, [src])
   return (
     <div className="fc-schema-cadre">
-      <img className={etat.css ? 'fc-schema fc-schema-pivote' : 'fc-schema'} src={etat.src} alt={alt} />
+      <img className={etat.css ? 'fc-schema fc-schema-pivote' : 'fc-schema'} src={etat.src} alt={alt} data-pret={etat.pret ? '1' : '0'} />
     </div>
   )
 }
