@@ -373,7 +373,7 @@ function PoigneesExtremites({ element, onChange }) {
 // personnaliser les couleurs d'équipe (cf. equipesCouleurs) sans toucher aux
 // couleurs par défaut d'EQUIPES_CONFIG, réutilisées telles quelles par
 // TactipadPublic.jsx quand un schéma n'a pas de couleurs personnalisées.
-export function JoueurNode({ el, isSelected, onSelect = () => {}, onChange = () => {}, onEdit = () => {}, draggable = true, couleurs = null, dragBoundFunc }) {
+export function JoueurNode({ el, isSelected, onSelect = () => {}, onChange = () => {}, onEdit = () => {}, draggable = true, couleurs = null, dragBoundFunc, fond = 'vert' }) {
   const isJoker = el.type === 'joker'
   const color = isJoker ? '#ffffff' : (couleurs?.[el.equipe] ?? EQUIPES_CONFIG[el.equipe]?.color ?? EQUIPES_CONFIG.A.color)
   return (
@@ -394,7 +394,7 @@ export function JoueurNode({ el, isSelected, onSelect = () => {}, onChange = () 
       )}
       <Text text={isJoker ? '★' : String(el.numero ?? '')} fontSize={isJoker ? 14 : 12} fontStyle="bold" fill="#000" width={28} height={28} x={-14} y={-14} align="center" verticalAlign="middle" listening={false} />
       {el.nom && (
-        <Text text={el.nom} fontSize={10} fill="#fff" x={-30} y={16} width={60} align="center" listening={false} />
+        <Text text={String(el.nom).toUpperCase()} fontSize={10} fontStyle="bold" fill={fond === 'blanc' ? '#111111' : '#fff'} x={-30} y={16} width={60} align="center" listening={false} />
       )}
     </Group>
   )
@@ -2277,7 +2277,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
                 <JoueurNode key={e.id} el={e} isSelected={selectedId === e.id || selectedIds.has(e.id) || liaisonEnCours.includes(e.id)}
                   onSelect={id => { if (tool === 'select') setSelectedId(id); else if (tool === 'lien-joueurs') toggleLiaisonJoueur(id) }}
                   onChange={updated => { if (groupDragRef.current) return; updateElement(updated) }}
-                  onEdit={editerJoueur} couleurs={equipesCouleurs} dragBoundFunc={dragBound} />
+                  onEdit={editerJoueur} couleurs={equipesCouleurs} dragBoundFunc={dragBound} fond={fond} />
               ))}
 
               {/* ── Rectangle de sélection multiple en cours de glisser ────────── */}

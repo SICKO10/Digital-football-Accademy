@@ -175,7 +175,7 @@ export default function TactipadViewer({ schema, width = 640, apercu = false, on
           ))}
           {elements.filter(e => e.type === 'joueur' || e.type === 'joker').map(e => (
             <Group key={e.id} x={e.x} y={e.y} scaleX={tailleJetons} scaleY={tailleJetons} listening={false}>
-              <JoueurNode el={{ ...e, x: 0, y: 0 }} isSelected={false} draggable={false} couleurs={schema?.equipesCouleurs} />
+              <JoueurNode el={{ ...e, x: 0, y: 0 }} isSelected={false} draggable={false} couleurs={schema?.equipesCouleurs} fond={terrain.fond} />
             </Group>
           ))}
         </Layer>
