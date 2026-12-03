@@ -3932,17 +3932,20 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     // Neutralisé ici, restauré juste après (même principe que genererPdfFiche
     // pour #fiche-print un peu plus haut) : l'export ne doit jamais changer
     // de comportement, qu'on l'ait regardé en petit ou en grand avant.
-    const wrapperEchelle = el.closest('.fiche-apercu-scale-wrap')
-    const transformAvant = wrapperEchelle?.style.transform
-    if (wrapperEchelle) {
-      wrapperEchelle.style.transform = 'none'
-      await new Promise(r => requestAnimationFrame(r))
-    }
+    // Neutraliser le transform ne suffisait pas (Safari mesurait encore le texte à la
+    // taille réduite : lettres écrasées). On capture donc une COPIE du rendu, posée
+    // hors écran à taille réelle, comme #fiche-print.
+    const copie = el.cloneNode(true)
+    const hote = document.createElement('div')
+    hote.style.cssText = 'position:fixed;left:-9999px;top:0;'
+    hote.appendChild(copie)
+    document.body.appendChild(hote)
     let blob
     try {
-      blob = await genererPdfDepuisElement(el, orientationFiche(ficheApercu.fiche_seance?.mode_diplome))
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+      blob = await genererPdfDepuisElement(copie, orientationFiche(ficheApercu.fiche_seance?.mode_diplome))
     } finally {
-      if (wrapperEchelle) wrapperEchelle.style.transform = transformAvant || ''
+      hote.remove()
     }
     const path = `fiches/${userId}/${Date.now()}.pdf`
     const { error: uploadError } = await supabase.storage.from('documents').upload(path, blob, { contentType: 'application/pdf', upsert: true })
