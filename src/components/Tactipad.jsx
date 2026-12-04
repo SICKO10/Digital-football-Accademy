@@ -373,6 +373,9 @@ function PoigneesExtremites({ element, onChange }) {
 // personnaliser les couleurs d'équipe (cf. equipesCouleurs) sans toucher aux
 // couleurs par défaut d'EQUIPES_CONFIG, réutilisées telles quelles par
 // TactipadPublic.jsx quand un schéma n'a pas de couleurs personnalisées.
+// Terrain blanc : un tracé blanc serait invisible, on l'affiche en noir (données intactes).
+export const couleurSurFond = (c, fond) => (fond === 'blanc' && /^#f{3}(f{3})?$/i.test(c || '') ? '#111111' : c)
+
 export function JoueurNode({ el, isSelected, onSelect = () => {}, onChange = () => {}, onEdit = () => {}, draggable = true, couleurs = null, dragBoundFunc, fond = 'vert', papier = false }) {
   // papier : rendu du schéma validé pour la fiche imprimée (ronds et prénoms plus gros,
   // le schéma y est réduit). L'affichage à l'écran ne change pas.
@@ -669,7 +672,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
   // Panneau joueurs à droite : rétractable — sur un écran étroit (mobile/
   // tablette) ses 170px fixes mordent lourdement sur la largeur du terrain.
   const [panelOuvert, setPanelOuvert] = useState(true)
-  const [arrowColor, setArrowColor] = useState('#ffffff')
+  const [arrowColor, setArrowColor] = useState(() => (initialSchema?.terrain?.fond === 'blanc' ? '#111111' : '#ffffff'))
   const [pendingStart, setPendingStart] = useState(null)
   // ── NOUVEAU : position souris pour preview flèche ─────────────────────────
   const [mousePos, setMousePos] = useState(null)
@@ -865,9 +868,17 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
     if (elements.some(el => el.color === de)) {
       applyElements(elements.map(el => (el.color === de ? { ...el, color: vers } : el)))
     }
+    // Les autres étapes de la séquence changent de couleur elles aussi.
+    if (sequences.some(seq => seq !== elements && (seq || []).some(el => el.color === de))) {
+      setSequences(sequences.map(seq => (seq === elements ? seq : (seq || []).map(el => (el.color === de ? { ...el, color: vers } : el)))))
+    }
     if (arrowColor === de) setArrowColor(vers)
     setFond(v)
   }
+
+  // Terrain blanc : un tracé blanc (ancien schéma, étape non convertie) reste invisible.
+  // On l'affiche en noir, sans toucher aux données.
+  const couleurVisible = (c) => couleurSurFond(c, fond)
 
   const undo = () => {
     if (history.length === 0) return
@@ -1644,6 +1655,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
       setSport(schema.terrain.sport || 'football')
       setVue(schema.terrain.vue || 'complet')
       setFond(schema.terrain.fond || 'vert')
+      setArrowColor(schema.terrain.fond === 'blanc' ? '#111111' : '#ffffff')
     }
     // Remet à l'échelle du canvas actuel (tablette/téléphone souvent plus étroit
     // que le desktop où le schéma a été enregistré) — même correctif que
@@ -2171,7 +2183,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
 
               {elements.filter(e => e.type === 'zone-rect').map(e => (
                 <Rect key={e.id} id={e.id} ref={n => (nodeRefs.current[e.id] = n)} x={e.x} y={e.y} width={e.width} height={e.height} rotation={e.rotation || 0}
-                  fill={e.color + '40'} stroke={e.color} strokeWidth={2} draggable
+                  fill={couleurVisible(e.color) + '40'} stroke={couleurVisible(e.color)} strokeWidth={2} draggable
                   onClick={() => { if (tool === 'select') setSelectedId(e.id) }} onTap={() => { if (tool === 'select') setSelectedId(e.id) }}
                   onDragEnd={ev => { if (groupDragRef.current) return; updateElement({ ...e, x: ev.target.x(), y: ev.target.y() }) }}
                   onTransformEnd={ev => {
@@ -2182,7 +2194,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
               ))}
               {elements.filter(e => e.type === 'zone-cercle').map(e => (
                 <Circle key={e.id} id={e.id} ref={n => (nodeRefs.current[e.id] = n)} x={e.x} y={e.y} radius={e.radius}
-                  fill={e.color + '40'} stroke={e.color} strokeWidth={2} draggable
+                  fill={couleurVisible(e.color) + '40'} stroke={couleurVisible(e.color)} strokeWidth={2} draggable
                   onClick={() => { if (tool === 'select') setSelectedId(e.id) }} onTap={() => { if (tool === 'select') setSelectedId(e.id) }}
                   onDragEnd={ev => { if (groupDragRef.current) return; updateElement({ ...e, x: ev.target.x(), y: ev.target.y() }) }}
                   onTransformEnd={ev => {
@@ -2193,7 +2205,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
               ))}
               {elements.filter(e => e.type === 'zone-triangle').map(e => (
                 <RegularPolygon key={e.id} id={e.id} ref={n => (nodeRefs.current[e.id] = n)} sides={3} x={e.x} y={e.y} radius={e.radius} rotation={e.rotation || 0}
-                  fill={e.color + '40'} stroke={e.color} strokeWidth={2} draggable
+                  fill={couleurVisible(e.color) + '40'} stroke={couleurVisible(e.color)} strokeWidth={2} draggable
                   onClick={() => { if (tool === 'select') setSelectedId(e.id) }} onTap={() => { if (tool === 'select') setSelectedId(e.id) }}
                   onDragEnd={ev => { if (groupDragRef.current) return; updateElement({ ...e, x: ev.target.x(), y: ev.target.y() }) }}
                   onTransformEnd={ev => {
@@ -2214,7 +2226,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
                 return (
                   <Arrow key={e.id} id={e.id} ref={n => (nodeRefs.current[e.id] = n)}
                     x={cx} y={cy} points={relPoints} rotation={e.rotation || 0}
-                    stroke={e.color} fill={e.color}
+                    stroke={couleurVisible(e.color)} fill={couleurVisible(e.color)}
                     strokeWidth={3} hitStrokeWidth={24} tension={e.style === 'courbe' ? 0.5 : 0} dash={e.style === 'pointillee' ? [10, 5] : undefined}
                     draggable onClick={() => { if (tool === 'select') setSelectedId(e.id) }} onTap={() => { if (tool === 'select') setSelectedId(e.id) }}
                     onDblClick={() => { if (tool === 'select') flipperCourbe(e) }} onDblTap={() => { if (tool === 'select') flipperCourbe(e) }}
@@ -2237,7 +2249,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
                 return (
                   <Line key={e.id} id={e.id} ref={n => (nodeRefs.current[e.id] = n)}
                     x={cx} y={cy} points={relPoints} rotation={e.rotation || 0}
-                    stroke={e.color} strokeWidth={3} hitStrokeWidth={24} dash={e.style === 'pointillee' ? [10, 5] : undefined}
+                    stroke={couleurVisible(e.color)} strokeWidth={3} hitStrokeWidth={24} dash={e.style === 'pointillee' ? [10, 5] : undefined}
                     draggable onClick={() => { if (tool === 'select') setSelectedId(e.id) }} onTap={() => { if (tool === 'select') setSelectedId(e.id) }}
                     onContextMenu={ev => { ev.evt.preventDefault(); if (tool === 'select') inverserDirection(e) }}
                     onDragEnd={ev => {
@@ -2252,7 +2264,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
                 <PoigneesExtremites element={selectedElement} onChange={updateElement} />
               )}
               {elements.filter(e => e.type === 'texte').map(e => (
-                <Text key={e.id} id={e.id} ref={n => (nodeRefs.current[e.id] = n)} x={e.x} y={e.y} text={e.text} fontSize={16} fontStyle="bold" fill={e.color} draggable
+                <Text key={e.id} id={e.id} ref={n => (nodeRefs.current[e.id] = n)} x={e.x} y={e.y} text={e.text} fontSize={16} fontStyle="bold" fill={couleurVisible(e.color)} draggable
                   onClick={() => { if (tool === 'select') setSelectedId(e.id) }} onTap={() => { if (tool === 'select') setSelectedId(e.id) }}
                   onDblClick={async () => { if (tool !== 'select') return; const t = await demanderTexte('Modifier le texte', e.text); if (t !== null) updateElement({ ...e, text: t }) }}
                   onDragEnd={ev => { if (groupDragRef.current) return; updateElement({ ...e, x: ev.target.x(), y: ev.target.y() }) }} />
@@ -2275,7 +2287,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
                 if (pts.length < 2) return null
                 return (
                   <Line key={e.id} id={e.id} points={pts.flatMap(p => [p.x, p.y])}
-                    stroke={e.color} strokeWidth={3} lineCap="round" lineJoin="round" hitStrokeWidth={16}
+                    stroke={couleurVisible(e.color)} strokeWidth={3} lineCap="round" lineJoin="round" hitStrokeWidth={16}
                     onClick={() => { if (tool === 'select') setSelectedId(e.id) }} onTap={() => { if (tool === 'select') setSelectedId(e.id) }} />
                 )
               })}

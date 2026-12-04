@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Stage, Layer, Image as KonvaImage, Circle, Rect, RegularPolygon, Arrow, Line, Text } from 'react-konva'
 import { supabase } from '../supabase'
-import { terrainSvgString, useSvgImage, JoueurNode, ObjetNode, rescaleElements } from '../components/Tactipad'
+import { terrainSvgString, useSvgImage, JoueurNode, ObjetNode, rescaleElements, couleurSurFond } from '../components/Tactipad'
 import { useLang } from '../hooks/useLang'
 import { t, localeOf } from '../lib/translations'
 import { colors } from '../tokens'
@@ -68,13 +68,13 @@ export default function TactipadPublic() {
           {terrainImg && <KonvaImage image={terrainImg} width={width} height={height} listening={false} />}
 
           {elements.filter(e => e.type === 'zone-rect').map(e => (
-            <Rect key={e.id} x={e.x} y={e.y} width={e.width} height={e.height} rotation={e.rotation || 0} fill={e.color + '40'} stroke={e.color} strokeWidth={2} listening={false} />
+            <Rect key={e.id} x={e.x} y={e.y} width={e.width} height={e.height} rotation={e.rotation || 0} fill={couleurSurFond(e.color, terrain.fond) + '40'} stroke={couleurSurFond(e.color, terrain.fond)} strokeWidth={2} listening={false} />
           ))}
           {elements.filter(e => e.type === 'zone-cercle').map(e => (
-            <Circle key={e.id} x={e.x} y={e.y} radius={e.radius} fill={e.color + '40'} stroke={e.color} strokeWidth={2} listening={false} />
+            <Circle key={e.id} x={e.x} y={e.y} radius={e.radius} fill={couleurSurFond(e.color, terrain.fond) + '40'} stroke={couleurSurFond(e.color, terrain.fond)} strokeWidth={2} listening={false} />
           ))}
           {elements.filter(e => e.type === 'zone-triangle').map(e => (
-            <RegularPolygon key={e.id} sides={3} x={e.x} y={e.y} radius={e.radius} rotation={e.rotation || 0} fill={e.color + '40'} stroke={e.color} strokeWidth={2} listening={false} />
+            <RegularPolygon key={e.id} sides={3} x={e.x} y={e.y} radius={e.radius} rotation={e.rotation || 0} fill={couleurSurFond(e.color, terrain.fond) + '40'} stroke={couleurSurFond(e.color, terrain.fond)} strokeWidth={2} listening={false} />
           ))}
           {elements.filter(e => e.type === 'fleche').map(e => {
             // Même logique de pivot que dans l'éditeur : rotation stockée = rotation
@@ -85,7 +85,7 @@ export default function TactipadPublic() {
             const cy = (Math.min(...ys) + Math.max(...ys)) / 2
             const relPoints = e.points.map((p, i) => p - (i % 2 === 0 ? cx : cy))
             return (
-              <Arrow key={e.id} x={cx} y={cy} points={relPoints} rotation={e.rotation || 0} stroke={e.color} fill={e.color} strokeWidth={3}
+              <Arrow key={e.id} x={cx} y={cy} points={relPoints} rotation={e.rotation || 0} stroke={couleurSurFond(e.color, terrain.fond)} fill={couleurSurFond(e.color, terrain.fond)} strokeWidth={3}
                 tension={e.style === 'courbe' ? 0.5 : 0} dash={e.style === 'pointillee' ? [10, 5] : undefined} listening={false} />
             )
           })}
@@ -96,12 +96,12 @@ export default function TactipadPublic() {
             const cy = (Math.min(...ys) + Math.max(...ys)) / 2
             const relPoints = e.points.map((p, i) => p - (i % 2 === 0 ? cx : cy))
             return (
-              <Line key={e.id} x={cx} y={cy} points={relPoints} rotation={e.rotation || 0} stroke={e.color} strokeWidth={3}
+              <Line key={e.id} x={cx} y={cy} points={relPoints} rotation={e.rotation || 0} stroke={couleurSurFond(e.color, terrain.fond)} strokeWidth={3}
                 dash={e.style === 'pointillee' ? [10, 5] : undefined} listening={false} />
             )
           })}
           {elements.filter(e => e.type === 'texte').map(e => (
-            <Text key={e.id} x={e.x} y={e.y} text={e.text} fontSize={16} fontStyle="bold" fill={e.color} listening={false} />
+            <Text key={e.id} x={e.x} y={e.y} text={e.text} fontSize={16} fontStyle="bold" fill={couleurSurFond(e.color, terrain.fond)} listening={false} />
           ))}
           {elements.filter(e => e.type === 'objet').map(e => (
             <ObjetNode key={e.id} el={e} isSelected={false} draggable={false} />
