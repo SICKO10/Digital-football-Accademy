@@ -373,7 +373,10 @@ function PoigneesExtremites({ element, onChange }) {
 // personnaliser les couleurs d'équipe (cf. equipesCouleurs) sans toucher aux
 // couleurs par défaut d'EQUIPES_CONFIG, réutilisées telles quelles par
 // TactipadPublic.jsx quand un schéma n'a pas de couleurs personnalisées.
-export function JoueurNode({ el, isSelected, onSelect = () => {}, onChange = () => {}, onEdit = () => {}, draggable = true, couleurs = null, dragBoundFunc, fond = 'vert' }) {
+export function JoueurNode({ el, isSelected, onSelect = () => {}, onChange = () => {}, onEdit = () => {}, draggable = true, couleurs = null, dragBoundFunc, fond = 'vert', papier = false }) {
+  // papier : rendu du schéma validé pour la fiche imprimée (ronds et prénoms plus gros,
+  // le schéma y est réduit). L'affichage à l'écran ne change pas.
+  const R = papier ? 18 : 14
   const isJoker = el.type === 'joker'
   const color = isJoker ? '#ffffff' : (couleurs?.[el.equipe] ?? EQUIPES_CONFIG[el.equipe]?.color ?? EQUIPES_CONFIG.A.color)
   return (
@@ -386,15 +389,15 @@ export function JoueurNode({ el, isSelected, onSelect = () => {}, onChange = () 
       onDragEnd={e => onChange({ ...el, x: e.target.x(), y: e.target.y() })}
     >
       {isJoker ? (
-        <Circle radius={14} fill="rgba(255,255,255,0.55)" stroke={isSelected ? '#4ade80' : '#000000'} strokeWidth={isSelected ? 3 : 1.5} dash={[4, 3]} />
+        <Circle radius={R} fill="rgba(255,255,255,0.55)" stroke={isSelected ? '#4ade80' : '#000000'} strokeWidth={isSelected ? 3 : 1.5} dash={[4, 3]} />
       ) : el.gardien ? (
-        <Rect x={-14} y={-14} width={28} height={28} cornerRadius={8} fill={color} stroke={isSelected ? '#fff' : '#00000060'} strokeWidth={isSelected ? 3 : 1.5} />
+        <Rect x={-R} y={-R} width={R * 2} height={R * 2} cornerRadius={8} fill={color} stroke={isSelected ? '#fff' : '#00000060'} strokeWidth={isSelected ? 3 : 1.5} />
       ) : (
-        <Circle radius={14} fill={color} stroke={isSelected ? '#fff' : '#00000060'} strokeWidth={isSelected ? 3 : 1.5} />
+        <Circle radius={R} fill={color} stroke={isSelected ? '#fff' : '#00000060'} strokeWidth={isSelected ? 3 : 1.5} />
       )}
-      <Text text={isJoker ? '★' : String(el.numero ?? '')} fontSize={isJoker ? 14 : 12} fontStyle="bold" fill="#000" width={28} height={28} x={-14} y={-14} align="center" verticalAlign="middle" listening={false} />
+      <Text text={isJoker ? '★' : String(el.numero ?? '')} fontSize={papier ? (isJoker ? 18 : 15) : (isJoker ? 14 : 12)} fontStyle="bold" fill="#000" width={R * 2} height={R * 2} x={-R} y={-R} align="center" verticalAlign="middle" listening={false} />
       {el.nom && (
-        <Text text={String(el.nom).toUpperCase()} fontSize={10} fontStyle="bold" fill={fond === 'blanc' ? '#111111' : '#fff'} x={-30} y={16} width={60} align="center" listening={false} />
+        <Text text={String(el.nom).toUpperCase()} fontSize={papier ? 15 : 10} fontStyle="bold" fill={fond === 'blanc' ? '#111111' : '#fff'} x={papier ? -48 : -30} y={R + 2} width={papier ? 96 : 60} align="center" listening={false} />
       )}
     </Group>
   )
@@ -629,6 +632,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
     return seqs ? seqs[0] || [] : []
   })
   const [selectedId, setSelectedId] = useState(null)
+  const [rendrePapier, setRendrePapier] = useState(false)
   // Sélection multiple — glisser sur le fond du terrain (outil "select") pose
   // un rectangle, puis Suppr ou le bouton dédié efface tout ce qu'il contient.
   // Restreinte aux éléments ponctuels (joueur/joker/objet/texte) dont x/y est
@@ -1389,8 +1393,10 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
 
   const validerSchema = () => {
     setSelectedId(null)
+    setRendrePapier(true)
     setTimeout(() => {
       const uri = stageRef.current.toDataURL({ pixelRatio: 2 })
+      setRendrePapier(false)
       // schema : même structure que sauvegarderSchema (galerie "Mes schémas"),
       // gardée à part du PNG (juste un aperçu raster affiché dans la liste des
       // procédés) pour que "Modifier le schéma" puisse un jour recharger les
@@ -1398,7 +1404,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
       const syncedSequences = sequences.map((s, i) => (i === etapeActive ? elements : s))
       const schema = { terrain: { sport, vue, fond, w: width, h: height }, elements, sequences: syncedSequences, equipesCouleurs }
       onValider?.(uri, schema)
-    }, 50)
+    }, 120)
   }
 
   useEffect(() => () => clearInterval(playIntervalRef.current), [])
@@ -2277,7 +2283,7 @@ export default function Tactipad({ userId, mode = 'standalone', vueParDefaut, in
                 <JoueurNode key={e.id} el={e} isSelected={selectedId === e.id || selectedIds.has(e.id) || liaisonEnCours.includes(e.id)}
                   onSelect={id => { if (tool === 'select') setSelectedId(id); else if (tool === 'lien-joueurs') toggleLiaisonJoueur(id) }}
                   onChange={updated => { if (groupDragRef.current) return; updateElement(updated) }}
-                  onEdit={editerJoueur} couleurs={equipesCouleurs} dragBoundFunc={dragBound} fond={fond} />
+                  onEdit={editerJoueur} couleurs={equipesCouleurs} dragBoundFunc={dragBound} fond={fond} papier={rendrePapier} />
               ))}
 
               {/* ── Rectangle de sélection multiple en cours de glisser ────────── */}
