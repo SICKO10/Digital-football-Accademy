@@ -59,7 +59,7 @@ export const formaterMoyenne = (n) => (n == null ? '' : n.toFixed(1).replace('.'
 
 // Charge matchs et stats (RLS : chacun ne voit que les siens). Deux lectures, par lots.
 export const chargerBilanFairPlay = async (supabase, { educateurIds = [], categorieIds = [] } = {}) => {
-  let q = supabase.from('matchs_equipe').select('id, date, competition, club_categorie_id, educateur_id')
+  let q = supabase.from('matchs_equipe').select('id, date, competition, club_categorie_id, educateur_id, adversaire')
   if (educateurIds.length) q = q.in('educateur_id', educateurIds)
   else if (categorieIds.length) q = q.in('club_categorie_id', categorieIds)
   else return { matchs: [], stats: [] }
@@ -97,7 +97,7 @@ export const bilanJoueurs = (matchs, stats, joueurs, saison, aujourdHui) => {
   for (const m of matchs || []) {
     const d = String(m.date || '').slice(0, 10)
     if (!d || d < b.debut || d > b.fin || typeMatch(m.competition) !== 'officiel') continue
-    const x = { id: m.id, date: d, cat: m.club_categorie_id || null }
+    const x = { id: m.id, date: d, cat: m.club_categorie_id || null, adversaire: String(m.adversaire || '').trim() }
     officiels.push(x); parId.set(m.id, x)
   }
   const datesEquipe = (cat) => officiels.filter(x => x.cat === (cat || null)).map(x => x.date).sort()
@@ -105,9 +105,10 @@ export const bilanJoueurs = (matchs, stats, joueurs, saison, aujourdHui) => {
   for (const l of stats || []) {
     const m = parId.get(l.match_id)
     if (!m || !l.joueur_id || (!l.carton_jaune && !l.carton_rouge)) continue
-    const c = cartons.get(l.joueur_id) || { jaunes: [], rouges: [] }
+    const c = cartons.get(l.joueur_id) || { jaunes: [], rouges: [], matchs: [] }
     if (l.carton_jaune) c.jaunes.push(m.date)
     if (l.carton_rouge) c.rouges.push(m.date)
+    c.matchs.push({ date: m.date, adversaire: m.adversaire, jaune: !!l.carton_jaune, rouge: !!l.carton_rouge })
     cartons.set(l.joueur_id, c)
   }
   const lignes = []
@@ -138,6 +139,7 @@ export const bilanJoueurs = (matchs, stats, joueurs, saison, aujourdHui) => {
     lignes.push({
       id, nom: `${j.prenom || ''} ${j.nom || ''}`.trim() || 'Joueur', club_categorie_id: j.club_categorie_id || null,
       jaunes: c.jaunes.length, rouges: c.rouges.length, jaunesActifs: etat.actifs, statut, dateEffet, dateRef,
+      matchsCartons: [...c.matchs].sort((a, z) => z.date.localeCompare(a.date)),
       dernierCarton: [dernierJaune, dernierRouge].filter(Boolean).sort().pop(),
     })
   }

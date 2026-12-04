@@ -178,7 +178,7 @@ export default function BilanFairPlay({ educateurId = null, categories = [], isM
                 {joueurs.map(j => {
                   const st = statutJoueur(j)
                   return (
-                    <li key={j.id} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(150px, 1.2fr) 120px minmax(0, 2.4fr)', alignItems: 'center', gap: isMobile ? '6px' : '14px', padding: '10px 0', borderTop: `1px solid ${colors.border.faint}` }}>
+                    <li key={j.id} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(150px, 1.1fr) 110px minmax(0, 2fr) minmax(0, 1.6fr)', alignItems: 'center', gap: isMobile ? '6px' : '14px', padding: '10px 0', borderTop: `1px solid ${colors.border.faint}` }}>
                       <div style={{ minWidth: 0 }}>
                         <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: colors.text.primary, overflow: 'hidden', textOverflow: 'ellipsis' }}>{j.nom}</p>
                         {idsCategories.length > 1 && j.club_categorie_id && <p style={{ margin: 0, fontSize: '11px', color: colors.text.faint }}>{nomCategorie(j.club_categorie_id)}</p>}
@@ -196,6 +196,15 @@ export default function BilanFairPlay({ educateurId = null, categories = [], isM
                         ) : (
                           <span style={{ fontSize: '12px', color: colors.text.faint }}>{j.jaunesActifs} jaune{j.jaunesActifs > 1 ? 's' : ''} compté{j.jaunesActifs > 1 ? 's' : ''} sur 3 mois{j.dernierCarton ? `, dernier carton le ${dateLongue(j.dernierCarton)}` : ''}</span>
                         )}
+                      </div>
+                      <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        {(j.matchsCartons || []).map((m, i) => (
+                          <p key={i} style={{ margin: 0, fontSize: '12px', lineHeight: 1.4, color: colors.text.secondary, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            {m.jaune && <span style={pastille(JAUNE)} />}
+                            {m.rouge && <span style={pastille(colors.accent.red)} />}
+                            <span>{dateFr(m.date)}{m.adversaire ? ` contre ${m.adversaire}` : ''}</span>
+                          </p>
+                        ))}
                       </div>
                     </li>
                   )
