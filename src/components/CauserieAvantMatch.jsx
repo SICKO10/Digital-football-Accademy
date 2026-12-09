@@ -113,6 +113,34 @@ function ListeChamp({ valeurs, onChange, onAjouter, onSupprimer, placeholder, in
   )
 }
 
+// Liste de points avec, pour chacun, un schéma Tactipad optionnel (une slide
+// par point en présentation). Au niveau module pour garder le focus des inputs.
+function ListePointsSchema({ valeurs, tactipads, onTexte, onTactipad, onAjouter, onSupprimer, placeholder, inputStyle }) {
+  const colors = useColors()
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {valeurs.map((val, i) => (
+        <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '8px', border: `1px solid ${colors.border.faint}`, borderRadius: '8px' }}>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <span style={{ color: '#4ade80', fontWeight: 700, fontSize: '14px', minWidth: '16px' }}>{i + 1}</span>
+            <input className={CLASSE_CHAMP} style={{ ...inputStyle, flex: 1 }} placeholder={placeholder} value={pointTexte(val)} onChange={e => onTexte(i, e.target.value)} />
+            {valeurs.length > 1 && (
+              <button onClick={() => onSupprimer(i)} style={{ background: 'none', border: 'none', color: colors.text.dim, fontSize: '18px', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}>×</button>
+            )}
+          </div>
+          <select className={CLASSE_CHAMP} style={{ ...inputStyle, marginLeft: '22px' }} value={pointTactipadId(val) || ''} onChange={e => onTactipad(i, e.target.value)} aria-label="Schéma Tactipad associé au point">
+            <option value="">Aucun schéma pour ce point</option>
+            {tactipads.map(tp => <option key={tp.id} value={tp.id}>{tp.nom || 'Sans titre'}{(tp.schema?.sequences?.length || 1) > 1 ? ' (animation)' : ''}</option>)}
+          </select>
+        </div>
+      ))}
+      <button onClick={onAjouter} style={{ background: 'none', border: `1px dashed ${colors.border.faint}`, borderRadius: '8px', color: colors.text.dim, fontSize: '12px', padding: '6px', cursor: 'pointer', fontFamily: 'Barlow, sans-serif' }}>
+        + Ajouter un point
+      </button>
+    </div>
+  )
+}
+
 // Un board TacticalBoard (format multi-étapes) est "rempli" dès qu'une de
 // ses étapes contient au moins un joueur ou le ballon.
 function boardEstRempli(board) {
@@ -130,6 +158,11 @@ const parseListe = (val) => {
   }
   return []
 }
+
+// Un point d'animation (avec / sans ballon) est soit un texte seul (anciennes
+// fiches), soit {texte, tactipad_id} quand un schéma Tactipad lui est associé.
+const pointTexte = (p) => (typeof p === 'string' ? p : (p?.texte || ''))
+const pointTactipadId = (p) => (p && typeof p === 'object' ? (p.tactipad_id || null) : null)
 
 // Migration d'affichage : une fiche créée avant l'ajout du tableau
 // schemas_cpa_offensif/defensif n'a qu'un schéma unique (ancienne colonne
@@ -295,8 +328,17 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
       slides.push({ titre, accent, icone, type: 'board', board })
     })
   }
-  ajouterListe('AVEC LE BALLON', '#818cf8', Goal, f.animation_avec_ballon)
-  ajouterListe('SANS LE BALLON', '#f97316', ShieldCheck, f.animation_sans_ballon)
+  // Avec / sans ballon : une slide par point, avec son schéma Tactipad s'il y
+  // en a un (la consigne se dit à l'oral, le schéma se voit à l'écran).
+  const ajouterPoints = (titre, accent, icone, valeurs) => {
+    const pts = (valeurs || []).filter(v => pointTexte(v).trim())
+    pts.forEach((v, i) => {
+      const tp = pointTactipadId(v) ? tactipadsDispo?.find(t => t.id === pointTactipadId(v)) : null
+      slides.push({ titre, accent, icone, type: 'point', texte: pointTexte(v).trim(), rang: i + 1, sur: pts.length, schema: tp?.schema || null })
+    })
+  }
+  ajouterPoints('AVEC LE BALLON', '#818cf8', Goal, f.animation_avec_ballon)
+  ajouterPoints('SANS LE BALLON', '#f97316', ShieldCheck, f.animation_sans_ballon)
   ajouterListe('TRANSITIONS', '#2dd4bf', Repeat, f.transitions)
   // Une slide par mouvement tactique sélectionné (chacun peut être lu
   // indépendamment, pas de rythme imposé au coach pendant la causerie).
@@ -447,7 +489,7 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
           {logoCompetition && <img src={logoCompetition} crossOrigin="anonymous" alt="" style={{ height: isLandscapeCourt ? 24 : 36, maxWidth: isLandscapeCourt ? 48 : 72, objectFit: 'contain', flexShrink: 0 }} />}
           <p style={{ margin: 0, color: pal.texteFaint, fontSize: isLandscapeCourt ? '12px' : '14px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomClubAffiche} vs {f.adversaire}</p>
         </div>
-        <p style={{ margin: isLandscapeCourt ? '0 0 10px' : '0 0 32px', color: slide.accent, fontSize: isLandscapeCourt ? '13px' : '18px', fontWeight: 800, letterSpacing: '4px' }}>{slide.icone && <slide.icone size={isLandscapeCourt ? 14 : 20} strokeWidth={2} aria-hidden="true" style={{ verticalAlign: '-3px', marginRight: '10px' }} />}{slide.titre}</p>
+        <p style={{ margin: isLandscapeCourt ? '0 0 10px' : '0 0 32px', color: slide.accent, fontSize: isLandscapeCourt ? '13px' : '18px', fontWeight: 800, letterSpacing: '4px', ...(slide.type === 'point' ? { alignSelf: 'flex-start', textAlign: 'left', fontSize: isLandscapeCourt ? '18px' : '28px' } : {}) }}>{slide.icone && <slide.icone size={isLandscapeCourt ? 14 : 20} strokeWidth={2} aria-hidden="true" style={{ verticalAlign: '-3px', marginRight: '10px' }} />}{slide.titre}{slide.type === 'point' && slide.sur > 1 && <span style={{ color: pal.texteFaint, marginLeft: '14px', letterSpacing: '1px' }}>{slide.rang} / {slide.sur}</span>}</p>
 
         {slide.type === 'intro' && (
           <>
@@ -469,6 +511,17 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
                 <span style={{ color: slide.accent }}>›</span>{it}
               </p>
             ))}
+          </div>
+        )}
+
+        {slide.type === 'point' && (
+          <div style={{ flex: 1, width: '100%', display: 'flex', flexDirection: isLandscapeCourt || slide.schema ? (isLandscapeCourt ? 'row' : 'column') : 'column', alignItems: 'center', justifyContent: 'center', gap: isLandscapeCourt ? '24px' : '40px', minHeight: 0 }}>
+            <p style={{ margin: 0, flex: slide.schema && isLandscapeCourt ? '1 1 40%' : '0 0 auto', color: pal.texteFort, fontWeight: 800, lineHeight: 1.25, textAlign: slide.schema && isLandscapeCourt ? 'left' : 'center', maxWidth: slide.schema ? undefined : '1000px', fontSize: slide.schema ? (isLandscapeCourt ? 'clamp(18px, 4.6vh, 34px)' : 'clamp(24px, 3.6vw, 44px)') : (isLandscapeCourt ? 'clamp(22px, 6vh, 44px)' : 'clamp(32px, 5vw, 60px)') }}>{slide.texte}</p>
+            {slide.schema && (
+              <div style={{ flex: isLandscapeCourt ? '1 1 60%' : '0 0 auto', display: 'flex', justifyContent: 'center' }}>
+                <TactipadViewer schema={slide.schema} width={isLandscapeCourt ? Math.min(window.innerWidth * 0.55, (window.innerHeight - 150) * 1.6) : Math.min(window.innerWidth - 120, 820)} />
+              </div>
+            )}
           </div>
         )}
 
@@ -720,8 +773,14 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
   )
 }
 
+// Points d'animation à enregistrer : texte seul si pas de schéma (même format
+// qu'avant), {texte, tactipad_id} sinon ; les points sans texte sont écartés.
+const pointsAEnregistrer = (liste) => (liste || [])
+  .filter(p => pointTexte(p).trim())
+  .map(p => (pointTactipadId(p) ? { texte: pointTexte(p), tactipad_id: pointTactipadId(p) } : pointTexte(p)))
+
 // Aides des sections repliables du formulaire
-const nbListe = (l) => (l || []).filter(x => String(x || '').trim()).length
+const nbListe = (l) => (l || []).filter(x => String(pointTexte(x) || '').trim()).length
 const resumeCompte = (n, un, plusieurs) => n > 0 ? `${n} ${n > 1 ? plusieurs : un}` : ''
 const schemaRempli = (b) => (b?.etapes || []).some(e => (e.joueurs || []).length > 0 || e.ballon)
 
@@ -836,6 +895,12 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
     })
   }
   const ajouterLigne = (champ) => setForm(p => ({ ...p, [champ]: [...p[champ], ''] }))
+  const majPoint = (champ, i, patch) => setForm(p => {
+    const arr = [...p[champ]]
+    const actuel = arr[i]
+    arr[i] = { texte: pointTexte(actuel), tactipad_id: pointTactipadId(actuel), ...patch }
+    return { ...p, [champ]: arr }
+  })
   const toggleTactipad = (id) => setForm(p => ({
     ...p,
     tactipad_ids: p.tactipad_ids.includes(id) ? p.tactipad_ids.filter(i => i !== id) : [...p.tactipad_ids, id],
@@ -943,8 +1008,8 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
           source_rapport_id: form.dc_source_rapport_id || null,
         }
       })(),
-      animation_avec_ballon: form.animation_avec_ballon.filter(Boolean),
-      animation_sans_ballon: form.animation_sans_ballon.filter(Boolean),
+      animation_avec_ballon: pointsAEnregistrer(form.animation_avec_ballon),
+      animation_sans_ballon: pointsAEnregistrer(form.animation_sans_ballon),
       cpa_offensifs: form.cpa_offensifs.filter(Boolean),
       cpa_defensifs: form.cpa_defensifs.filter(Boolean),
       tireurs: form.tireurs.filter(Boolean),
@@ -1494,12 +1559,12 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
 
         <SectionRepliable num="04" titre="Animation avec ballon" resume={resumeCompte(nbListe(form.animation_avec_ballon), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Consignes offensives, organisation avec ballon</p>
-          <ListeChamp valeurs={form.animation_avec_ballon} onChange={(i, v) => setLigne('animation_avec_ballon', i, v)} onAjouter={() => ajouterLigne('animation_avec_ballon')} onSupprimer={i => supprimerLigne('animation_avec_ballon', i)} inputStyle={inp} placeholder="Ex: Jouer derrière leur ligne défensive, exploiter les espaces…" />
+          <ListePointsSchema valeurs={form.animation_avec_ballon} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_avec_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_avec_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_avec_ballon')} onSupprimer={i => supprimerLigne('animation_avec_ballon', i)} inputStyle={inp} placeholder="Ex: Jouer derrière leur ligne défensive, exploiter les espaces…" />
         </SectionRepliable>
 
         <SectionRepliable num="05" titre="Animation sans ballon" resume={resumeCompte(nbListe(form.animation_sans_ballon), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Consignes défensives, organisation sans ballon</p>
-          <ListeChamp valeurs={form.animation_sans_ballon} onChange={(i, v) => setLigne('animation_sans_ballon', i, v)} onAjouter={() => ajouterLigne('animation_sans_ballon')} onSupprimer={i => supprimerLigne('animation_sans_ballon', i)} inputStyle={inp} placeholder="Ex: Rester compact, presser haut sur leur relance…" />
+          <ListePointsSchema valeurs={form.animation_sans_ballon} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_sans_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_sans_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_sans_ballon')} onSupprimer={i => supprimerLigne('animation_sans_ballon', i)} inputStyle={inp} placeholder="Ex: Rester compact, presser haut sur leur relance…" />
         </SectionRepliable>
 
         <SectionRepliable num="06" titre="Transitions" resume={resumeCompte(nbListe(form.transitions), 'point', 'points')}>
@@ -1680,24 +1745,24 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
       <div className="causerie-grille" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', borderBottom: `1px solid ${colors.border.faint}` }}>
         <div style={{ padding: '24px', borderRight: `1px solid ${colors.border.faint}` }}>
           <p style={{ margin: '0 0 14px', color: '#818cf8', fontWeight: 800, fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Avec ballon</p>
-          {(f.animation_avec_ballon || []).filter(Boolean).map((pt, i) => (
+          {(f.animation_avec_ballon || []).filter(pt => pointTexte(pt).trim()).map((pt, i) => (
             <div key={i} style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
               <span style={{ color: '#818cf8', fontWeight: 900, fontSize: '14px', flexShrink: 0, marginTop: '1px' }}>›</span>
-              <p style={{ margin: 0, color: colors.text.secondary, fontSize: '13px', lineHeight: 1.6 }}>{pt}</p>
+              <p style={{ margin: 0, color: colors.text.secondary, fontSize: '13px', lineHeight: 1.6 }}>{pointTexte(pt)}</p>
             </div>
           ))}
-          {!(f.animation_avec_ballon || []).filter(Boolean).length && <p style={{ color: colors.text.ghost, fontSize: '13px', fontStyle: 'italic' }}>—</p>}
+          {!(f.animation_avec_ballon || []).filter(pt => pointTexte(pt).trim()).length && <p style={{ color: colors.text.ghost, fontSize: '13px', fontStyle: 'italic' }}>—</p>}
         </div>
 
         <div style={{ padding: '24px', borderRight: `1px solid ${colors.border.faint}` }}>
           <p style={{ margin: '0 0 14px', color: '#f97316', fontWeight: 800, fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Sans ballon</p>
-          {(f.animation_sans_ballon || []).filter(Boolean).map((pt, i) => (
+          {(f.animation_sans_ballon || []).filter(pt => pointTexte(pt).trim()).map((pt, i) => (
             <div key={i} style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
               <span style={{ color: '#f97316', fontWeight: 900, fontSize: '14px', flexShrink: 0, marginTop: '1px' }}>›</span>
-              <p style={{ margin: 0, color: colors.text.secondary, fontSize: '13px', lineHeight: 1.6 }}>{pt}</p>
+              <p style={{ margin: 0, color: colors.text.secondary, fontSize: '13px', lineHeight: 1.6 }}>{pointTexte(pt)}</p>
             </div>
           ))}
-          {!(f.animation_sans_ballon || []).filter(Boolean).length && <p style={{ color: colors.text.ghost, fontSize: '13px', fontStyle: 'italic' }}>—</p>}
+          {!(f.animation_sans_ballon || []).filter(pt => pointTexte(pt).trim()).length && <p style={{ color: colors.text.ghost, fontSize: '13px', fontStyle: 'italic' }}>—</p>}
         </div>
 
         <div style={{ padding: '24px' }}>
