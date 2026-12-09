@@ -369,6 +369,16 @@ function PoigneesExtremites({ element, onChange }) {
   )
 }
 
+// Rayures par équipe (impression noir et blanc) : A unie, B diagonale,
+// C horizontale, D verticale. Coupées à la forme du joueur (rond ou carré du gardien).
+function rayuresEquipe(equipe, R) {
+  const pas = [-0.85, -0.43, 0, 0.43, 0.85].map(k => k * R)
+  if (equipe === 'D') return pas.map(v => [v, -R, v, R])
+  if (equipe === 'C') return pas.map(v => [-R, v, R, v])
+  if (equipe === 'B') return [-1.7, -1.28, -0.85, -0.43, 0, 0.43, 0.85, 1.28, 1.7].map(k => k * R).map(v => [-R, v - R, R, v + R])
+  return null
+}
+
 // couleurs : surcharge optionnelle { A, B, C, D } — permet à l'éditeur de
 // personnaliser les couleurs d'équipe (cf. equipesCouleurs) sans toucher aux
 // couleurs par défaut d'EQUIPES_CONFIG, réutilisées telles quelles par
@@ -381,6 +391,7 @@ export function JoueurNode({ el, isSelected, onSelect = () => {}, onChange = () 
   // le schéma y est réduit). L'affichage à l'écran ne change pas.
   const R = papier ? 18 : 14
   const isJoker = el.type === 'joker'
+  const rayures = isJoker ? null : rayuresEquipe(el.equipe, R)
   const color = isJoker ? '#ffffff' : (couleurs?.[el.equipe] ?? EQUIPES_CONFIG[el.equipe]?.color ?? EQUIPES_CONFIG.A.color)
   return (
     <Group
@@ -397,6 +408,14 @@ export function JoueurNode({ el, isSelected, onSelect = () => {}, onChange = () 
         <Rect x={-R} y={-R} width={R * 2} height={R * 2} cornerRadius={8} fill={color} stroke={isSelected ? '#fff' : '#00000060'} strokeWidth={isSelected ? 3 : 1.5} />
       ) : (
         <Circle radius={R} fill={color} stroke={isSelected ? '#fff' : '#00000060'} strokeWidth={isSelected ? 3 : 1.5} />
+      )}
+      {rayures && (
+        <>
+          <Group listening={false} clipFunc={ctx => { if (el.gardien) ctx.rect(-R, -R, R * 2, R * 2); else ctx.arc(0, 0, R, 0, Math.PI * 2, false) }}>
+            {rayures.map((pts, i) => <Line key={i} points={pts} stroke="#000000" opacity={0.7} strokeWidth={R / 7} listening={false} />)}
+          </Group>
+          <Circle radius={R * 0.6} fill="#ffffff" opacity={0.92} listening={false} />
+        </>
       )}
       <Text text={isJoker ? '★' : String(el.numero ?? '')} fontSize={papier ? (isJoker ? 18 : 15) : (isJoker ? 14 : 12)} fontStyle="bold" fill="#000" width={R * 2} height={R * 2} x={-R} y={-R} align="center" verticalAlign="middle" listening={false} />
       {el.nom && (
