@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
 import { useColors } from '../lib/theme'
-import { Target, Handshake, Footprints, ChartColumn, Check } from 'lucide-react'
+import { Target, Handshake, Footprints, ChartColumn, Check, ArrowRight } from 'lucide-react'
 import { alpha, fontSize, forme, spacing } from '../tokens'
 import { getPosteFamille } from '../lib/postes'
 import { calculerMoyennes } from '../lib/statsRecrutement'
@@ -121,7 +121,7 @@ function Groupe({ titre, aide, children }) {
   )
 }
 
-export default function MesStats({ userId, joueurPoste, isMobile = false, statsEquipe = null, serieEquipe = [], onOuvrirFiche, logoClub, profilJoueur, readOnly = false, vueInitiale = 'profil' }) {
+export default function MesStats({ userId, joueurPoste, isMobile = false, statsEquipe = null, serieEquipe = [], onOuvrirFiche, logoClub, profilJoueur, readOnly = false, vueInitiale = 'profil', onVoirEquipe = null }) {
   const colors = useColors()
   const [vue, setVue] = useState(vueInitiale) // profil | saisir | historique
   const [matchs, setMatchs] = useState([])
@@ -214,6 +214,11 @@ export default function MesStats({ userId, joueurPoste, isMobile = false, statsE
         {[{ key: 'profil', label: 'Mon profil' }, { key: 'saisir', label: 'Saisir un match' }, { key: 'historique', label: `Historique (${tousMatchs.length})` }].filter(o => !readOnly || o.key !== 'saisir').map(o => (
           <button key={o.key} onClick={() => changerVue(o.key)} style={pastille(vue === o.key)}>{o.label}</button>
         ))}
+        {onVoirEquipe && !readOnly && (
+          <button onClick={onVoirEquipe} style={{ ...pastille(false), display: 'inline-flex', alignItems: 'center', gap: spacing.md }}>
+            Classements et stats de l'équipe <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {vue === 'profil' && enregistre && (

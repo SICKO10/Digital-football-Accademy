@@ -4977,7 +4977,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         )}
 
 
-        {onglet === 'mes_stats' && <MesStats key={saisieCle} serieEquipe={[...resultatsCompetition].sort((x, y) => x.date.localeCompare(y.date)).slice(-5).map(r => resultatMatch(r)).filter(Boolean)} vueInitiale={saisieDemandee ? 'saisir' : 'profil'} userId={userId} joueurPoste={profil?.poste} isMobile={isMobile} statsEquipe={equipePrincipaleStats?.stats || null} logoClub={clubAffilieInfo?.avatar_url} profilJoueur={profil} readOnly={readOnly}
+        {onglet === 'mes_stats' && <MesStats key={saisieCle} onVoirEquipe={() => changerOnglet('equipe')} serieEquipe={[...resultatsCompetition].sort((x, y) => x.date.localeCompare(y.date)).slice(-5).map(r => resultatMatch(r)).filter(Boolean)} vueInitiale={saisieDemandee ? 'saisir' : 'profil'} userId={userId} joueurPoste={profil?.poste} isMobile={isMobile} statsEquipe={equipePrincipaleStats?.stats || null} logoClub={clubAffilieInfo?.avatar_url} profilJoueur={profil} readOnly={readOnly}
           onOuvrirFiche={() => { const a = equipePrincipaleStats?.affiliation; if (a) setEvalFicheOuverte({ equipeJoueurId: a.equipe_joueur_id, educateurId: a.educateur_id }) }} />}
         {/* ── PRÉPARATION PHYSIQUE ── */}
         {onglet === 'prep_physique' && (
