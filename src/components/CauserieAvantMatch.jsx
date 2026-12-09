@@ -57,7 +57,8 @@ const formVide = () => ({
   cpa_offensifs: [''],
   cpa_defensifs: [''],
   tireurs: [''],
-  transitions: [''],
+  transitions_off: [''],
+  transitions_def: [''],
   cles_du_match: [''],
   premieres_minutes: [''],
   message_coach: '',
@@ -177,6 +178,9 @@ const parseListe = (val) => {
 // Un point d'animation (avec / sans ballon) est soit un texte seul (anciennes
 // fiches), soit {texte, tactipad_id} quand un schéma Tactipad lui est associé.
 const pointTexte = (p) => (typeof p === 'string' ? p : (p?.texte || ''))
+// Transitions : une seule colonne `transitions`, chaque point porte son type
+// ('def' = défensive). Un point sans type (anciennes fiches) compte en offensive.
+const pointsTransition = (liste, type) => parseListe(liste).filter(p => (p && typeof p === 'object' && p.type === 'def' ? 'def' : 'off') === type)
 const pointTactipadId = (p) => (p && typeof p === 'object' ? (p.tactipad_id || null) : null)
 
 // Migration d'affichage : une fiche créée avant l'ajout du tableau
@@ -354,7 +358,8 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
   }
   ajouterPoints('AVEC LE BALLON', '#818cf8', Goal, f.animation_avec_ballon)
   ajouterPoints('SANS LE BALLON', '#f97316', ShieldCheck, f.animation_sans_ballon)
-  ajouterListe('TRANSITIONS', '#2dd4bf', Repeat, f.transitions)
+  ajouterPoints('TRANSITION OFFENSIVE', '#2dd4bf', Repeat, pointsTransition(f.transitions, 'off'))
+  ajouterPoints('TRANSITION DÉFENSIVE', '#fb7185', Repeat, pointsTransition(f.transitions, 'def'))
   // Une slide par mouvement tactique sélectionné (chacun peut être lu
   // indépendamment, pas de rythme imposé au coach pendant la causerie).
   ;(f.tactipad_ids || []).forEach(id => {
@@ -790,9 +795,11 @@ function PresentationCauserie({ exportAuto = null, f, equipeNom, tactipadsDispo,
 
 // Points d'animation à enregistrer : texte seul si pas de schéma (même format
 // qu'avant), {texte, tactipad_id} sinon ; les points sans texte sont écartés.
-const pointsAEnregistrer = (liste) => (liste || [])
+const pointsAEnregistrer = (liste, type = null) => (liste || [])
   .filter(p => pointTexte(p).trim())
-  .map(p => (pointTactipadId(p) ? { texte: pointTexte(p), tactipad_id: pointTactipadId(p) } : pointTexte(p)))
+  .map(p => (pointTactipadId(p) || type
+    ? { texte: pointTexte(p), ...(pointTactipadId(p) ? { tactipad_id: pointTactipadId(p) } : {}), ...(type ? { type } : {}) }
+    : pointTexte(p)))
 
 // Aides des sections repliables du formulaire
 const nbListe = (l) => (l || []).filter(x => String(pointTexte(x) || '').trim()).length
@@ -1028,7 +1035,7 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
       cpa_offensifs: form.cpa_offensifs.filter(Boolean),
       cpa_defensifs: form.cpa_defensifs.filter(Boolean),
       tireurs: form.tireurs.filter(Boolean),
-      transitions: form.transitions.filter(Boolean),
+      transitions: [...pointsAEnregistrer(form.transitions_off), ...pointsAEnregistrer(form.transitions_def, 'def')],
       cles_du_match: form.cles_du_match.filter(Boolean),
       premieres_minutes: form.premieres_minutes.filter(Boolean),
       message_coach: form.message_coach.trim() || null,
@@ -1111,7 +1118,8 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
       cpa_offensifs: f.cpa_offensifs?.length ? f.cpa_offensifs : [''],
       cpa_defensifs: f.cpa_defensifs?.length ? f.cpa_defensifs : [''],
       tireurs: f.tireurs?.length ? f.tireurs : [''],
-      transitions: f.transitions?.length ? f.transitions : [''],
+      transitions_off: pointsTransition(f.transitions, 'off').length ? pointsTransition(f.transitions, 'off') : [''],
+      transitions_def: pointsTransition(f.transitions, 'def').length ? pointsTransition(f.transitions, 'def') : [''],
       cles_du_match: f.cles_du_match?.length ? f.cles_du_match : [''],
       premieres_minutes: f.premieres_minutes?.length ? f.premieres_minutes : [''],
       message_coach: f.message_coach || '',
@@ -1582,9 +1590,14 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
           <ListePointsSchema titre="SANS LE BALLON" accent="#f97316" valeurs={form.animation_sans_ballon} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_sans_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_sans_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_sans_ballon')} onSupprimer={i => supprimerLigne('animation_sans_ballon', i)} inputStyle={inp} placeholder="Ex: Rester compact, presser haut sur leur relance…" />
         </SectionRepliable>
 
-        <SectionRepliable num="06" titre="Transitions" resume={resumeCompte(nbListe(form.transitions), 'point', 'points')}>
-          <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Ce qu'on fait dès la perte ou la récupération du ballon</p>
-          <ListeChamp valeurs={form.transitions} onChange={(i, v) => setLigne('transitions', i, v)} onAjouter={() => ajouterLigne('transitions')} onSupprimer={i => supprimerLigne('transitions', i)} inputStyle={inp} placeholder="Ex: Contre-presser 5 secondes après la perte…" />
+        <SectionRepliable num="06" titre="Transition offensive" resume={resumeCompte(nbListe(form.transitions_off), 'point', 'points')}>
+          <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Ce qu'on fait dès la récupération du ballon</p>
+          <ListePointsSchema titre="TRANSITION OFFENSIVE" accent="#2dd4bf" valeurs={form.transitions_off} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('transitions_off', i, { texte: v })} onTactipad={(i, v) => majPoint('transitions_off', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('transitions_off')} onSupprimer={i => supprimerLigne('transitions_off', i)} inputStyle={inp} placeholder="Ex: Jouer vite vers l'avant dans les 5 secondes…" />
+        </SectionRepliable>
+
+        <SectionRepliable num="06 bis" titre="Transition défensive" resume={resumeCompte(nbListe(form.transitions_def), 'point', 'points')}>
+          <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Ce qu'on fait dès la perte du ballon</p>
+          <ListePointsSchema titre="TRANSITION DÉFENSIVE" accent="#fb7185" valeurs={form.transitions_def} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('transitions_def', i, { texte: v })} onTactipad={(i, v) => majPoint('transitions_def', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('transitions_def')} onSupprimer={i => supprimerLigne('transitions_def', i)} inputStyle={inp} placeholder="Ex: Contre-presser 5 secondes après la perte…" />
         </SectionRepliable>
 
         <SectionRepliable num="07" titre="Coups de pied arrêtés" resume={resumeCompte(nbListe(form.cpa_offensifs) + nbListe(form.cpa_defensifs) + nbListe(form.tireurs) + [...form.schemas_cpa_offensif, ...form.schemas_cpa_defensif].filter(schemaRempli).length, 'élément', 'éléments')}>
@@ -1830,17 +1843,17 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
         </div>
       </div>
 
-      {((f.transitions || []).filter(Boolean).length > 0 || (f.cles_du_match || []).filter(Boolean).length > 0 || (f.premieres_minutes || []).filter(Boolean).length > 0) && (
+      {(pointsTransition(f.transitions, 'off').concat(pointsTransition(f.transitions, 'def')).filter(pt => pointTexte(pt).trim()).length > 0 || (f.cles_du_match || []).filter(Boolean).length > 0 || (f.premieres_minutes || []).filter(Boolean).length > 0) && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', borderBottom: `1px solid ${colors.border.faint}` }}>
           <div style={{ padding: '24px', borderRight: `1px solid ${colors.border.faint}` }}>
             <p style={{ margin: '0 0 14px', color: '#2dd4bf', fontWeight: 800, fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Transitions</p>
-            {(f.transitions || []).filter(Boolean).map((pt, i) => (
+            {[...pointsTransition(f.transitions, 'off').map(t => ['Off.', t]), ...pointsTransition(f.transitions, 'def').map(t => ['Déf.', t])].filter(([, pt]) => pointTexte(pt).trim()).map(([lib, pt], i) => (
               <div key={i} style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
                 <span style={{ color: '#2dd4bf', fontWeight: 900, fontSize: '14px', flexShrink: 0, marginTop: '1px' }}>›</span>
-                <p style={{ margin: 0, color: colors.text.secondary, fontSize: '13px', lineHeight: 1.6 }}>{pt}</p>
+                <p style={{ margin: 0, color: colors.text.secondary, fontSize: '13px', lineHeight: 1.6 }}><strong>{lib}</strong> {pointTexte(pt)}</p>
               </div>
             ))}
-            {!(f.transitions || []).filter(Boolean).length && <p style={{ color: colors.text.ghost, fontSize: '13px', fontStyle: 'italic' }}>—</p>}
+            {!pointsTransition(f.transitions, 'off').concat(pointsTransition(f.transitions, 'def')).filter(pt => pointTexte(pt).trim()).length && <p style={{ color: colors.text.ghost, fontSize: '13px', fontStyle: 'italic' }}>—</p>}
           </div>
           <div style={{ padding: '24px', borderRight: `1px solid ${colors.border.faint}` }}>
             <p style={{ margin: '0 0 14px', color: '#fbbf24', fontWeight: 800, fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Nos clés du match</p>
