@@ -1259,6 +1259,25 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
   const [statsJoueur, setStatsJoueur] = useState({}) // key: affiliation.id → { presences, matchs }
   const [evalFicheOuverte, setEvalFicheOuverte] = useState(null) // { equipeJoueurId, educateurId } — fiche d'évaluation en cours de consultation
   const [classementOuvert, setClassementOuvert] = useState(null) // { title, data, color } — classement complet affiché en modal ("Voir tout")
+  const [filtreClassement, setFiltreClassement] = useState('toutes') // filtre de compétition des classements équipe
+  // Buteurs, passeurs et victoires suivent le filtre ; les points séance n'en dépendent pas.
+  const classementsFiltres = (s) => s.leadersParFiltre?.[filtreClassement] || s
+  const pastillesFiltreClassement = () => (
+    <div style={{ display: 'flex', gap: spacing.sm, margin: '0 0 12px', flexWrap: 'wrap', alignItems: 'center' }}>
+      {FILTRES_COMPETITION.map(f => {
+        const actif = filtreClassement === f.id
+        return (
+          <button key={f.id} type="button" aria-pressed={actif} onClick={() => setFiltreClassement(f.id)} style={{
+            padding: `${spacing.sm} ${spacing.xl}`, borderRadius: forme.rayonPastille,
+            fontSize: fontSize.md, fontWeight: 700, cursor: 'pointer', fontFamily: 'Barlow, sans-serif',
+            background: actif ? colors.accent.green : colors.background.raised,
+            color: actif ? colors.accent.onBrand : colors.text.faint,
+            border: `1px solid ${actif ? colors.accent.green : colors.border.default}`,
+          }}>{f.id === 'toutes' ? 'Toutes compétitions' : f.label}</button>
+        )
+      })}
+    </div>
+  )
   const [statsLoading, setStatsLoading] = useState({})
 
   const chargerStatsJoueur = async (affiliationId, equipeJoueurId, educateurId, clubCategorieId) => {
@@ -1457,6 +1476,18 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
     const leaderButs = buildLeader(tousMatchs, r => r.buts || 0)
     const leaderPasses = buildLeader(tousMatchs, r => r.passes_dec || 0)
     const leaderVictoires = buildLeader(tousMatchs, r => (r.match_id && victoireMap[r.match_id]) ? 1 : 0)
+    // Mêmes classements, recalculés par type de compétition (filtre de l'écran).
+    const matchParId = {}
+    matchsEquipe?.forEach(m => { matchParId[m.id] = m })
+    const leadersParFiltre = {}
+    for (const f of FILTRES_COMPETITION) {
+      const lignes = f.id === 'toutes' ? tousMatchs : (tousMatchs || []).filter(r => matchParId[r.match_id] && matchCorrespondFiltreComp(matchParId[r.match_id], f.id))
+      leadersParFiltre[f.id] = {
+        leaderButs: buildLeader(lignes, r => r.buts || 0),
+        leaderPasses: buildLeader(lignes, r => r.passes_dec || 0),
+        leaderVictoires: buildLeader(lignes, r => (r.match_id && victoireMap[r.match_id]) ? 1 : 0),
+      }
+    }
     const leaderPointsSaison = buildLeader(presencesSaisonCourante, r => r.point_seance ? 1 : 0)
     const leaderPointsMois = buildLeader(presencesMoisCourant, r => r.point_seance ? 1 : 0)
 
@@ -1529,7 +1560,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         evaluations: [...(evaluations || []), ...(nouvellesEvals || [])],
         ligueUrl: profilEdu?.ligue_url || null,
         prochainMatchs: prochainMatchs || [],
-        leaderButs, leaderPasses, leaderVictoires, leaderPointsSaison, leaderPointsMois,
+        leaderButs, leaderPasses, leaderVictoires, leaderPointsSaison, leaderPointsMois, leadersParFiltre,
         matchsEquipe: matchsEquipe || [],
         evals, evalsParSaison, saisonActuelle,
       }
@@ -3178,11 +3209,12 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                                   {/* Classements — pleine largeur */}
                                   <div>
                                     <TitreSection style={{ margin: '0 0 12px' }}>{t('aff_classements_equipe', lang)}</TitreSection>
+                                    {pastillesFiltreClassement()}
                                     <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(5, 1fr)', gap: '12px' }}>
                                       {[
-                                        { title: t('aff_top_buteurs', lang), icon: <Target size={14} />, data: s.leaderButs, color: colors.accent.green },
-                                        { title: t('aff_top_passeurs', lang), icon: <ArrowRightLeft size={14} />, data: s.leaderPasses, color: colors.accent.blue },
-                                        { title: t('aff_top_victoires', lang), icon: <Trophy size={14} />, data: s.leaderVictoires, color: colors.accent.amber },
+                                        { title: t('aff_top_buteurs', lang), icon: <Target size={14} />, data: classementsFiltres(s).leaderButs, color: colors.accent.green },
+                                        { title: t('aff_top_passeurs', lang), icon: <ArrowRightLeft size={14} />, data: classementsFiltres(s).leaderPasses, color: colors.accent.blue },
+                                        { title: t('aff_top_victoires', lang), icon: <Trophy size={14} />, data: classementsFiltres(s).leaderVictoires, color: colors.accent.amber },
                                         { title: t('aff_points_saison', lang), icon: <Star size={14} />, data: s.leaderPointsSaison, color: colors.accent.purpleLight },
                                         { title: t('aff_points_mois', lang), icon: <Star size={14} />, data: s.leaderPointsMois, color: colors.accent.purpleLight },
                                       ].map(({ title, icon, data, color }) => (
@@ -5337,11 +5369,12 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                                 {/* Classements — pleine largeur */}
                                 <div>
                                   <TitreSection style={{ margin: '0 0 12px' }}>{t('aff_classements_equipe', lang)}</TitreSection>
+                                    {pastillesFiltreClassement()}
                                   <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(5, 1fr)', gap: '12px' }}>
                                     {[
-                                      { title: t('aff_top_buteurs', lang), icon: <Target size={14} />, data: s.leaderButs, color: colors.accent.green },
-                                      { title: t('aff_top_passeurs', lang), icon: <ArrowRightLeft size={14} />, data: s.leaderPasses, color: colors.accent.blue },
-                                      { title: t('aff_top_victoires', lang), icon: <Trophy size={14} />, data: s.leaderVictoires, color: colors.accent.amber },
+                                      { title: t('aff_top_buteurs', lang), icon: <Target size={14} />, data: classementsFiltres(s).leaderButs, color: colors.accent.green },
+                                      { title: t('aff_top_passeurs', lang), icon: <ArrowRightLeft size={14} />, data: classementsFiltres(s).leaderPasses, color: colors.accent.blue },
+                                      { title: t('aff_top_victoires', lang), icon: <Trophy size={14} />, data: classementsFiltres(s).leaderVictoires, color: colors.accent.amber },
                                       { title: t('aff_points_saison', lang), icon: <Star size={14} />, data: s.leaderPointsSaison, color: colors.accent.purpleLight },
                                       { title: t('aff_points_mois', lang), icon: <Star size={14} />, data: s.leaderPointsMois, color: colors.accent.purpleLight },
                                     ].map(({ title, icon, data, color }) => (
