@@ -17,6 +17,7 @@ import { supabase, signOutSafe, avecRetrySession } from '../supabase'
 import Avatar from '../components/Avatar'
 import FicheBMFContenu from '../components/fiches/FicheBMFContenu'
 import FicheClubEquipe from '../components/fiches/FicheClubEquipe'
+import { aJoue } from '../lib/participation'
 import { TutorielEquipe, TutorielPlanning, TutorielSeance, TutorielCompetition, TutorielResultats } from '../components/tutoriels/TutorielsEducateur'
 import { tutorielDejaVu, marquerTutorielVu, useTutorielsVus } from '../lib/tutoriels'
 import BoutonTutoriel from '../components/tutoriels/BoutonTutoriel'
@@ -5413,6 +5414,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     const lignes = entries.map(([joueurId, s]) => ({
       match_id: matchId, joueur_id: joueurId, educateur_id: userId,
       minutes: s.minutes || 0, buts: s.buts || 0, passes_dec: s.passes_dec || 0,
+      a_participe: aJoue(s),
       clean_sheet: s.clean_sheet || false, carton_jaune: s.carton_jaune || false, carton_rouge: s.carton_rouge || false
     }))
     const { error: erreurStats } = lignes.length
@@ -5763,6 +5765,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         await supabase.from('stats_match').upsert({
           match_id: matchInserted.id, joueur_id: joueurId, educateur_id: userId,
           minutes: s.minutes || 0, buts: s.buts || 0, passes_dec: s.passes_dec || 0,
+          a_participe: aJoue(s),
           clean_sheet: s.clean_sheet || false, carton_jaune: s.carton_jaune || false, carton_rouge: s.carton_rouge || false
         }, { onConflict: 'match_id,joueur_id' })
       }
@@ -6183,7 +6186,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       const ps = (m.stats_match || []).filter(s => s.joueur_id === joueurId)
       return ps.map(s => ({ ...s, _match: m }))
     })
-    const joues = allStats.filter(s => s.minutes > 0)
+    const joues = allStats.filter(aJoue)
     return {
       matchs: joues.length,
       minutes: allStats.reduce((s, r) => s + (r.minutes || 0), 0),
@@ -8749,11 +8752,14 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                                 const existingStat = (m.stats_match || []).find(st => st.joueur_id === j.id) || {}
                                 const val = (field) => s[field] !== undefined ? s[field] : (existingStat[field] ?? '')
                                 return (
-                                  <div key={j.id} style={{ display: 'grid', gridTemplateColumns: '140px 64px 64px 64px 64px 36px 36px', gap: '6px', alignItems: 'center' }}>
+                                  <div key={j.id} style={{ display: 'grid', gridTemplateColumns: '140px 34px 64px 64px 64px 64px 36px 36px', gap: '6px', alignItems: 'center' }}>
                                     <span style={{ fontSize: '14px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                       {j.prenom} {j.nom?.[0] || ""}.
                                       {j.mentionRenfort && <small style={{ display: 'block', fontSize: '10px', fontWeight: 400, color: colors.text.secondary }}>{j.mentionRenfort}</small>}
                                     </span>
+                                    <input type="checkbox" aria-label="A participé au match" title="A participé au match" checked={aJoue({ minutes: val('minutes'), a_participe: val('a_participe') === true })}
+                                      onChange={e => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || existingStat), a_participe: e.target.checked, ...(e.target.checked ? {} : { minutes: 0 }) } } }))}
+                                      style={{ width: '20px', height: '20px', justifySelf: 'center', cursor: 'pointer', accentColor: colors.accent.green }} />
                                     <input className={CLASSE_CHAMP} type="number" placeholder="Min" min="0" max="120" value={val('minutes')}
                                       onChange={e => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || existingStat), minutes: parseInt(e.target.value) || 0 } } }))}
                                       style={{ ...stK.input, padding: '8px', fontSize: '15px', textAlign: 'center' }} />
@@ -8775,7 +8781,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                               })}
                             </div>
                             <div style={{ display: 'flex', gap: '6px', marginTop: '12px' }}>
-                              <p style={{ fontSize: '13px', color: colors.text.secondary, margin: '0', alignSelf: 'center' }}>Min · Buts · PD · CS</p>
+                              <p style={{ fontSize: '13px', color: colors.text.secondary, margin: '0', alignSelf: 'center' }}>Case = a participé · Min · Buts · PD · CS</p>
                               <button type="button" onClick={() => setMatchANoter(m)} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonSecondaire(colors), marginLeft: 'auto', minHeight: '36px' }}>{m.notations_match?.length > 0 && <Icone icone={Check} taille={16} />}{m.notations_match?.length > 0 ? 'Noté' : 'Noter'}</button>
                               <button className={CLASSE_BOUTON} onClick={() => sauvegarderStatsMatch(m.id)} style={{ ...stK.btnSolid(), padding: '7px 16px', fontSize: '12px' }}>{t('btn_sauvegarder', lang)}</button>
                             </div>
@@ -9346,11 +9352,14 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                       const detected = Object.keys(s).length > 0
                       const val = (field) => s[field] !== undefined ? s[field] : ''
                       return (
-                        <div key={j.id} style={{ display: 'grid', gridTemplateColumns: '140px 64px 64px 64px 64px 36px 36px', gap: '6px', alignItems: 'center', padding: '4px 6px', background: detected ? colors.background.sunken : 'transparent', borderRadius: forme.rayonCarte, border: `1px solid ${detected ? colors.border.strong : 'transparent'}` }}>
+                        <div key={j.id} style={{ display: 'grid', gridTemplateColumns: '140px 34px 64px 64px 64px 64px 36px 36px', gap: '6px', alignItems: 'center', padding: '4px 6px', background: detected ? colors.background.sunken : 'transparent', borderRadius: forme.rayonCarte, border: `1px solid ${detected ? colors.border.strong : 'transparent'}` }}>
                           <span style={{ fontSize: '14px', fontWeight: detected ? 700 : 600, color: detected ? colors.text.primary : colors.text.dim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {detected && <Icone icone={Check} taille={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '4px' }} />}{j.prenom} {j.nom?.[0] || ""}.
                             {j.mentionRenfort && <small style={{ display: 'block', fontSize: '10px', fontWeight: 400, color: colors.text.secondary }}>{j.mentionRenfort}</small>}
                           </span>
+                          <input type="checkbox" aria-label="A participé au match" title="A participé au match" checked={aJoue({ minutes: val('minutes'), a_participe: val('a_participe') === true })}
+                            onChange={e => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || {}), a_participe: e.target.checked, ...(e.target.checked ? {} : { minutes: 0 }) } } }))}
+                            style={{ width: '20px', height: '20px', justifySelf: 'center', cursor: 'pointer', accentColor: colors.accent.green }} />
                           <input className={CLASSE_CHAMP} type="number" placeholder="Min" min="0" max="120" value={val('minutes')}
                             onChange={e => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || {}), minutes: parseInt(e.target.value) || 0 } } }))}
                             style={{ ...stK.input, padding: '8px', fontSize: '15px', textAlign: 'center', background: detected ? colors.background.surface : colors.background.sunken }} />
@@ -9371,7 +9380,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                       )
                     })}
                   </div>
-                  <p style={{ fontSize: '13px', color: colors.text.secondary, margin: '10px 0 0' }}>Coche = ligne avec une donnée (scan ou saisie manuelle) · Min · Buts · PD · CS</p>
+                  <p style={{ fontSize: '13px', color: colors.text.secondary, margin: '10px 0 0' }}>Vert = ligne avec une donnée (scan ou saisie manuelle) · Case = a participé (sans minutes) · Min · Buts · PD · CS</p>
 
                   <div style={{ display: 'flex', gap: '8px', marginTop: '18px' }}>
                     <button className={CLASSE_BOUTON} onClick={marquerMatchJoue} disabled={savingMatchJoue} style={stK.btnSolid()}>{savingMatchJoue ? 'Sauvegarde...' : `${t('btn_sauvegarder', lang)}`}</button>

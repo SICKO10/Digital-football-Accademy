@@ -4,16 +4,17 @@
 // presences_entrainement, blessures.
 import { statutPresenceEffectif, seanceComptable } from './presence.js'
 import { resultatMatch } from './resultatMatch.js'
+import { aJoue } from './participation.js'
 
 const matchJoue = (m) => m.score_nous !== null && m.score_nous !== undefined && m.score_nous !== ''
   && m.score_eux !== null && m.score_eux !== undefined && m.score_eux !== ''
 
 // Totaux d'un joueur sur une liste de matchs (même règle que
-// statsGlobalesJoueur du dashboard éducateur : "joué" = minutes > 0).
+// statsGlobalesJoueur du dashboard éducateur : "joué" = minutes > 0 ou case « a participé » cochée).
 export const statsJoueur = (joueurId, matchs) => {
   const lignes = (matchs || []).flatMap(m =>
     (m.stats_match || []).filter(s => s.joueur_id === joueurId).map(s => ({ ...s, _match: m })))
-  const joues = lignes.filter(s => s.minutes > 0)
+  const joues = lignes.filter(aJoue)
   return {
     matchs: joues.length,
     minutes: lignes.reduce((t, r) => t + (r.minutes || 0), 0),

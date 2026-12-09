@@ -36,7 +36,7 @@ export default function FicheJoueurCategorie({ ficheId }) {
       const { debut, fin } = bornesDatesSaison(saisonActuelle())
 
       const [{ data: stats }, { data: presences }, { data: matchs }, { data: entrainements }] = await Promise.all([
-        fetchToutesLignesIn(ficheIds, ids => supabase.from('stats_match').select('joueur_id, match_id, buts, passes_dec, minutes').in('joueur_id', ids).order('match_id')),
+        fetchToutesLignesIn(ficheIds, ids => supabase.from('stats_match').select('joueur_id, match_id, buts, passes_dec, minutes, a_participe').in('joueur_id', ids).order('match_id')),
         fetchToutesLignesIn(ficheIds, ids => supabase.from('presences_entrainement').select('joueur_id, entrainement_id, statut, present').in('joueur_id', ids).order('entrainement_id')),
         supabase.from('matchs_equipe').select('id, date, adversaire, club_categorie_id').in('club_categorie_id', equipeIds).gte('date', debut).lte('date', fin),
         supabase.from('entrainements').select('id, date, club_categorie_id').in('club_categorie_id', equipeIds).gte('date', debut).lte('date', fin),

@@ -1,4 +1,5 @@
 import { estStatutPresent, seanceComptable } from './presence.js'
+import { aJoue } from './participation.js'
 
 // Calculs purs de la fiche joueur par équipe (bloc 9 du chantier catégories).
 // Une saison d'un joueur se lit équipe par équipe : l'équipe est celle de
@@ -50,7 +51,7 @@ export function matchsParEquipe(stats, matchs) {
   const parEquipe = new Map()
   for (const s of lignes) {
     const m = parId.get(s.match_id)
-    if (!m || nombre(s.minutes) <= 0) continue
+    if (!m || !aJoue(s)) continue
     const l = parEquipe.get(m.club_categorie_id) || { equipe_id: m.club_categorie_id, matchs: 0, minutes: 0, buts: 0, passes: 0 }
     l.matchs += 1
     l.minutes += nombre(s.minutes)
@@ -73,7 +74,7 @@ export function dernieresActivites(stats, matchs, presences, entrainements, aujo
   const liste = []
   for (const s of unique(stats, s => `${s.joueur_id}:${s.match_id}`)) {
     const m = matchParId.get(s.match_id)
-    if (m && nombre(s.minutes) > 0) liste.push({ type: 'match', date: m.date, equipe_id: m.club_categorie_id, adversaire: m.adversaire || '', buts: nombre(s.buts), minutes: nombre(s.minutes) })
+    if (m && aJoue(s)) liste.push({ type: 'match', date: m.date, equipe_id: m.club_categorie_id, adversaire: m.adversaire || '', buts: nombre(s.buts), minutes: nombre(s.minutes) })
   }
   for (const p of unique(presences, p => `${p.joueur_id}:${p.entrainement_id}`)) {
     const e = entParId.get(p.entrainement_id)

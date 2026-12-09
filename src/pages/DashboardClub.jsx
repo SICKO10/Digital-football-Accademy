@@ -88,6 +88,7 @@ import BandeauPlaces from '../components/monclub/BandeauPlaces'
 import { precharger, memoriserVue } from '../lib/prechargement'
 import SousOngletsGroupe from '../components/club/SousOngletsGroupe'
 import BibliothequeClub from '../components/bibliotheque-club/BibliothequeClub'
+import { aJoue } from '../lib/participation'
 import { GROUPES_CLUB, sousOngletsAccessibles, entreeDeLOnglet, etapeMonClubDeLOnglet, monClubVisible, etapesMonClubVisibles, configurationVisible, etapesConfigurationVisibles, etapeConfigurationDeLOnglet } from '../lib/menuClubGroupes'
 
 const CLUB_FAQ = [
@@ -2667,7 +2668,7 @@ export default function DashboardClub() {
       : { data: [] }
     const photoProfil = Object.fromEntries((profilsPhotos || []).map(p => [p.id, p.avatar_url]))
     const [{ data: statsMatch }, { data: presences }, { data: notes }, { data: dispos }, { data: entrainementsClub }] = await Promise.all([
-      fetchToutesLignesIn(joueurIds, ids => supabase.from('stats_match').select('joueur_id, match_id, buts, passes_dec, minutes, clean_sheet, carton_jaune, carton_rouge, matchs_equipe(score_nous, score_eux, tab_nous, tab_eux)').in('joueur_id', ids).order('match_id').order('joueur_id')),
+      fetchToutesLignesIn(joueurIds, ids => supabase.from('stats_match').select('joueur_id, match_id, buts, passes_dec, minutes, a_participe, clean_sheet, carton_jaune, carton_rouge, matchs_equipe(score_nous, score_eux, tab_nous, tab_eux)').in('joueur_id', ids).order('match_id').order('joueur_id')),
       fetchToutesLignesIn(joueurIds, ids => supabase.from('presences_entrainement').select('entrainement_id, joueur_id, statut, present, point_seance').in('joueur_id', ids).order('entrainement_id').order('joueur_id')),
       // Moyenne des notes de match de chaque joueur (sur 10), comme le classement « Note » de l'éducateur.
       supabase.rpc('notes_moyennes_equipe_club', { p_club_id: clubId }),
@@ -2707,7 +2708,7 @@ export default function DashboardClub() {
 
       // Matchs réellement joués (minutes > 0) — le résultat V/N/D vient du match lié, pas d'une
       // colonne stats_match.victoire (existe en base mais jamais renseignée par l'app).
-      const smJoues = sm.filter(r => (r.minutes || 0) > 0)
+      const smJoues = sm.filter(aJoue)
       const victoires = smJoues.filter(r => {
         const me = r.matchs_equipe
         return me && resultatMatch(me) === 'V'
