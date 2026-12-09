@@ -115,15 +115,30 @@ function ListeChamp({ valeurs, onChange, onAjouter, onSupprimer, placeholder, in
 
 // Liste de points avec, pour chacun, un schéma Tactipad optionnel (une slide
 // par point en présentation). Au niveau module pour garder le focus des inputs.
-function ListePointsSchema({ valeurs, tactipads, onTexte, onTactipad, onAjouter, onSupprimer, placeholder, inputStyle }) {
+function ListePointsSchema({ titre, accent, valeurs, tactipads, onTexte, onTactipad, onAjouter, onSupprimer, placeholder, inputStyle }) {
   const colors = useColors()
+  const [apercu, setApercu] = useState(null) // index du point affiché en aperçu
+  const pt = apercu != null ? valeurs[apercu] : null
+  const tpApercu = pt && pointTactipadId(pt) ? tactipads.find(t => t.id === pointTactipadId(pt)) : null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {pt != null && createPortal(
+        <div onClick={() => setApercu(null)} style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', fontFamily: 'Barlow, sans-serif' }}>
+          <div onClick={e => e.stopPropagation()} style={{ width: 'min(960px, 100%)', maxHeight: '100%', overflowY: 'auto', background: '#0b0f14', border: '1px solid #ffffff22', borderRadius: '12px', padding: '24px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <p style={{ margin: 0, color: accent, fontWeight: 800, fontSize: '20px', letterSpacing: '3px' }}>{titre}{valeurs.length > 1 && <span style={{ color: '#9ca3af', marginLeft: '12px', letterSpacing: '1px' }}>{apercu + 1} / {valeurs.length}</span>}</p>
+              <button onClick={() => setApercu(null)} style={{ background: 'none', border: '1px solid #ffffff33', color: '#e5e7eb', borderRadius: '8px', padding: '6px 12px', cursor: 'pointer' }}>Fermer</button>
+            </div>
+            <p style={{ margin: 0, color: '#fff', fontWeight: 800, lineHeight: 1.25, textAlign: 'center', fontSize: 'clamp(22px, 4vw, 40px)' }}>{pointTexte(pt).trim() || 'Écris le texte du point pour le voir ici'}</p>
+            {tpApercu && <div style={{ display: 'flex', justifyContent: 'center' }}><TactipadViewer schema={tpApercu.schema} width={Math.min(window.innerWidth - 100, 780)} /></div>}
+          </div>
+        </div>, document.body)}
       {valeurs.map((val, i) => (
         <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '8px', border: `1px solid ${colors.border.faint}`, borderRadius: '8px' }}>
           <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
             <span style={{ color: '#4ade80', fontWeight: 700, fontSize: '14px', minWidth: '16px' }}>{i + 1}</span>
             <input className={CLASSE_CHAMP} style={{ ...inputStyle, flex: 1 }} placeholder={placeholder} value={pointTexte(val)} onChange={e => onTexte(i, e.target.value)} />
+            <button onClick={() => setApercu(i)} style={{ background: 'none', border: `1px solid ${colors.border.faint}`, borderRadius: '8px', color: colors.text.dim, fontSize: '12px', padding: '6px 10px', cursor: 'pointer', fontFamily: 'Barlow, sans-serif', whiteSpace: 'nowrap' }}>Aperçu</button>
             {valeurs.length > 1 && (
               <button onClick={() => onSupprimer(i)} style={{ background: 'none', border: 'none', color: colors.text.dim, fontSize: '18px', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}>×</button>
             )}
@@ -1559,12 +1574,12 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
 
         <SectionRepliable num="04" titre="Animation avec ballon" resume={resumeCompte(nbListe(form.animation_avec_ballon), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Consignes offensives, organisation avec ballon</p>
-          <ListePointsSchema valeurs={form.animation_avec_ballon} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_avec_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_avec_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_avec_ballon')} onSupprimer={i => supprimerLigne('animation_avec_ballon', i)} inputStyle={inp} placeholder="Ex: Jouer derrière leur ligne défensive, exploiter les espaces…" />
+          <ListePointsSchema titre="AVEC LE BALLON" accent="#818cf8" valeurs={form.animation_avec_ballon} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_avec_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_avec_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_avec_ballon')} onSupprimer={i => supprimerLigne('animation_avec_ballon', i)} inputStyle={inp} placeholder="Ex: Jouer derrière leur ligne défensive, exploiter les espaces…" />
         </SectionRepliable>
 
         <SectionRepliable num="05" titre="Animation sans ballon" resume={resumeCompte(nbListe(form.animation_sans_ballon), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Consignes défensives, organisation sans ballon</p>
-          <ListePointsSchema valeurs={form.animation_sans_ballon} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_sans_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_sans_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_sans_ballon')} onSupprimer={i => supprimerLigne('animation_sans_ballon', i)} inputStyle={inp} placeholder="Ex: Rester compact, presser haut sur leur relance…" />
+          <ListePointsSchema titre="SANS LE BALLON" accent="#f97316" valeurs={form.animation_sans_ballon} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_sans_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_sans_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_sans_ballon')} onSupprimer={i => supprimerLigne('animation_sans_ballon', i)} inputStyle={inp} placeholder="Ex: Rester compact, presser haut sur leur relance…" />
         </SectionRepliable>
 
         <SectionRepliable num="06" titre="Transitions" resume={resumeCompte(nbListe(form.transitions), 'point', 'points')}>
