@@ -5,6 +5,7 @@ import { styleCarte, styleCarteLiseree, styleChiffreHeros, styleBoutonSecondaire
 import { PastilleResultat, Icone } from './identite'
 import { police } from '../tokens'
 import EcussonClub from './EcussonClub'
+import { libelleCompetitionMatch } from '../lib/coupes'
 
 // Carte d'un match joué (Compétition > Résultats) façon feuille de match :
 // notre club à gauche, score au centre en chiffres de tableau d'affichage et
@@ -17,7 +18,7 @@ export default function LigneResultat({ m, nomClub, logoClub, logoAdversaire, en
   const res = resultatMatch(m)
 
   const date = new Date(`${m.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })
-  const meta = [m.competition, m.domicile ? 'Domicile' : 'Extérieur', m.lieu].filter(Boolean).join(' · ')
+  const meta = [libelleCompetitionMatch(m), m.domicile ? 'Domicile' : 'Extérieur', m.lieu].filter(Boolean).join(' · ')
   const tailleLogo = isMobile ? 34 : (enVedette ? 52 : 44)
 
   const equipe = (nom, logo, alignement) => (

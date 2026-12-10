@@ -4,6 +4,7 @@
 // presences_entrainement, blessures.
 import { statutPresenceEffectif, seanceComptable } from './presence.js'
 import { resultatMatch } from './resultatMatch.js'
+import { estMatchCoupe } from './coupes.js'
 import { aJoue } from './participation.js'
 
 const matchJoue = (m) => m.score_nous !== null && m.score_nous !== undefined && m.score_nous !== ''
@@ -73,7 +74,7 @@ export const FILTRES_COMPETITION = [
 export const filtrerParCompetition = (matchs, filtre) =>
   !filtre || filtre === 'toutes'
     ? (matchs || [])
-    : (matchs || []).filter(m => (m.competition || '').trim().toLowerCase() === filtre)
+    : (matchs || []).filter(m => filtre === 'coupe' ? estMatchCoupe(m) : (m.competition || '').trim().toLowerCase() === filtre)
 
 // Critères de classement : clé, valeur lue sur une ligne, unité.
 export const CRITERES_CLASSEMENT = [

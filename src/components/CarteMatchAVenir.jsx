@@ -3,6 +3,7 @@ import { styleCarte, styleCarteLiseree, styleEtiquette, couleurCraie } from '../
 import { EtiquetteStatut, Jauge } from './identite'
 import { police } from '../tokens'
 import EcussonClub from './EcussonClub'
+import { libelleCompetitionMatch } from '../lib/coupes'
 
 // Carte d'un match à venir (Compétition > Calendrier), même langage visuel que
 // LigneResultat : pavé date façon feuille de match, notre club contre
@@ -62,7 +63,7 @@ export default function CarteMatchAVenir({ m, nomClub, logoClub, logoAdversaire,
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
             <EtiquetteStatut couleur={enVedette ? colors.accent.brand : colors.text.dim}>{echeance}</EtiquetteStatut>
-            {m.competition && <EtiquetteStatut couleur={couleurComp}>{m.competition}</EtiquetteStatut>}
+            {m.competition && <EtiquetteStatut couleur={couleurComp}>{libelleCompetitionMatch(m)}</EtiquetteStatut>}
             <EtiquetteStatut couleur={m.domicile ? colors.accent.success : colors.text.dim}>{m.domicile ? 'Domicile' : 'Extérieur'}</EtiquetteStatut>
             {m.lieu && <span style={{ fontFamily: police.texte, fontSize: '13px', color: colors.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.lieu}</span>}
           </div>

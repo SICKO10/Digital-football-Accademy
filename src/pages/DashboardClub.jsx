@@ -1,5 +1,6 @@
 import { menuLateralCss, BORDURE_MENU, coqueVars } from '../lib/menuLateral'
 import { resultatMatch, scoreAffiche } from '../lib/resultatMatch'
+import { libelleCompetitionMatch } from '../lib/coupes'
 import { useCouleurChargement } from '../lib/couleurChargement'
 import EnTeteMenu from '../components/EnTeteMenu'
 import { demanderSignatureImage, ajouterChampsSignes } from '../lib/signatureUpload'
@@ -634,7 +635,7 @@ function AccueilClub({ clubId, categories, educateursAcceptes, educateursEnAtten
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.domicile ? 'vs' : '@'} {m.adversaire || '—'}</p>
           <p style={{ margin: '2px 0 0', fontSize: '12px', color: colors.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {[label, !avecScore && m.heure ? m.heure.slice(0, 5) : null, m.competition].filter(Boolean).join(' · ')}
+            {[label, !avecScore && m.heure ? m.heure.slice(0, 5) : null, libelleCompetitionMatch(m)].filter(Boolean).join(' · ')}
           </p>
         </div>
         {avecScore ? (
@@ -4983,7 +4984,7 @@ export default function DashboardClub() {
                                 <PastilleResultat resultat={resultatMatch(m)} />
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                   <p style={{ margin: 0, fontFamily: police.texte, fontWeight: 600, fontSize: '14px', color: colors.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.domicile ? 'vs' : '@'} {m.adversaire}</p>
-                                  <p style={{ margin: '2px 0 0', fontFamily: police.texte, color: colors.text.dim, fontSize: '12px' }}>{new Date(m.date).toLocaleDateString(localeOf(lang), { day: 'numeric', month: 'short' })}{m.competition ? ` · ${m.competition}` : ''}</p>
+                                  <p style={{ margin: '2px 0 0', fontFamily: police.texte, color: colors.text.dim, fontSize: '12px' }}>{new Date(m.date).toLocaleDateString(localeOf(lang), { day: 'numeric', month: 'short' })}{libelleCompetitionMatch(m) ? ` · ${libelleCompetitionMatch(m)}` : ''}</p>
                                 </div>
                                 <span style={{ ...styleChiffreHeros(colors, 22), flexShrink: 0 }}>{scoreAffiche(m, ' - ')}</span>
                               </div>

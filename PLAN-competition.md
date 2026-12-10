@@ -273,3 +273,111 @@ Rappel : `/clear` et une session neuve par bloc.
 - Ce que je teste pour valider : le site en ligne n'affiche aucun onglet Compétition ; en local, tout le parcours fonctionne.
 - Reste à finir : parcours à l'écran et captures non faits par moi (pas de navigateur piloté ici) : à toi de regarder éducateur (testfinal) puis club test en local, ordinateur et téléphone. Contrôle du site en ligne : seulement possible après un déploiement, mais le build prouve que le module n'y est pas. Commit et push pas encore faits (attente de ton ok). Mémoire du projet à mettre à jour après le commit. Les 6 échecs anciens (tarifs, stripe-webhook-outils : outil evaluations_video) restent hors périmètre.
 - Journal : 2026-12-01, Sonnet 5.5. Tests : 635, 628 réussis, 6 échecs anciens identiques. Lint du module propre. Build réussi ; dans `dist`, 0 occurrence de « Données d'exemple », des noms d'adversaires fictifs (Valmeraie, Rocheval, Trévenac), des fichiers sourceExemple, adversairesExemple, EspaceCompetition, WeekendClub. Aucun TODO ni code mort repéré ; les `console.error` du module sont de la gestion d'erreur, gardés. Ajouté en tête de `src/lib/competition/index.js` la marche à suivre pour brancher une vraie source.
+
+---
+
+## Suite : la coupe (blocs 13 à 18)
+Date : 2026-12-09 · Décidé avec Kevin dans la conversation (pas de brief séparé).
+Objectif : en coupe, plus de points mais un **parcours** (coupe précise, tour atteint, en lice ou éliminé). L'éducateur précise la coupe et le tour en enregistrant son match ; le joueur, l'éducateur et le club voient le parcours.
+
+Attention : contrairement aux blocs 0 à 12 (maquette locale), cette suite touche les **vraies données** (`matchs_equipe`) et les écrans **en production** (dashboard joueur, onglet Compétition). Chaque push déploie.
+
+### Décisions prises avec Kevin
+- Coupes proposées : Coupe de France, Coupe Gambardella, Coupe régionale, Coupe du District. Plus « Autre coupe » (nom libre) pour ne bloquer personne.
+- Le tour se choisit dans une troisième liste qui apparaît après la coupe.
+- Match nul en coupe : l'éducateur saisit le score des tirs au but, qui donne victoire ou défaite (colonnes `tab_nous` / `tab_eux` déjà en base, `resultatMatch()` les gère déjà).
+- Les points (PTS) ne se calculent que sur le championnat. Filtre « Coupe » : carte parcours à la place de PTS, J, G, N, P.
+- Anciens matchs de coupe sans coupe ni tour : affichés « Coupe (non précisée) », rien n'est perdu, l'éducateur peut les compléter.
+
+### Ce que je dois fournir
+| Élément | Pourquoi | Nécessaire avant |
+|---|---|---|
+| Valider la liste des tours par coupe (bloc 14 la propose) | Claude n'invente pas la structure officielle des tours, qui varie selon la coupe et la ligue | Bloc 14 |
+| Exécuter le SQL du bloc 13 dans Supabase | Écritures en base toujours par Kevin | Bloc 15 |
+
+### Bloc 13 : SQL, coupe et tour sur les matchs
+- Statut : en cours
+- Objectif : ajouter à `matchs_equipe` deux colonnes : `coupe` (texte : france, gambardella, regionale, district, autre) et `coupe_tour` (texte), plus `coupe_nom_libre` pour « Autre coupe ».
+- Résultat testable : le fichier de vérification renvoie les 3 colonnes, et un SELECT montre que les matchs existants n'ont pas changé.
+- Modèle : opus · Effort : high · Coût estimé : faible
+- Pourquoi ce modèle : modification de la base de production, droits par colonne et sécurité (RLS) à vérifier.
+- Lancement : `/clear`, puis `/model opus`, puis `/effort high`, puis `/bloc 13 PLAN-competition.md`
+- Dépend de : rien
+- Prérequis : sauvegarde `~/Sauvegardes-DigitalFootball/sauvegarder.sh` lancée par Kevin
+- Étapes :
+  - Lire en prod (lecture seule) les droits actuels de `matchs_equipe` : si les droits de modification sont donnés colonne par colonne, ajouter le GRANT update des nouvelles colonnes dans le même SQL.
+  - Écrire `supabase_competition_coupe.sql` (colonnes nullables, contrainte sur les valeurs de `coupe`), `_verification.sql` et `_ANNULATION_NE_PAS_EXECUTER.sql`.
+  - Kevin exécute ; Claude vérifie par SELECT.
+- Ce que je teste pour valider : exécuter le SQL, coller le résultat de la vérification.
+- Reste à finir : sauvegarde de la base par Kevin, puis exécution de `supabase_competition_coupe.sql` et de sa vérification ; Claude contrôle ensuite l'empreinte ci-dessous.
+- Journal : 2026-12-09, Opus 5.5. Lecture prod : 124 matchs ; droits posés au niveau de la table (anon, authenticated) donc aucun GRANT colonne à ajouter ; 5 règles RLS par ligne, rien à changer ; aucune contrainte existante sur `type_competition` (colonne inutilisée par l'appli, toujours « championnat »). La coupe est aujourd'hui dans le texte libre `competition` : 8 « Coupe » et 3 « COUPE GAMBARDELLA CRÉDIT AGRICOLE - U19 - U18 1er Tour Fédéral » (venus du scanner), qui s'afficheront « Coupe (non précisée) » tant qu'ils ne sont pas complétés. Ajouté en plus du plan : limite de longueur (tour 60, nom libre 80 caractères). SQL testé sur une base Postgres locale jetable : deux passages sans erreur, valeur interdite refusée, annulation bien verrouillée. Empreinte des 24 colonnes d'avant (à recalculer après exécution, doit être identique) : 124 lignes, md5 `d303681066c7903f77c7c8395cd6a8ef`.
+- [IDÉE] Bloc 15 : quand le scanner lit « COUPE GAMBARDELLA … 1er Tour Fédéral », pré-remplir coupe et tour automatiquement.
+
+### Bloc 14 : liste des coupes et des tours, calcul du parcours
+- Statut : fait
+- Objectif : `src/lib/coupes.js` avec la liste des coupes, la liste des tours (dans l'ordre) et des fonctions pures : parcours par coupe (tours passés, dernier tour atteint, en lice ou éliminé, prochain tour, buts marqués et encaissés), bilan championnat seul pour les points.
+- Résultat testable : tests automatiques (victoire, défaite, nul gagné aux tirs au but, nul perdu aux tirs au but, ancien match sans tour, deux coupes en parallèle).
+- Modèle : sonnet · Effort : high · Coût estimé : moyen
+- Lancement : `/clear`, puis `/model sonnet`, puis `/effort high`, puis `/bloc 14 PLAN-competition.md`
+- Dépend de : rien (peut se faire avant le bloc 13)
+- Prérequis : aucun
+- Étapes :
+  - Proposer à Kevin une liste de tours commune et modifiable (tours numérotés, puis 64es, 32es, 16es, 8es, quarts, demies, finale) et la lui faire valider avant de coder. Ne pas présenter de structure « officielle » inventée.
+  - Réutiliser `resultatMatch()` et `estCoupe()` de `src/lib/resultatMatch.js`.
+  - Tests dans `tests/coupes.test.js`.
+- Ce que je teste pour valider : valider la liste des tours ; Claude montre la sortie des tests.
+- Reste à finir : rien dans ce bloc. Le fichier n'est branché sur aucun écran (blocs 15 à 17). Quand un tour est choisi dans le formulaire, il faut enregistrer le **code** (`tour1`, `32es`, `finale`…), pas le libellé affiché.
+- Journal : 2026-12-09, Sonnet 5.5. Liste validée par Kevin : commune à toutes les coupes (1er à 8e tour, 64es, 32es, 16es, 8es, quarts, demies, finale). « Prochain tour » : affiché seulement si un match à venir a déjà son tour saisi, jamais supposé. Créé `src/lib/coupes.js` (COUPES, TOURS, parcoursCoupes, bilanChampionnat, libelleCoupeTour, nomCoupe, estMatchCoupe) et `tests/coupes.test.js` (20 tests, tous verts). Décisions de code : le dernier match joué décide du statut (défaite = éliminé, victoire = en lice, victoire en finale = vainqueur, nul sans tirs au but = « à confirmer ») ; les textes de tour hors liste (ex. « 1er Tour Fédéral » venu du scanner) restent affichés tels quels sans compter dans la frise ; « Autre coupe » est séparée par son nom ; buts = temps réglementaire seulement. Suite complète : 648 réussis, 6 en échec dans `catalogueOutils` / paliers Stripe (fichiers non touchés par ce bloc : le catalogue compte 9 outils dont `evaluations_video`, les tests en attendent 8), à traiter à part.
+
+### Bloc 15 : formulaire de match de l'éducateur
+- Statut : fait (code), contrôle écran par Kevin à faire
+- Objectif : dans le calendrier, si « Coupe » est choisi, une deuxième liste (la coupe) apparaît, puis une troisième (le tour). « Autre coupe » ouvre un champ texte. Les tirs au but s'affichent quand le score est nul en coupe.
+- Résultat testable : créer un match de Coupe Gambardella, 32es, le modifier, saisir un nul 1-1 avec 4-3 aux tirs au but : il apparaît comme victoire.
+- Modèle : sonnet · Effort : medium · Coût estimé : moyen
+- Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 15 PLAN-competition.md`
+- Dépend de : blocs 13 et 14
+- Prérequis : SQL du bloc 13 exécuté
+- Étapes :
+  - Formulaire de création et de modification (`newMatch`, `matchFormVide` dans `src/pages/DashboardEducateur.jsx`), saisie du score, scanner de match si concerné.
+  - Afficher coupe et tour dans la liste des matchs et la fiche match (« Coupe Gambardella · 32es de finale »).
+  - Repasser `competition` sur un autre type vide la coupe et le tour.
+- Ce que je teste pour valider : le parcours ci-dessus avec l'éducateur test, ordinateur et téléphone.
+- Reste à finir : contrôle écran par Kevin (non testé en navigateur connecté par Claude, aucune écriture en prod faite). Pré-remplissage coupe et tour par le scanner de calendrier : non fait (idée). Le formulaire « nouveau match » rapide et la modale ne proposent pas les tirs au but : ils restent dans la saisie du score (déjà en place).
+- Journal : 2026-12-09, Sonnet 5.5. SQL du bloc 13 en prod (3 colonnes vérifiées, 124 matchs). Créé `src/components/ChampsCoupe.jsx` (listes Coupe, nom libre, Tour) branché dans 3 formulaires : nouveau match, modifier match, scanner de feuille. Ajouté dans `src/lib/coupes.js` : `libelleCompetitionMatch` et `champsCoupeAEnregistrer` (hors coupe, coupe et tour sont remis à vide à l'enregistrement et au changement de type). Affichage « Coupe Gambardella · 32es de finale » dans `LigneResultat` et `CarteMatchAVenir`. Tests 22 verts, build OK. Non commité.
+
+### Bloc 16 : dashboard joueur, le parcours en coupe
+- Statut : fait (code), contrôle écran par Kevin à faire
+- Objectif : onglet Compétition du joueur. Filtre « Coupe » : une carte par coupe (statut En lice ou Éliminé en X, frise des tours, prochain tour, buts). Filtre « Toutes » : les points ne comptent que le championnat.
+- Résultat testable : le joueur d'une équipe avec 4 matchs de coupe ne voit plus « 12 PTS » mais son parcours.
+- Modèle : sonnet · Effort : medium · Coût estimé : moyen
+- Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 16 PLAN-competition.md`
+- Dépend de : bloc 14 (et 15 pour avoir des données précises)
+- Prérequis : aucun
+- Étapes :
+  - Remplacer le bilan PTS, J, G, N, P en filtre Coupe dans `src/pages/DashboardJoueur.jsx`.
+  - Prochains matchs et derniers résultats : afficher la coupe et le tour.
+  - [IDÉE] Moment fort sur l'accueil joueur quand l'équipe atteint un tour à partir des 32es (« Ton équipe est en 32es de la Coupe Gambardella »). Sans emojis.
+- Ce que je teste pour valider : se connecter en joueur, filtre Coupe puis Toutes.
+- Reste à finir : contrôle écran par Kevin (non testé en navigateur connecté, aucune écriture en prod). [IDÉE] « moment fort » sur l'accueil joueur non fait (les matchs de l'onglet Compétition ne sont chargés qu'à l'ouverture de l'onglet, il faudrait une requête de plus à l'accueil). La convocation à la une (RPC) n'affiche pas encore la coupe. Branche estAffilie (morte) non touchée.
+- Journal : 2026-12-09, Sonnet 5.5. Créé `src/components/joueur/ParcoursCoupe.jsx` (statut, frise des tours, prochain tour, buts). Dans `DashboardJoueur.jsx` : filtre Coupe = une carte par coupe à la place de PTS/J/G/N/P ; filtre Toutes = bilan du championnat seul (titre « Bilan du championnat », message si aucun match de championnat) ; filtre Championnat inchangé ; filtre Amical : sans Pts ; filtre Coupe inclut les matchs dont la coupe est précisée. Prochains matchs et derniers résultats : « Coupe Gambardella · 32es de finale ». Carte « Prochain match » de l'accueil : coupe et tour. Build OK, 22 tests coupes verts. Non commité.
+
+### Bloc 17 : éducateur et club
+- Statut : fait (code), contrôle écran par Kevin à faire
+- Objectif : même logique dans les résultats et statistiques de l'éducateur, la vue club, l'encart accueil et l'image « Le week-end du club » (le tour apparaît à côté du résultat).
+- Modèle : sonnet · Effort : medium · Coût estimé : moyen
+- Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 17 PLAN-competition.md`
+- Dépend de : blocs 14 et 16
+- Prérequis : aucun
+- Ce que je teste pour valider : éducateur test (filtre Coupe des résultats) puis club test (vue des équipes, image du week-end).
+- Reste à finir : contrôle écran par Kevin (éducateur test, filtre Coupe des Résultats ; club test, listes de matchs). Non fait : l'image « Le week-end du club » et l'encart bilan club (dossier `src/components/competition/`) lisent la poule d'exemple (maquette DEV, jamais en production), pas `matchs_equipe` : rien à y afficher tant que la vraie source n'existe pas. Les vues club ne calculent pas de points (seulement V/N/D), donc pas de carte parcours côté club. [IDÉE] Carte parcours par équipe dans la vue club.
+- Journal : 2026-12-09, Sonnet 5.5. Éducateur (Résultats) : filtre Coupe = cartes parcours (réutilise `ParcoursCoupe`) à la place du bilan V/N/D, et il inclut maintenant les coupes précisées et les anciens textes « COUPE ... » du scanner. Statistiques de saison (`filtrerParCompetition`, utilisé par l'historique collectif) : même correction du filtre Coupe. Club : « Coupe Gambardella · 32es de finale » dans l'accueil (matchs récents et à venir) et la liste des derniers matchs d'une équipe. Build OK, 33 tests verts (coupes + statsSaison). Non commité.
+
+### Bloc 18 : vérification et mise en production
+- Statut : fait (vérifications), commit et push en attente de l'ok de Kevin
+- Objectif : tests, build, contrôle des anciens matchs « Coupe (non précisée) », commit et push avec l'ok de Kevin.
+- Modèle : sonnet · Effort : medium · Coût estimé : faible
+- Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 18 PLAN-competition.md`
+- Dépend de : blocs 13 à 17
+- Ce que je teste pour valider : parcours complet en ligne après le déploiement (éducateur, joueur, club).
+- Reste à finir : ok de Kevin pour commit + push (le push déploie en production) ; puis parcours en ligne par Kevin (éducateur, joueur, club). 6 tests en échec hors périmètre (catalogueOutils / paliers Stripe, 9 outils au lieu de 8 attendus), à traiter à part. Les 6 fonctions `supabase/functions/scan-*` modifiées (modèle Gemini 3.7 vers 3.6, etc.), `backups/` et `modele-affiche.jpg` ne font pas partie de la coupe : exclus du commit.
+- Journal : 2026-12-09, Sonnet 5.5. `npm test` : 657 tests, 650 verts, 6 en échec (catalogue, déjà signalé au bloc 14). Build OK. Lecture prod : 11 anciens matchs de coupe (8 « Coupe », 3 « COUPE GAMBARDELLA … 1er Tour Fédéral »), coupe et tour vides, rien perdu.
