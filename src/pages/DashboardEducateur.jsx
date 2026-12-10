@@ -109,6 +109,9 @@ import { Plus, FileText, Link as LienIcone, CircleCheck, TriangleAlert, MapPin, 
 import { useDonnerCouleurClub } from '../lib/clubTheme'
 import { ThemeToggleButton } from '../lib/ThemeProvider'
 import { resultatMatch, estCoupe } from '../lib/resultatMatch'
+import { champsCoupeAEnregistrer, estMatchCoupe, parcoursCoupes } from '../lib/coupes'
+import ParcoursCoupe from '../components/joueur/ParcoursCoupe'
+import ChampsCoupe from '../components/ChampsCoupe'
 import { etatCartons } from '../lib/disciplineCartons'
 import { normaliserCompetition } from '../lib/sanctions'
 import { precharger, memoriserVue } from '../lib/prechargement'
@@ -295,7 +298,7 @@ const FILTRES_COMPETITION = [
   { id: 'coupe', label: 'Coupe' },
   { id: 'amical', label: 'Amical' },
 ]
-const matchCorrespondFiltreComp = (m, filtre) => filtre === 'toutes' || (m.competition || '').trim().toLowerCase() === filtre
+const matchCorrespondFiltreComp = (m, filtre) => filtre === 'toutes' || (filtre === 'coupe' ? estMatchCoupe(m) : (m.competition || '').trim().toLowerCase() === filtre)
 
 // ── Icônes SVG menu ────────────────────────────────────────────────────────
 const IcoUsers     = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
@@ -1938,7 +1941,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   // Matchs
   const [matchs, setMatchs] = useState([])
   const [showAddMatch, setShowAddMatch] = useState(false)
-  const [newMatch, setNewMatch] = useState({ date: '', heure: '', lieu: '', ville: '', adversaire: '', domicile: true, competition: '', score_nous: '', score_eux: '', tab_nous: '', tab_eux: '' })
+  const [newMatch, setNewMatch] = useState({ date: '', heure: '', lieu: '', ville: '', adversaire: '', domicile: true, competition: '', coupe: '', coupe_tour: '', coupe_nom_libre: '', score_nous: '', score_eux: '', tab_nous: '', tab_eux: '' })
   const [savingMatch, setSavingMatch] = useState(false)
   const [showScanner, setShowScanner] = useState(false)
   const [scannerImageBase64, setScannerImageBase64] = useState(null)
@@ -1946,7 +1949,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [scannerLoading, setScannerLoading] = useState(false)
   const [scannerStatus, setScannerStatus] = useState(null)
   const [scannerResult, setScannerResult] = useState(null)
-  const [scannerMatchData, setScannerMatchData] = useState({ date: '', adversaire: '', competition: '', score_nous: '', score_eux: '', domicile: true })
+  const [scannerMatchData, setScannerMatchData] = useState({ date: '', adversaire: '', competition: '', coupe: '', coupe_tour: '', coupe_nom_libre: '', score_nous: '', score_eux: '', domicile: true })
   const [scannerStats, setScannerStats] = useState({})
   const [scannerButsDetail, setScannerButsDetail] = useState([]) // [{ minute, equipe }] — pour matchs_equipe.buts_detail
   const [scannerSaving, setScannerSaving] = useState(false)
@@ -2778,6 +2781,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     gardien_de_but: 'theme_fff_gardien_de_but',
   }
   const labelTheme = value => THEME_FFF_CLES[value] ? t(THEME_FFF_CLES[value], lang) : themeSeanceInfo(value)?.label || value
+  // Intitulé d'une séance archivée : son titre libre, sinon le thème choisi
+  // dans la liste (categorie_tactique), sinon « Sans thème ».
+  const titreSeance = s => (s.theme || '').trim() || (s.categorie_tactique ? labelTheme(s.categorie_tactique) : t('seance_sans_theme', lang))
   const labelPhase = phase => phase === 'offensif' ? t('biblio_theme_offensif', lang) : phase === 'defensif' ? t('biblio_theme_defensif', lang) : phase
   const METAPROC_VIDE = { nom: '', theme: '', principe: '', categorie_age: [], type: 'exercice', partage_platform: true }
   const [modalProcede, setModalProcede] = useState(false)
@@ -5208,7 +5214,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     // reste donc après.
     const snapshot = { ...newMatch }
     setSavingMatch(true)
-    setNewMatch({ date: '', heure: '', lieu: '', ville: '', adversaire: '', domicile: true, competition: '', score_nous: '', score_eux: '', tab_nous: '', tab_eux: '' })
+    setNewMatch({ date: '', heure: '', lieu: '', ville: '', adversaire: '', domicile: true, competition: '', coupe: '', coupe_tour: '', coupe_nom_libre: '', score_nous: '', score_eux: '', tab_nous: '', tab_eux: '' })
     setShowAddMatch(false)
     const [{ data, error }] = await Promise.all([
       supabase.from('matchs_equipe').insert({
@@ -5216,6 +5222,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         // score_nous/score_eux sont des colonnes integer — une chaîne vide (score pas
         // encore saisi, le cas normal à la création) fait échouer l'insert avec
         // "invalid input syntax for type integer" si on l'envoie telle quelle.
+        ...champsCoupeAEnregistrer(snapshot),
         score_nous: snapshot.score_nous === '' ? null : parseInt(snapshot.score_nous),
         score_eux: snapshot.score_eux === '' ? null : parseInt(snapshot.score_eux),
         tab_nous: estCoupe(snapshot.competition) && snapshot.tab_nous !== '' ? parseInt(snapshot.tab_nous) : null,
@@ -5308,7 +5315,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     }
   }
 
-  const matchFormVide = () => ({ id: null, adversaire: '', date: '', heure: '', competition: '', domicile: true, lieu: '', ville: '' })
+  const matchFormVide = () => ({ id: null, adversaire: '', date: '', heure: '', competition: '', coupe: '', coupe_tour: '', coupe_nom_libre: '', domicile: true, lieu: '', ville: '' })
 
   const ouvrirModalCreerMatch = () => setModalMatchForm(matchFormVide())
 
@@ -5318,6 +5325,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     date: m.date || '',
     heure: m.heure || '',
     competition: m.competition || '',
+    coupe: m.coupe || '',
+    coupe_tour: m.coupe_tour || '',
+    coupe_nom_libre: m.coupe_nom_libre || '',
     domicile: m.domicile !== false,
     lieu: m.lieu || '',
     ville: m.ville || '',
@@ -5326,7 +5336,8 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const sauvegarderMatchForm = async () => {
     if (!modalMatchForm?.adversaire || !modalMatchForm?.date) return
     setSavingMatchForm(true)
-    const { id, ...champs } = modalMatchForm
+    const { id, ...champsSaisis } = modalMatchForm
+    const champs = { ...champsSaisis, ...champsCoupeAEnregistrer(champsSaisis) }
     if (id) {
       // club_categorie_id republiée à chaque modif : "auto-guérit" les matchs
       // créés avant l'ajout de cette colonne (ou avant que les points d'insert
@@ -5754,6 +5765,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     setScannerSaving(true)
     const { data: matchInserted } = await supabase.from('matchs_equipe').insert({
       ...scannerMatchData,
+      ...champsCoupeAEnregistrer(scannerMatchData),
       educateur_id: userId,
       club_categorie_id: equipeActive?.id || null,
       score_nous: parseInt(scannerMatchData.score_nous) || 0,
@@ -8598,13 +8610,14 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                       <div><label style={stK.label}>{t('comp_adversaire', lang)}</label><input className={CLASSE_CHAMP} style={stK.input} placeholder="Nom de l'équipe" value={newMatch.adversaire} onChange={e => setNewMatch({ ...newMatch, adversaire: e.target.value })} /></div>
                       <div>
                         <label style={stK.label}>{t('comp_type_match', lang)}</label>
-                        <select className={CLASSE_CHAMP} style={stK.input} value={newMatch.competition} onChange={e => setNewMatch({ ...newMatch, competition: e.target.value })}>
+                        <select className={CLASSE_CHAMP} style={stK.input} value={newMatch.competition} onChange={e => setNewMatch({ ...newMatch, competition: e.target.value, ...(estCoupe(e.target.value) ? {} : { coupe: '', coupe_tour: '', coupe_nom_libre: '' }) })}>
                           <option value="">—</option>
                           <option value="Championnat">{t('comp_type_championnat', lang)}</option>
                           <option value="Coupe">{t('comp_type_coupe', lang)}</option>
                           <option value="Amical">{t('comp_type_amical', lang)}</option>
                         </select>
                       </div>
+                      <ChampsCoupe valeur={newMatch} surChangement={patch => setNewMatch(f => ({ ...f, ...patch }))} classe={CLASSE_CHAMP} styleChamp={stK.input} styleLabel={stK.label} />
                       <div><label style={stK.label}>{t('comp_lieu', lang)}</label><input className={CLASSE_CHAMP} style={stK.input} placeholder="Ex: Stade municipal" value={newMatch.lieu} onChange={e => setNewMatch({ ...newMatch, lieu: e.target.value })} /></div>
                       {!newMatch.domicile && (
                         <div><label style={stK.label}>Ville (pour calculer le trajet)</label><input className={CLASSE_CHAMP} style={stK.input} placeholder="Ex: Lyon" value={newMatch.ville} onChange={e => setNewMatch({ ...newMatch, ville: e.target.value })} /></div>
@@ -8656,7 +8669,16 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                 {/* ── Bilan de saison — calculé depuis les matchs joués (pas de colonne
                     "resultat" en base, on compare score_nous/score_eux comme partout
                     ailleurs dans ce fichier, ex. widget Accueil) ── */}
-                {(() => {
+                {filtreCompResultats === 'coupe' && (() => {
+                  const parcours = parcoursCoupes(matchs)
+                  if (parcours.length === 0) return null
+                  return (
+                    <div style={{ marginBottom: '22px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                      {parcours.map(pc => <ParcoursCoupe key={pc.cle} parcours={pc} isMobile={isMobile} />)}
+                    </div>
+                  )
+                })()}
+                {filtreCompResultats !== 'coupe' && (() => {
                   const matchsJoues = matchs.filter(matchJoue).filter(m => matchCorrespondFiltreComp(m, filtreCompResultats))
                   if (matchsJoues.length === 0) return null
                   const victoires = matchsJoues.filter(m => resultatMatch(m) === 'V').length
@@ -9406,13 +9428,14 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                     <div><label style={stK.label}>{t('ent_heure_optionnel', lang)}</label><input className={CLASSE_CHAMP} style={stK.input} type="time" value={modalMatchForm.heure} onChange={e => setModalMatchForm(f => ({ ...f, heure: e.target.value }))} /></div>
                     <div>
                       <label style={stK.label}>{t('comp_type_match', lang)}</label>
-                      <select className={CLASSE_CHAMP} style={stK.input} value={modalMatchForm.competition} onChange={e => setModalMatchForm(f => ({ ...f, competition: e.target.value }))}>
+                      <select className={CLASSE_CHAMP} style={stK.input} value={modalMatchForm.competition} onChange={e => setModalMatchForm(f => ({ ...f, competition: e.target.value, ...(estCoupe(e.target.value) ? {} : { coupe: '', coupe_tour: '', coupe_nom_libre: '' }) }))}>
                         <option value="">—</option>
                         <option value="Championnat">{t('comp_type_championnat', lang)}</option>
                         <option value="Coupe">{t('comp_type_coupe', lang)}</option>
                         <option value="Amical">{t('comp_type_amical', lang)}</option>
                       </select>
                     </div>
+                    <ChampsCoupe valeur={modalMatchForm} surChangement={patch => setModalMatchForm(f => ({ ...f, ...patch }))} classe={CLASSE_CHAMP} styleChamp={stK.input} styleLabel={stK.label} />
                     <div>
                       <label style={stK.label}>{t('comp_lieu', lang)}</label>
                       <input className={CLASSE_CHAMP} style={stK.input} placeholder="Ex: Stade municipal" value={modalMatchForm.lieu} onChange={e => setModalMatchForm(f => ({ ...f, lieu: e.target.value }))} />
@@ -9964,7 +9987,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                         <button type="button" key={s.id} onClick={() => importerFicheDansEntrainement(s)} className={CLASSE_CLIQUABLE}
                           style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: forme.rayonPastille, cursor: 'pointer', width: '100%', background: 'transparent', border: 'none', textAlign: 'left', fontFamily: police.texte, color: colors.text.primary }}>
                           <span style={{ minWidth: 0 }}>
-                            <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.theme || t('seance_sans_theme', lang)}</span>
+                            <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{titreSeance(s)}</span>
                             <span style={{ display: 'block', fontSize: '12px', color: colors.text.dim }}>{s.date_seance ? new Date(s.date_seance).toLocaleDateString(localeOf(lang)) : ''}</span>
                           </span>
                           <span style={{ ...styleEtiquette(colors), fontSize: '11px', flexShrink: 0 }}>{t('ent_choisir', lang)}</span>
@@ -11501,12 +11524,12 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                     <div key={s.id} style={{ ...styleCarte(colors), display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                       <div>
                         <p style={{ margin: 0, fontWeight: 700, fontSize: '14px' }}>
-                          {infoTheme && (
+                          {infoTheme && (s.theme || '').trim() && (
                             <EtiquetteStatut couleur={infoTheme.color} style={{ marginRight: '8px' }}>
                               {labelTheme(s.categorie_tactique)}
                             </EtiquetteStatut>
                           )}
-                          {s.theme || t('seance_sans_theme', lang)}
+                          {titreSeance(s)}
                           {s.fiche_seance?.mode_diplome && (
                             <EtiquetteStatut couleur={s.fiche_seance.mode_diplome === 'BMF' ? colors.accent.green : s.fiche_seance.mode_diplome === 'BEF' ? colors.accent.info : colors.accent.orange} style={{ marginLeft: '8px' }}>
                               {s.fiche_seance.mode_diplome === 'CLUB' ? 'Fiche club' : s.fiche_seance.mode_diplome}
@@ -12580,7 +12603,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                   <button key={s.id} type="button" onClick={() => importerFicheDansEntrainementExistant(s)} className={CLASSE_CLIQUABLE}
                     style={{ ...styleCarte(colors), background: colors.background.surfaceAlt, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 12px', cursor: 'pointer', width: '100%', textAlign: 'left', fontFamily: police.texte, color: colors.text.primary }}>
                     <span style={{ minWidth: 0 }}>
-                      <span style={{ display: 'block', fontWeight: 700, fontSize: '14px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.theme || t('seance_sans_theme', lang)}</span>
+                      <span style={{ display: 'block', fontWeight: 700, fontSize: '14px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{titreSeance(s)}</span>
                       <span style={{ display: 'block', marginTop: '2px', fontSize: '12px', color: colors.text.secondary }}>{s.date_seance ? new Date(s.date_seance).toLocaleDateString(localeOf(lang)) : ''}</span>
                     </span>
                     <Icone icone={ArrowRight} taille={18} />
@@ -13516,13 +13539,14 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                     <div><label style={st.label}>{t('comp_adversaire', lang)}</label><input className={CLASSE_CHAMP} style={st.input} value={scannerMatchData.adversaire} onChange={e => setScannerMatchData(d => ({ ...d, adversaire: e.target.value }))} /></div>
                     <div>
                       <label style={st.label}>{t('comp_type_match', lang)}</label>
-                      <select className={CLASSE_CHAMP} style={st.input} value={scannerMatchData.competition || ''} onChange={e => setScannerMatchData(d => ({ ...d, competition: e.target.value }))}>
+                      <select className={CLASSE_CHAMP} style={st.input} value={scannerMatchData.competition || ''} onChange={e => setScannerMatchData(d => ({ ...d, competition: e.target.value, ...(estCoupe(e.target.value) ? {} : { coupe: '', coupe_tour: '', coupe_nom_libre: '' }) }))}>
                         <option value="">—</option>
                         <option value="Championnat">{t('comp_type_championnat', lang)}</option>
                         <option value="Coupe">{t('comp_type_coupe', lang)}</option>
                         <option value="Amical">{t('comp_type_amical', lang)}</option>
                       </select>
                     </div>
+                    <ChampsCoupe valeur={scannerMatchData} surChangement={patch => setScannerMatchData(d => ({ ...d, ...patch }))} classe={CLASSE_CHAMP} styleChamp={st.input} styleLabel={st.label} />
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <div style={{ flex: 1 }}><label style={st.label}>Score (nous)</label><input className={CLASSE_CHAMP} style={st.input} type="number" value={scannerMatchData.score_nous} onChange={e => setScannerMatchData(d => ({ ...d, score_nous: e.target.value }))} /></div>
                       <div style={{ flex: 1 }}><label style={st.label}>Score (eux)</label><input className={CLASSE_CHAMP} style={st.input} type="number" value={scannerMatchData.score_eux} onChange={e => setScannerMatchData(d => ({ ...d, score_eux: e.target.value }))} /></div>
