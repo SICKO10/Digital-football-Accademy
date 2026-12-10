@@ -84,6 +84,15 @@ export default function NoteSeanceForm({ demande, joueurId, onSubmit }) {
     onSubmit()
   }
 
+  // « Je n'étais pas à cette séance » : on enregistre l'absence (table à part,
+  // aucune note) et la demande disparaît pour ce joueur.
+  async function declarerAbsence() {
+    setEnvoi(true)
+    const { error } = await supabase.from('seances_notes_absences').insert({ demande_id: demande.id, joueur_id: joueurId })
+    if (error && error.code !== '23505') { console.error('NoteSeanceForm absence error:', error); setErreur(error.message); setEnvoi(false); return }
+    onSubmit()
+  }
+
   return (
     <div style={{ background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: '14px', padding: '20px', marginBottom: '12px' }}>
       <div style={{ color: colors.text.primary, fontWeight: 700, fontSize: '14px', marginBottom: '4px' }}>{demande.titre}</div>
@@ -110,6 +119,10 @@ export default function NoteSeanceForm({ demande, joueurId, onSubmit }) {
       <button onClick={soumettre} disabled={envoi}
         style={{ width: '100%', background: pret ? colors.accent.green : colors.background.raised, border: 'none', color: pret ? colors.black : colors.text.disabled, padding: '12px', borderRadius: '8px', fontSize: '13px', fontWeight: 700, cursor: pret ? 'pointer' : 'not-allowed', fontFamily: 'Barlow, sans-serif' }}>
         {envoi ? 'Envoi…' : 'Envoyer ma note'}
+      </button>
+      <button onClick={declarerAbsence} disabled={envoi}
+        style={{ width: '100%', background: 'none', border: `1px solid ${colors.border.strong}`, color: colors.text.faint, padding: '10px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'Barlow, sans-serif', marginTop: '10px' }}>
+        Je n'étais pas à cette séance
       </button>
     </div>
   )

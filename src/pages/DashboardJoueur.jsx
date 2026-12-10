@@ -636,7 +636,9 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
     if (!demandes?.length) { setNotesSeanceEnAttente([]); return }
     const { data: dejaRepondu } = await supabase.from('seances_notes_joueurs')
       .select('demande_id').eq('joueur_id', userId).in('demande_id', demandes.map(d => d.id))
-    const repondues = new Set((dejaRepondu || []).map(r => r.demande_id))
+    const { data: absences } = await supabase.from('seances_notes_absences')
+      .select('demande_id').eq('joueur_id', userId).in('demande_id', demandes.map(d => d.id))
+    const repondues = new Set([...(dejaRepondu || []), ...(absences || [])].map(r => r.demande_id))
     setNotesSeanceEnAttente(demandes.filter(d => !repondues.has(d.id)))
   }
 
