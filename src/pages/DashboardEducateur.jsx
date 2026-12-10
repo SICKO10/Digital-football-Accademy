@@ -7116,14 +7116,14 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               lang={lang}
               isMobile={isMobile}
               mesSeancesOuvertes={mesSeancesOuvertes}
+              mesSeancesOuvertesErreur={mesSeancesOuvertesErreur}
+              chargerMesSeancesOuvertes={chargerMesSeancesOuvertes}
               setFicheApercu={setFicheApercu}
               setFicheApercuEnHaut={setFicheApercuEnHaut}
               setModalImportFicheEntrainement={setModalImportFicheEntrainement}
               onNouvelleSeance={() => {
                 setActiveSection('entrainements'); setSousOngletEnt('liste'); setShowAddEntrainement(true); setShowPlanificateur(false)
                 setTimeout(() => document.getElementById('ent-form-seance')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200)
-              mesSeancesOuvertesErreur={mesSeancesOuvertesErreur}
-              chargerMesSeancesOuvertes={chargerMesSeancesOuvertes}
               }}
             />
           </>
