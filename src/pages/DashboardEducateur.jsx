@@ -2281,14 +2281,30 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     setFicheApercuEnHaut(true)
   }
 
+  // Chargé par paquets de 15 : les fiches embarquent des schémas en image, et une
+  // seule requête pour tout (65 fiches et plus) dépasse le délai de 8 s de la base,
+  // ce qui affichait « 0 séance » sans aucune erreur. Les fiches apparaissent au
+  // fur et à mesure ; si un paquet échoue, on le dit au lieu d'afficher « 0 ».
   const chargerMesSeancesOuvertes = async (uid) => {
-    const { data } = await supabase
-      .from('seances_uploadees')
-      .select('*, evaluation:evaluations_seance(*)')
-      .eq('educateur_id', uid)
-      .eq('origine', 'ouvert')
-      .order('date_seance', { ascending: false })
-    setMesSeancesOuvertes(data || [])
+    const TAILLE = 15
+    let toutes = []
+    let erreur = false
+    setMesSeancesOuvertesErreur(false)
+    for (let debut = 0; ; debut += TAILLE) {
+      const { data, error } = await supabase
+        .from('seances_uploadees')
+        .select('*, evaluation:evaluations_seance(*)')
+        .eq('educateur_id', uid)
+        .eq('origine', 'ouvert')
+        .order('date_seance', { ascending: false })
+        .order('id', { ascending: true })
+        .range(debut, debut + TAILLE - 1)
+      if (error) { console.error('chargerMesSeancesOuvertes error:', error); erreur = true; break }
+      toutes = toutes.concat(data || [])
+      setMesSeancesOuvertes(toutes)
+      if ((data || []).length < TAILLE) break
+    }
+    setMesSeancesOuvertesErreur(erreur)
     setMesSeancesOuvertesChargees(true)
   }
 
@@ -2714,6 +2730,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   // Onglet "Mes séances" (séances ouvertes, hors flux club)
   const [mesSeancesOuvertes, setMesSeancesOuvertes] = useState([])
   const [mesSeancesOuvertesChargees, setMesSeancesOuvertesChargees] = useState(false)
+  const [mesSeancesOuvertesErreur, setMesSeancesOuvertesErreur] = useState(false)
   const [uploadSeanceOuverteForm, setUploadSeanceOuverteForm] = useState({ theme: '', date_seance: '', categorie_tactique: '', categorie_age: '', type_seance: 'collectif', video_url: '', fichier_url: '', commentaire_perso: '' })
   const [dossiersOuverts, setDossiersOuverts] = useState({})
   // Sous-dossiers "principes de jeu" à l'intérieur d'un dossier Offensif/Défensif
@@ -11499,7 +11516,11 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
             <h2 style={{ ...styleTitreCarte(colors), margin: '0 0 12px' }}><Icone icone={ClipboardList} taille={20} /> {t('seance_mes_seances', lang)} ({mesSeancesOuvertes.length})</h2>
             {mesSeancesOuvertes.length === 0 ? (
-              <p style={{ color: colors.text.dim, fontSize: '13px' }}>{t(mesSeancesOuvertesChargees ? 'seance_aucune_envoyee' : 'seance_chargement_fiches', lang)}</p>
+              mesSeancesOuvertesErreur ? (
+                <p style={{ color: colors.accent.red, fontSize: '13px' }}>Impossible de charger tes séances pour le moment. <button type="button" onClick={() => chargerMesSeancesOuvertes(userId)} style={{ background: 'none', border: 'none', color: colors.accent.red, textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', padding: 0, fontFamily: 'inherit' }}>Réessayer</button></p>
+              ) : (
+                <p style={{ color: colors.text.dim, fontSize: '13px' }}>{t(mesSeancesOuvertesChargees ? 'seance_aucune_envoyee' : 'seance_chargement_fiches', lang)}</p>
+              )
             ) : (
               (() => {
                 const pastille = (actif) => ({ ...styleChoix(colors, actif), minHeight: '32px', fontSize: '12px', padding: '0 12px' })
