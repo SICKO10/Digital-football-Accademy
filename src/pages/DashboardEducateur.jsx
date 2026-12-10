@@ -1147,7 +1147,7 @@ function PlanningSemaineAccueil({ entrainements, matchs, lang, onClickEntraineme
   )
 }
 
-function AccueilEducateur({ onOuvrirFiche, onOuvrirSondageMatch, clubId, prenom, userId, equipeActiveId, equipeUnique, joueurs, entrainements, matchs, setActiveSection, setSousOngletEnt, setStatsSubTab, setCompetitionSubTab, lang, isMobile, mesSeancesOuvertes, mesSeancesOuvertesErreur = false, chargerMesSeancesOuvertes = () => {}, dispoJoueurs, setFicheApercu, setFicheApercuEnHaut, setModalImportFicheEntrainement, onNouvelleSeance, peutVoir = () => true, outilActif = () => true, clubInfo = null, competition = null }) {
+function AccueilEducateur({ onOuvrirFiche, onOuvrirSondageMatch, clubId, prenom, userId, equipeActiveId, equipeUnique, joueurs, entrainements, matchs, setActiveSection, setSousOngletEnt, setStatsSubTab, setCompetitionSubTab, lang, isMobile, mesSeancesOuvertes, dispoJoueurs, setFicheApercu, setFicheApercuEnHaut, setModalImportFicheEntrainement, onNouvelleSeance, peutVoir = () => true, outilActif = () => true, clubInfo = null, competition = null }) {
   const colors = useColors()
   const aujourdHui = new Date().toISOString().split('T')[0]
 
@@ -1361,325 +1361,6 @@ function AccueilEducateur({ onOuvrirFiche, onOuvrirSondageMatch, clubId, prenom,
       {clubId && <TerrainsLiberesWidget clubId={clubId} userId={userId} accentColor={colors.accent.blue} titre="Créneau libéré cette semaine" />}
       <DeplacementsAssignesWidget userId={userId} equipeActiveId={equipeActiveId} equipeUnique={equipeUnique} accentColor={colors.accent.blue} onOuvrirFiche={ouvrirFicheDeplacement} horizontal={!isMobile} prochainMatch={prochainMatch} />
     </div>
-  )
-
-  // Liste des séances archivées (fiches enregistrées) : affichée dans Bibliothèque > Séances.
-  const listeMesSeancesJsx = (
-          <>
-            <h2 style={{ ...styleTitreCarte(colors), margin: '0 0 12px' }}><Icone icone={ClipboardList} taille={20} /> {t('seance_mes_seances', lang)} ({mesSeancesOuvertes.length})</h2>
-            {mesSeancesOuvertes.length === 0 ? (
-              mesSeancesOuvertesErreur ? (
-                <p style={{ color: colors.accent.red, fontSize: '13px' }}>Impossible de charger tes séances pour le moment. <button type="button" onClick={() => chargerMesSeancesOuvertes(userId)} style={{ background: 'none', border: 'none', color: colors.accent.red, textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', padding: 0, fontFamily: 'inherit' }}>Réessayer</button></p>
-              ) : (
-                <p style={{ color: colors.text.dim, fontSize: '13px' }}>{t(mesSeancesOuvertesChargees ? 'seance_aucune_envoyee' : 'seance_chargement_fiches', lang)}</p>
-              )
-            ) : (
-              (() => {
-                const pastille = (actif) => ({ ...styleChoix(colors, actif), minHeight: '32px', fontSize: '12px', padding: '0 12px' })
-
-                const themesDeLaPhase = filtrePhase !== 'tous' ? THEMES_SEANCE[filtrePhase].themes : []
-                const filtresActifs = filtrePhase !== 'tous' || !!filtreTheme || !!filtreCategorieAge || filtreTypeSeance !== 'tous' || filtreAnime
-
-                const seancesFiltrees = mesSeancesOuvertes.filter(s => {
-                  const info = themeSeanceInfo(s.categorie_tactique)
-                  if (filtrePhase !== 'tous' && info?.phase !== filtrePhase) return false
-                  if (filtreTheme && s.categorie_tactique !== filtreTheme) return false
-                  if (filtreCategorieAge && s.categorie_age !== filtreCategorieAge) return false
-                  if (filtreTypeSeance !== 'tous' && (s.type_seance || 'collectif') !== filtreTypeSeance) return false
-                  if (filtreAnime && !s.video_url) return false
-                  return true
-                })
-
-                const renderCarteSeance = (s) => {
-                  const eval_ = Array.isArray(s.evaluation) ? s.evaluation[0] : s.evaluation
-                  const infoTheme = themeSeanceInfo(s.categorie_tactique)
-                  return (
-                    <div key={s.id} style={{ ...styleCarte(colors), display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                      <div>
-                        <p style={{ margin: 0, fontWeight: 700, fontSize: '14px' }}>
-                          {infoTheme && (s.theme || '').trim() && (
-                            <EtiquetteStatut couleur={infoTheme.color} style={{ marginRight: '8px' }}>
-                              {labelTheme(s.categorie_tactique)}
-                            </EtiquetteStatut>
-                          )}
-                          {titreSeance(s)}
-                          {s.fiche_seance?.mode_diplome && (
-                            <EtiquetteStatut couleur={s.fiche_seance.mode_diplome === 'BMF' ? colors.accent.green : s.fiche_seance.mode_diplome === 'BEF' ? colors.accent.info : colors.accent.orange} style={{ marginLeft: '8px' }}>
-                              {s.fiche_seance.mode_diplome === 'CLUB' ? 'Fiche club' : s.fiche_seance.mode_diplome}
-                            </EtiquetteStatut>
-                          )}
-                        </p>
-                        {(s.categorie_age || s.type_seance === 'individuel') && (
-                          <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-                            {s.categorie_age && (
-                              <span style={styleEtiquetteNeutre(colors)}>
-                                {labelCategorie(s.categorie_age)}
-                              </span>
-                            )}
-                            {s.type_seance === 'individuel' && (
-                              <span style={styleEtiquetteNeutre(colors)}>
-                                Individuel
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {s.date_seance && (
-                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: colors.text.dim }}>
-                            {new Date(s.date_seance).toLocaleDateString('fr-FR')}
-                          </p>
-                        )}
-                        {s.commentaire_perso && (
-                          <p style={{ margin: '6px 0 0', fontSize: '12px', color: colors.text.dim, fontStyle: 'italic' }}>{s.commentaire_perso}</p>
-                        )}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <button type="button" onClick={() => { setFicheApercu(s); setFicheApercuEnHaut(true) }} className={CLASSE_BOUTON}
-                          style={styleBoutonPetit(colors, { background: colors.accent.brand, color: colors.accent.onBrand, borderColor: 'transparent' })}>
-                          <Icone icone={ClipboardList} /> {t('seance_voir', lang)}
-                        </button>
-                        {eval_ ? (
-                          <EtiquetteStatut couleur={colors.accent.success}>
-                            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Math.round(eval_.note_totale)}/100</span>
-                          </EtiquetteStatut>
-                        ) : (
-                          <EtiquetteStatut couleur={colors.text.dim}>
-                            {t('seance_archivee', lang)}
-                          </EtiquetteStatut>
-                        )}
-                        {s.video_url && (
-                          <a href={s.video_url} target="_blank" rel="noreferrer" className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonPetit(colors), textDecoration: 'none' }}><Icone icone={Video} /> {t('seance_voir', lang)}</a>
-                        )}
-                        {s.fichier_url && (
-                          <a href={s.fichier_url} target="_blank" rel="noreferrer" className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonPetit(colors), textDecoration: 'none' }}><Icone icone={FileText} /> {t('seance_fichier', lang)}</a>
-                        )}
-                        <button type="button" onClick={(ev) => { ev.stopPropagation(); if (s.fichier_url) { partagerFiche(s.fichier_url, s.theme) } else { setFicheApercu(s); setFicheApercuEnHaut(true) } }}
-                          className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonPetit(colors)}>
-                          Partager
-                        </button>
-                        {confirmSuppr === s.id ? (
-                          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                            <span style={{ fontSize: '12px', color: colors.accent.red }}>{t('seance_supprimer_q', lang)}</span>
-                            <button type="button" onClick={() => supprimerDemande(s.id)} className={CLASSE_BOUTON_SECONDAIRE}
-                              style={styleBoutonPetitDanger(colors)}>
-                              {t('etat_oui', lang)}
-                            </button>
-                            <button type="button" onClick={() => setConfirmSuppr(null)} className={CLASSE_BOUTON_SECONDAIRE}
-                              style={styleBoutonPetit(colors)}>
-                              {t('etat_non', lang)}
-                            </button>
-                          </div>
-                        ) : (
-                          <button type="button" onClick={() => setConfirmSuppr(s.id)} className={CLASSE_BOUTON_SECONDAIRE} aria-label="Supprimer" title="Supprimer"
-                            style={styleBoutonPetitDanger(colors)}>
-                            <Icone icone={Trash2} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                }
-
-                return (
-                  <>
-                    {/* Barre de filtres */}
-                    <div style={{ ...styleCarte(colors), display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
-                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <span style={{ ...styleEtiquette(colors), marginRight: '4px' }}>{t('theme_phase_label', lang)}</span>
-                        {['tous', 'offensif', 'defensif'].map(p => (
-                          <button key={p} type="button" aria-pressed={filtrePhase === p} onClick={() => { setFiltrePhase(p); setFiltreTheme('') }}
-                            style={pastille(filtrePhase === p)}>
-                            {p === 'tous' ? t('theme_phase_toutes', lang) : labelPhase(p)}
-                          </button>
-                        ))}
-                      </div>
-
-                      {filtrePhase !== 'tous' && (
-                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-                          <span style={{ ...styleEtiquette(colors), marginRight: '4px' }}>{t('biblio_champ_theme', lang)}</span>
-                          <button type="button" aria-pressed={!filtreTheme} onClick={() => setFiltreTheme('')} style={pastille(!filtreTheme)}>{t('biblio_tab_tous', lang)}</button>
-                          {themesDeLaPhase.map(th => (
-                            <button key={th.value} type="button" aria-pressed={filtreTheme === th.value} onClick={() => setFiltreTheme(th.value === filtreTheme ? '' : th.value)}
-                              style={pastille(filtreTheme === th.value)}>
-                              {labelTheme(th.value)}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <span style={{ ...styleEtiquette(colors) }}>Filtres</span>
-
-                        <select value={filtreCategorieAge} onChange={e => setFiltreCategorieAge(e.target.value)}
-                          className={CLASSE_CHAMP} style={{ ...styleChamp(colors), width: 'auto', minHeight: '32px', padding: '4px 10px', cursor: 'pointer' }}>
-                          <option value="">{t('toutes_categories', lang)}</option>
-                          <optgroup label={t('categorie_masculin', lang)}>
-                            {CATEGORIES_MASCULIN.map(c => <option key={c} value={c}>{labelCategorie(c)}</option>)}
-                          </optgroup>
-                          <optgroup label={t('categorie_feminin', lang)}>
-                            {CATEGORIES_FEMININ.map(c => <option key={c} value={c}>{labelCategorie(c)}</option>)}
-                          </optgroup>
-                        </select>
-
-                        {['tous', 'collectif', 'individuel'].map(ty => (
-                          <button key={ty} type="button" aria-pressed={filtreTypeSeance === ty} onClick={() => setFiltreTypeSeance(ty)} style={pastille(filtreTypeSeance === ty)}>
-                            {ty === 'tous' ? 'Collectif + Individuel' : ty === 'collectif' ? 'Collectif' : 'Individuel'}
-                          </button>
-                        ))}
-
-                        <button type="button" aria-pressed={filtreAnime} onClick={() => setFiltreAnime(!filtreAnime)} style={pastille(filtreAnime)}>
-                          Séances animées
-                        </button>
-
-                        {filtresActifs && (
-                          <button type="button" onClick={() => { setFiltrePhase('tous'); setFiltreTheme(''); setFiltreCategorieAge(''); setFiltreTypeSeance('tous'); setFiltreAnime(false) }}
-                            style={{ ...pastille(false), color: colors.accent.red, borderColor: colors.accent.red }}>
-                            Réinitialiser
-                          </button>
-                        )}
-                      </div>
-
-                      {filtresActifs && (
-                        <div style={{ color: colors.text.secondary, fontSize: '12px' }}>
-                          {seancesFiltrees.length} séance{seancesFiltrees.length > 1 ? 's' : ''} trouvée{seancesFiltrees.length > 1 ? 's' : ''} sur {mesSeancesOuvertes.length}
-                        </div>
-                      )}
-                    </div>
-
-                    {filtresActifs ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        {seancesFiltrees.length === 0 ? (
-                          <p style={{ color: colors.text.dim, fontSize: '13px' }}>Aucune séance ne correspond à ces filtres.</p>
-                        ) : seancesFiltrees.map(renderCarteSeance)}
-                      </div>
-                    ) : (() => {
-                      const DOSSIERS_PHASE = [
-                        { key: 'offensif', label: labelPhase('offensif'), color: THEMES_SEANCE.offensif.color },
-                        { key: 'defensif', label: labelPhase('defensif'), color: THEMES_SEANCE.defensif.color },
-                        { key: 'aucune', label: t('seance_sans_categorie', lang), color: colors.text.dim },
-                      ]
-                      const seancesParPhase = mesSeancesOuvertes.reduce((acc, s) => {
-                        const phase = themeSeanceInfo(s.categorie_tactique)?.phase || 'aucune'
-                        if (!acc[phase]) acc[phase] = []
-                        acc[phase].push(s)
-                        return acc
-                      }, {})
-                      const dossiersVisibles = DOSSIERS_PHASE.filter(d => seancesParPhase[d.key]?.length > 0)
-                      return (
-                        <>
-                          {/* Grille de cartes dossiers, groupées par phase */}
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '14px', marginBottom: '24px' }}>
-                            {dossiersVisibles.map(d => {
-                              const items = seancesParPhase[d.key]
-                              const ouvert = !!dossiersOuverts[d.key]
-                              return (
-                                <div key={d.key}
-                                  role="button" tabIndex={0} aria-expanded={ouvert}
-                                  className={CLASSE_CLIQUABLE}
-                                  onClick={() => setDossiersOuverts(prev => ({ ...prev, [d.key]: !prev[d.key] }))}
-                                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDossiersOuverts(prev => ({ ...prev, [d.key]: !prev[d.key] })) } }}
-                                  style={{ ...styleCarte(colors), boxShadow: `inset ${forme.lisere} 0 0 ${d.color}`, paddingLeft: '19px', borderColor: ouvert ? colors.border.strong : undefined, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}
-                                >
-                                  <span style={styleEtiquette(colors)}>{d.label}</span>
-                                  <span style={styleChiffreHeros(colors, 32)}>{items.length}</span>
-                                </div>
-                              )
-                            })}
-                          </div>
-
-                          {/* Séances des dossiers ouverts, affichées en dessous — pour Offensif/Défensif,
-                              un niveau intermédiaire de sous-dossiers "principes de jeu" (cf.
-                              src/constants/principesJeu.js) ; "Sans catégorie" reste une liste plate. */}
-                          {dossiersVisibles.filter(d => dossiersOuverts[d.key]).map(d => {
-                            const items = seancesParPhase[d.key]
-                            const principes = d.key === 'offensif' ? PRINCIPES_OFFENSIFS : d.key === 'defensif' ? PRINCIPES_DEFENSIFS : null
-                            if (!principes) {
-                              return (
-                                <div key={d.key} style={{ marginBottom: '20px' }}>
-                                  <p style={{ ...styleEtiquette(colors), marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <Icone icone={Folder} /> {d.label} ({items.length})
-                                  </p>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                    {items.map(renderCarteSeance)}
-                                  </div>
-                                </div>
-                              )
-                            }
-                            // Un principe de jeu regroupe plusieurs libellés (cf. champ
-                            // fiche_seance.principe_jeu, rempli via le select "Principe de jeu"
-                            // du formulaire de rédaction — pas categorie_tactique, qui sert déjà
-                            // au tri Offensif/Défensif du niveau au-dessus) — une même séance
-                            // peut donc apparaître dans plusieurs sous-dossiers, par design.
-                            const principeSeance = s => s.fiche_seance?.principe_jeu || ''
-                            const matchePrincipe = (s, p) => {
-                              const val = principeSeance(s)
-                              return !!val && (val === p.label || p.themes.some(th => val.includes(th)))
-                            }
-                            const principesAvecItems = principes
-                              .map(p => ({ ...p, items: items.filter(s => matchePrincipe(s, p)) }))
-                              .filter(p => p.items.length > 0)
-                            // Séances sans principe reconnu (champ vide, ou pas encore migrées) —
-                            // toujours accessibles, dans un dossier à part plutôt que masquées.
-                            const nonClasses = items.filter(s => !principes.some(p => matchePrincipe(s, p)))
-                            return (
-                              <div key={d.key} style={{ marginBottom: '20px' }}>
-                                <p style={{ ...styleEtiquette(colors), marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                  <Icone icone={Folder} /> {d.label} ({items.length})
-                                </p>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '10px' }}>
-                                  {principesAvecItems.map(p => {
-                                    const clePrincipe = `${d.key}:${p.id}`
-                                    const ouvertP = !!principesOuverts[clePrincipe]
-                                    return (
-                                      <div key={p.id}
-                                        role="button" tabIndex={0} aria-expanded={ouvertP}
-                                        className={CLASSE_CLIQUABLE}
-                                        onClick={() => setPrincipesOuverts(prev => ({ ...prev, [clePrincipe]: !prev[clePrincipe] }))}
-                                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPrincipesOuverts(prev => ({ ...prev, [clePrincipe]: !prev[clePrincipe] })) } }}
-                                        style={{ ...styleCarte(colors), boxShadow: `inset ${forme.lisere} 0 0 ${d.color}`, padding: '10px 14px 10px 19px', borderColor: ouvertP ? colors.border.strong : undefined, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                                        <span style={{ fontSize: '13px', fontWeight: 600, color: colors.text.primary, display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Icone icone={Folder} /> {t(`principe_${p.id}`, lang)}</span>
-                                        <span style={{ ...styleChiffreHeros(colors, 20), flexShrink: 0 }}>{p.items.length}</span>
-                                      </div>
-                                    )
-                                  })}
-                                  {nonClasses.length > 0 && (
-                                    <div
-                                      role="button" tabIndex={0} aria-expanded={!!principesOuverts[`${d.key}:_non_classe`]}
-                                      className={CLASSE_CLIQUABLE}
-                                      onClick={() => setPrincipesOuverts(prev => ({ ...prev, [`${d.key}:_non_classe`]: !prev[`${d.key}:_non_classe`] }))}
-                                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPrincipesOuverts(prev => ({ ...prev, [`${d.key}:_non_classe`]: !prev[`${d.key}:_non_classe`] })) } }}
-                                      style={{ ...styleCarte(colors), padding: '10px 14px', borderColor: principesOuverts[`${d.key}:_non_classe`] ? colors.border.strong : undefined, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                                      <span style={{ fontSize: '13px', fontWeight: 600, color: colors.text.secondary, display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Icone icone={Folder} /> {t('biblio_non_classe', lang)}</span>
-                                      <span style={{ ...styleChiffreHeros(colors, 20), flexShrink: 0 }}>{nonClasses.length}</span>
-                                    </div>
-                                  )}
-                                </div>
-                                {principesAvecItems.filter(p => principesOuverts[`${d.key}:${p.id}`]).map(p => (
-                                  <div key={p.id} style={{ marginTop: '16px' }}>
-                                    <p style={{ ...styleEtiquette(colors), marginBottom: '8px' }}>{t(`principe_${p.id}`, lang)} ({p.items.length})</p>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                      {p.items.map(renderCarteSeance)}
-                                    </div>
-                                  </div>
-                                ))}
-                                {principesOuverts[`${d.key}:_non_classe`] && nonClasses.length > 0 && (
-                                  <div style={{ marginTop: '16px' }}>
-                                    <p style={{ ...styleEtiquette(colors), marginBottom: '8px' }}>{t('biblio_non_classe', lang)} ({nonClasses.length})</p>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                      {nonClasses.map(renderCarteSeance)}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            )
-                          })}
-                        </>
-                      )
-                    })()}
-                  </>
-                )
-              })()
-            )}
-          </>
   )
 
   return (
@@ -6854,6 +6535,325 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
   const notifEquipementPret = notifications.find(n => n.type === 'equipement_pret' && !n.lu)
 
+  // Liste des séances archivées (fiches enregistrées) : affichée dans Bibliothèque > Séances.
+  const listeMesSeancesJsx = (
+          <>
+            <h2 style={{ ...styleTitreCarte(colors), margin: '0 0 12px' }}><Icone icone={ClipboardList} taille={20} /> {t('seance_mes_seances', lang)} ({mesSeancesOuvertes.length})</h2>
+            {mesSeancesOuvertes.length === 0 ? (
+              mesSeancesOuvertesErreur ? (
+                <p style={{ color: colors.accent.red, fontSize: '13px' }}>Impossible de charger tes séances pour le moment. <button type="button" onClick={() => chargerMesSeancesOuvertes(userId)} style={{ background: 'none', border: 'none', color: colors.accent.red, textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', padding: 0, fontFamily: 'inherit' }}>Réessayer</button></p>
+              ) : (
+                <p style={{ color: colors.text.dim, fontSize: '13px' }}>{t(mesSeancesOuvertesChargees ? 'seance_aucune_envoyee' : 'seance_chargement_fiches', lang)}</p>
+              )
+            ) : (
+              (() => {
+                const pastille = (actif) => ({ ...styleChoix(colors, actif), minHeight: '32px', fontSize: '12px', padding: '0 12px' })
+
+                const themesDeLaPhase = filtrePhase !== 'tous' ? THEMES_SEANCE[filtrePhase].themes : []
+                const filtresActifs = filtrePhase !== 'tous' || !!filtreTheme || !!filtreCategorieAge || filtreTypeSeance !== 'tous' || filtreAnime
+
+                const seancesFiltrees = mesSeancesOuvertes.filter(s => {
+                  const info = themeSeanceInfo(s.categorie_tactique)
+                  if (filtrePhase !== 'tous' && info?.phase !== filtrePhase) return false
+                  if (filtreTheme && s.categorie_tactique !== filtreTheme) return false
+                  if (filtreCategorieAge && s.categorie_age !== filtreCategorieAge) return false
+                  if (filtreTypeSeance !== 'tous' && (s.type_seance || 'collectif') !== filtreTypeSeance) return false
+                  if (filtreAnime && !s.video_url) return false
+                  return true
+                })
+
+                const renderCarteSeance = (s) => {
+                  const eval_ = Array.isArray(s.evaluation) ? s.evaluation[0] : s.evaluation
+                  const infoTheme = themeSeanceInfo(s.categorie_tactique)
+                  return (
+                    <div key={s.id} style={{ ...styleCarte(colors), display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                      <div>
+                        <p style={{ margin: 0, fontWeight: 700, fontSize: '14px' }}>
+                          {infoTheme && (s.theme || '').trim() && (
+                            <EtiquetteStatut couleur={infoTheme.color} style={{ marginRight: '8px' }}>
+                              {labelTheme(s.categorie_tactique)}
+                            </EtiquetteStatut>
+                          )}
+                          {titreSeance(s)}
+                          {s.fiche_seance?.mode_diplome && (
+                            <EtiquetteStatut couleur={s.fiche_seance.mode_diplome === 'BMF' ? colors.accent.green : s.fiche_seance.mode_diplome === 'BEF' ? colors.accent.info : colors.accent.orange} style={{ marginLeft: '8px' }}>
+                              {s.fiche_seance.mode_diplome === 'CLUB' ? 'Fiche club' : s.fiche_seance.mode_diplome}
+                            </EtiquetteStatut>
+                          )}
+                        </p>
+                        {(s.categorie_age || s.type_seance === 'individuel') && (
+                          <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                            {s.categorie_age && (
+                              <span style={styleEtiquetteNeutre(colors)}>
+                                {labelCategorie(s.categorie_age)}
+                              </span>
+                            )}
+                            {s.type_seance === 'individuel' && (
+                              <span style={styleEtiquetteNeutre(colors)}>
+                                Individuel
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {s.date_seance && (
+                          <p style={{ margin: '4px 0 0', fontSize: '12px', color: colors.text.dim }}>
+                            {new Date(s.date_seance).toLocaleDateString('fr-FR')}
+                          </p>
+                        )}
+                        {s.commentaire_perso && (
+                          <p style={{ margin: '6px 0 0', fontSize: '12px', color: colors.text.dim, fontStyle: 'italic' }}>{s.commentaire_perso}</p>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <button type="button" onClick={() => { setFicheApercu(s); setFicheApercuEnHaut(true) }} className={CLASSE_BOUTON}
+                          style={styleBoutonPetit(colors, { background: colors.accent.brand, color: colors.accent.onBrand, borderColor: 'transparent' })}>
+                          <Icone icone={ClipboardList} /> {t('seance_voir', lang)}
+                        </button>
+                        {eval_ ? (
+                          <EtiquetteStatut couleur={colors.accent.success}>
+                            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Math.round(eval_.note_totale)}/100</span>
+                          </EtiquetteStatut>
+                        ) : (
+                          <EtiquetteStatut couleur={colors.text.dim}>
+                            {t('seance_archivee', lang)}
+                          </EtiquetteStatut>
+                        )}
+                        {s.video_url && (
+                          <a href={s.video_url} target="_blank" rel="noreferrer" className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonPetit(colors), textDecoration: 'none' }}><Icone icone={Video} /> {t('seance_voir', lang)}</a>
+                        )}
+                        {s.fichier_url && (
+                          <a href={s.fichier_url} target="_blank" rel="noreferrer" className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonPetit(colors), textDecoration: 'none' }}><Icone icone={FileText} /> {t('seance_fichier', lang)}</a>
+                        )}
+                        <button type="button" onClick={(ev) => { ev.stopPropagation(); if (s.fichier_url) { partagerFiche(s.fichier_url, s.theme) } else { setFicheApercu(s); setFicheApercuEnHaut(true) } }}
+                          className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonPetit(colors)}>
+                          Partager
+                        </button>
+                        {confirmSuppr === s.id ? (
+                          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                            <span style={{ fontSize: '12px', color: colors.accent.red }}>{t('seance_supprimer_q', lang)}</span>
+                            <button type="button" onClick={() => supprimerDemande(s.id)} className={CLASSE_BOUTON_SECONDAIRE}
+                              style={styleBoutonPetitDanger(colors)}>
+                              {t('etat_oui', lang)}
+                            </button>
+                            <button type="button" onClick={() => setConfirmSuppr(null)} className={CLASSE_BOUTON_SECONDAIRE}
+                              style={styleBoutonPetit(colors)}>
+                              {t('etat_non', lang)}
+                            </button>
+                          </div>
+                        ) : (
+                          <button type="button" onClick={() => setConfirmSuppr(s.id)} className={CLASSE_BOUTON_SECONDAIRE} aria-label="Supprimer" title="Supprimer"
+                            style={styleBoutonPetitDanger(colors)}>
+                            <Icone icone={Trash2} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                }
+
+                return (
+                  <>
+                    {/* Barre de filtres */}
+                    <div style={{ ...styleCarte(colors), display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span style={{ ...styleEtiquette(colors), marginRight: '4px' }}>{t('theme_phase_label', lang)}</span>
+                        {['tous', 'offensif', 'defensif'].map(p => (
+                          <button key={p} type="button" aria-pressed={filtrePhase === p} onClick={() => { setFiltrePhase(p); setFiltreTheme('') }}
+                            style={pastille(filtrePhase === p)}>
+                            {p === 'tous' ? t('theme_phase_toutes', lang) : labelPhase(p)}
+                          </button>
+                        ))}
+                      </div>
+
+                      {filtrePhase !== 'tous' && (
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                          <span style={{ ...styleEtiquette(colors), marginRight: '4px' }}>{t('biblio_champ_theme', lang)}</span>
+                          <button type="button" aria-pressed={!filtreTheme} onClick={() => setFiltreTheme('')} style={pastille(!filtreTheme)}>{t('biblio_tab_tous', lang)}</button>
+                          {themesDeLaPhase.map(th => (
+                            <button key={th.value} type="button" aria-pressed={filtreTheme === th.value} onClick={() => setFiltreTheme(th.value === filtreTheme ? '' : th.value)}
+                              style={pastille(filtreTheme === th.value)}>
+                              {labelTheme(th.value)}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span style={{ ...styleEtiquette(colors) }}>Filtres</span>
+
+                        <select value={filtreCategorieAge} onChange={e => setFiltreCategorieAge(e.target.value)}
+                          className={CLASSE_CHAMP} style={{ ...styleChamp(colors), width: 'auto', minHeight: '32px', padding: '4px 10px', cursor: 'pointer' }}>
+                          <option value="">{t('toutes_categories', lang)}</option>
+                          <optgroup label={t('categorie_masculin', lang)}>
+                            {CATEGORIES_MASCULIN.map(c => <option key={c} value={c}>{labelCategorie(c)}</option>)}
+                          </optgroup>
+                          <optgroup label={t('categorie_feminin', lang)}>
+                            {CATEGORIES_FEMININ.map(c => <option key={c} value={c}>{labelCategorie(c)}</option>)}
+                          </optgroup>
+                        </select>
+
+                        {['tous', 'collectif', 'individuel'].map(ty => (
+                          <button key={ty} type="button" aria-pressed={filtreTypeSeance === ty} onClick={() => setFiltreTypeSeance(ty)} style={pastille(filtreTypeSeance === ty)}>
+                            {ty === 'tous' ? 'Collectif + Individuel' : ty === 'collectif' ? 'Collectif' : 'Individuel'}
+                          </button>
+                        ))}
+
+                        <button type="button" aria-pressed={filtreAnime} onClick={() => setFiltreAnime(!filtreAnime)} style={pastille(filtreAnime)}>
+                          Séances animées
+                        </button>
+
+                        {filtresActifs && (
+                          <button type="button" onClick={() => { setFiltrePhase('tous'); setFiltreTheme(''); setFiltreCategorieAge(''); setFiltreTypeSeance('tous'); setFiltreAnime(false) }}
+                            style={{ ...pastille(false), color: colors.accent.red, borderColor: colors.accent.red }}>
+                            Réinitialiser
+                          </button>
+                        )}
+                      </div>
+
+                      {filtresActifs && (
+                        <div style={{ color: colors.text.secondary, fontSize: '12px' }}>
+                          {seancesFiltrees.length} séance{seancesFiltrees.length > 1 ? 's' : ''} trouvée{seancesFiltrees.length > 1 ? 's' : ''} sur {mesSeancesOuvertes.length}
+                        </div>
+                      )}
+                    </div>
+
+                    {filtresActifs ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        {seancesFiltrees.length === 0 ? (
+                          <p style={{ color: colors.text.dim, fontSize: '13px' }}>Aucune séance ne correspond à ces filtres.</p>
+                        ) : seancesFiltrees.map(renderCarteSeance)}
+                      </div>
+                    ) : (() => {
+                      const DOSSIERS_PHASE = [
+                        { key: 'offensif', label: labelPhase('offensif'), color: THEMES_SEANCE.offensif.color },
+                        { key: 'defensif', label: labelPhase('defensif'), color: THEMES_SEANCE.defensif.color },
+                        { key: 'aucune', label: t('seance_sans_categorie', lang), color: colors.text.dim },
+                      ]
+                      const seancesParPhase = mesSeancesOuvertes.reduce((acc, s) => {
+                        const phase = themeSeanceInfo(s.categorie_tactique)?.phase || 'aucune'
+                        if (!acc[phase]) acc[phase] = []
+                        acc[phase].push(s)
+                        return acc
+                      }, {})
+                      const dossiersVisibles = DOSSIERS_PHASE.filter(d => seancesParPhase[d.key]?.length > 0)
+                      return (
+                        <>
+                          {/* Grille de cartes dossiers, groupées par phase */}
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '14px', marginBottom: '24px' }}>
+                            {dossiersVisibles.map(d => {
+                              const items = seancesParPhase[d.key]
+                              const ouvert = !!dossiersOuverts[d.key]
+                              return (
+                                <div key={d.key}
+                                  role="button" tabIndex={0} aria-expanded={ouvert}
+                                  className={CLASSE_CLIQUABLE}
+                                  onClick={() => setDossiersOuverts(prev => ({ ...prev, [d.key]: !prev[d.key] }))}
+                                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDossiersOuverts(prev => ({ ...prev, [d.key]: !prev[d.key] })) } }}
+                                  style={{ ...styleCarte(colors), boxShadow: `inset ${forme.lisere} 0 0 ${d.color}`, paddingLeft: '19px', borderColor: ouvert ? colors.border.strong : undefined, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}
+                                >
+                                  <span style={styleEtiquette(colors)}>{d.label}</span>
+                                  <span style={styleChiffreHeros(colors, 32)}>{items.length}</span>
+                                </div>
+                              )
+                            })}
+                          </div>
+
+                          {/* Séances des dossiers ouverts, affichées en dessous — pour Offensif/Défensif,
+                              un niveau intermédiaire de sous-dossiers "principes de jeu" (cf.
+                              src/constants/principesJeu.js) ; "Sans catégorie" reste une liste plate. */}
+                          {dossiersVisibles.filter(d => dossiersOuverts[d.key]).map(d => {
+                            const items = seancesParPhase[d.key]
+                            const principes = d.key === 'offensif' ? PRINCIPES_OFFENSIFS : d.key === 'defensif' ? PRINCIPES_DEFENSIFS : null
+                            if (!principes) {
+                              return (
+                                <div key={d.key} style={{ marginBottom: '20px' }}>
+                                  <p style={{ ...styleEtiquette(colors), marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <Icone icone={Folder} /> {d.label} ({items.length})
+                                  </p>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                    {items.map(renderCarteSeance)}
+                                  </div>
+                                </div>
+                              )
+                            }
+                            // Un principe de jeu regroupe plusieurs libellés (cf. champ
+                            // fiche_seance.principe_jeu, rempli via le select "Principe de jeu"
+                            // du formulaire de rédaction — pas categorie_tactique, qui sert déjà
+                            // au tri Offensif/Défensif du niveau au-dessus) — une même séance
+                            // peut donc apparaître dans plusieurs sous-dossiers, par design.
+                            const principeSeance = s => s.fiche_seance?.principe_jeu || ''
+                            const matchePrincipe = (s, p) => {
+                              const val = principeSeance(s)
+                              return !!val && (val === p.label || p.themes.some(th => val.includes(th)))
+                            }
+                            const principesAvecItems = principes
+                              .map(p => ({ ...p, items: items.filter(s => matchePrincipe(s, p)) }))
+                              .filter(p => p.items.length > 0)
+                            // Séances sans principe reconnu (champ vide, ou pas encore migrées) —
+                            // toujours accessibles, dans un dossier à part plutôt que masquées.
+                            const nonClasses = items.filter(s => !principes.some(p => matchePrincipe(s, p)))
+                            return (
+                              <div key={d.key} style={{ marginBottom: '20px' }}>
+                                <p style={{ ...styleEtiquette(colors), marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                  <Icone icone={Folder} /> {d.label} ({items.length})
+                                </p>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '10px' }}>
+                                  {principesAvecItems.map(p => {
+                                    const clePrincipe = `${d.key}:${p.id}`
+                                    const ouvertP = !!principesOuverts[clePrincipe]
+                                    return (
+                                      <div key={p.id}
+                                        role="button" tabIndex={0} aria-expanded={ouvertP}
+                                        className={CLASSE_CLIQUABLE}
+                                        onClick={() => setPrincipesOuverts(prev => ({ ...prev, [clePrincipe]: !prev[clePrincipe] }))}
+                                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPrincipesOuverts(prev => ({ ...prev, [clePrincipe]: !prev[clePrincipe] })) } }}
+                                        style={{ ...styleCarte(colors), boxShadow: `inset ${forme.lisere} 0 0 ${d.color}`, padding: '10px 14px 10px 19px', borderColor: ouvertP ? colors.border.strong : undefined, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                                        <span style={{ fontSize: '13px', fontWeight: 600, color: colors.text.primary, display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Icone icone={Folder} /> {t(`principe_${p.id}`, lang)}</span>
+                                        <span style={{ ...styleChiffreHeros(colors, 20), flexShrink: 0 }}>{p.items.length}</span>
+                                      </div>
+                                    )
+                                  })}
+                                  {nonClasses.length > 0 && (
+                                    <div
+                                      role="button" tabIndex={0} aria-expanded={!!principesOuverts[`${d.key}:_non_classe`]}
+                                      className={CLASSE_CLIQUABLE}
+                                      onClick={() => setPrincipesOuverts(prev => ({ ...prev, [`${d.key}:_non_classe`]: !prev[`${d.key}:_non_classe`] }))}
+                                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPrincipesOuverts(prev => ({ ...prev, [`${d.key}:_non_classe`]: !prev[`${d.key}:_non_classe`] })) } }}
+                                      style={{ ...styleCarte(colors), padding: '10px 14px', borderColor: principesOuverts[`${d.key}:_non_classe`] ? colors.border.strong : undefined, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                                      <span style={{ fontSize: '13px', fontWeight: 600, color: colors.text.secondary, display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Icone icone={Folder} /> {t('biblio_non_classe', lang)}</span>
+                                      <span style={{ ...styleChiffreHeros(colors, 20), flexShrink: 0 }}>{nonClasses.length}</span>
+                                    </div>
+                                  )}
+                                </div>
+                                {principesAvecItems.filter(p => principesOuverts[`${d.key}:${p.id}`]).map(p => (
+                                  <div key={p.id} style={{ marginTop: '16px' }}>
+                                    <p style={{ ...styleEtiquette(colors), marginBottom: '8px' }}>{t(`principe_${p.id}`, lang)} ({p.items.length})</p>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                      {p.items.map(renderCarteSeance)}
+                                    </div>
+                                  </div>
+                                ))}
+                                {principesOuverts[`${d.key}:_non_classe`] && nonClasses.length > 0 && (
+                                  <div style={{ marginTop: '16px' }}>
+                                    <p style={{ ...styleEtiquette(colors), marginBottom: '8px' }}>{t('biblio_non_classe', lang)} ({nonClasses.length})</p>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                      {nonClasses.map(renderCarteSeance)}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </>
+                      )
+                    })()}
+                  </>
+                )
+              })()
+            )}
+          </>
+  )
+
   return (
     <>
     {notifEquipementPret && (
@@ -7116,8 +7116,6 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               lang={lang}
               isMobile={isMobile}
               mesSeancesOuvertes={mesSeancesOuvertes}
-              mesSeancesOuvertesErreur={mesSeancesOuvertesErreur}
-              chargerMesSeancesOuvertes={chargerMesSeancesOuvertes}
               setFicheApercu={setFicheApercu}
               setFicheApercuEnHaut={setFicheApercuEnHaut}
               setModalImportFicheEntrainement={setModalImportFicheEntrainement}
