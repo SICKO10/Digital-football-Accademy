@@ -1147,7 +1147,7 @@ function PlanningSemaineAccueil({ entrainements, matchs, lang, onClickEntraineme
   )
 }
 
-function AccueilEducateur({ onOuvrirFiche, onOuvrirSondageMatch, clubId, prenom, userId, equipeActiveId, equipeUnique, joueurs, entrainements, matchs, setActiveSection, setSousOngletEnt, setStatsSubTab, setCompetitionSubTab, lang, isMobile, mesSeancesOuvertes, dispoJoueurs, setFicheApercu, setFicheApercuEnHaut, setModalImportFicheEntrainement, onNouvelleSeance, peutVoir = () => true, outilActif = () => true, clubInfo = null, competition = null }) {
+function AccueilEducateur({ onOuvrirFiche, onOuvrirSondageMatch, clubId, prenom, userId, equipeActiveId, equipeUnique, joueurs, entrainements, matchs, setActiveSection, setSousOngletEnt, setStatsSubTab, setCompetitionSubTab, lang, isMobile, mesSeancesOuvertes, mesSeancesOuvertesErreur = false, chargerMesSeancesOuvertes = () => {}, dispoJoueurs, setFicheApercu, setFicheApercuEnHaut, setModalImportFicheEntrainement, onNouvelleSeance, peutVoir = () => true, outilActif = () => true, clubInfo = null, competition = null }) {
   const colors = useColors()
   const aujourdHui = new Date().toISOString().split('T')[0]
 
@@ -7122,6 +7122,8 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               onNouvelleSeance={() => {
                 setActiveSection('entrainements'); setSousOngletEnt('liste'); setShowAddEntrainement(true); setShowPlanificateur(false)
                 setTimeout(() => document.getElementById('ent-form-seance')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200)
+              mesSeancesOuvertesErreur={mesSeancesOuvertesErreur}
+              chargerMesSeancesOuvertes={chargerMesSeancesOuvertes}
               }}
             />
           </>
