@@ -1,5 +1,6 @@
 import { demanderSignatureUpload, demanderSignatureImage, ajouterChampsSignes } from '../lib/signatureUpload'
 import { resultatMatch, scoreAffiche } from '../lib/resultatMatch'
+import { parcoursCoupes, matchsChampionnat, libelleCompetitionMatch, libelleCoupeTour } from '../lib/coupes'
 import { etatCartons } from '../lib/disciplineCartons'
 import { cartonsCompteDansMatch, chargerMesSanctions, alertesSuspension } from '../lib/sanctions'
 import { useNavigate } from 'react-router-dom'
@@ -62,6 +63,7 @@ import ParrainageWidget from '../components/ParrainageWidget'
 import SondageSemaine from '../components/SondageSemaine'
 import ListeAlertes from '../components/joueur/ListeAlertes'
 import Carte from '../components/joueur/Carte'
+import ParcoursCoupe from '../components/joueur/ParcoursCoupe'
 import EnTetePage from '../components/joueur/EnTetePage'
 import TitreSection from '../components/joueur/TitreSection'
 import SectionRepliable from '../components/joueur/SectionRepliable'
@@ -120,7 +122,7 @@ const FILTRES_COMPETITION = [
   { id: 'coupe', label: 'Coupe' },
   { id: 'amical', label: 'Amical' },
 ]
-const matchCorrespondFiltreComp = (m, filtre) => filtre === 'toutes' || (m.competition || '').trim().toLowerCase() === filtre
+const matchCorrespondFiltreComp = (m, filtre) => filtre === 'toutes' || (m.competition || '').trim().toLowerCase() === filtre || (filtre === 'coupe' && !!m.coupe)
 
 function UpgradeCard({ titre, texte, lang = 'fr', userId, email }) {
   const colors = useColors()
@@ -909,6 +911,10 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
       { convocation_id: convocationActive.id, joueur_id: userId, reponse, updated_at: new Date().toISOString() },
       { onConflict: 'convocation_id, joueur_id' }
     )
+    // La liste des présences de l'éducateur lit la disponibilité du match
+    // (disponibilites) : la réponse donnée sur la convocation doit y arriver
+    // aussi, sinon le joueur reste « sans réponse » dans la liste.
+    if (convocationActive.match_id) await repondreDisponibilite(convocationActive.match_id, 'match', reponse)
   }
 
   const chargerNotifications = async (uid) => {
@@ -1150,7 +1156,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
     const resultats = await Promise.all(affiliationsAcceptees.map(async a => {
       if (!a.educateur_id) return { ents: [], mts: [] }
       let qEnt = supabase.from('entrainements').select('id, date, description, heure, lieu, sondage_clos, cloture_sondage_avant').eq('educateur_id', a.educateur_id).gte('date', aujourdHui).lte('date', dans30jours).order('date', { ascending: true }).limit(4)
-      let qMt = supabase.from('matchs_equipe').select('id, date, heure, lieu, adversaire, competition, domicile').eq('educateur_id', a.educateur_id).gte('date', aujourdHui).lte('date', dans30jours).order('date', { ascending: true }).limit(4)
+      let qMt = supabase.from('matchs_equipe').select('id, date, heure, lieu, adversaire, competition, coupe, coupe_tour, coupe_nom_libre, domicile').eq('educateur_id', a.educateur_id).gte('date', aujourdHui).lte('date', dans30jours).order('date', { ascending: true }).limit(4)
       if (a.club_categorie_id) { qEnt = qEnt.eq('club_categorie_id', a.club_categorie_id); qMt = qMt.eq('club_categorie_id', a.club_categorie_id) }
       const [{ data: ents }, { data: mts }] = await Promise.all([qEnt, qMt])
       // jours_actifs : cf. chargerPlanningSemaine — filtré après le .limit(4),
@@ -2032,7 +2038,13 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
     // compris, pour que les chiffres correspondent toujours à ce qui est
     // affiché juste en dessous.
     const resultatsFiltres = resultatsCompetition.filter(r => matchCorrespondFiltreComp(r, filtreCompCompetition))
-    const bilan = resultatsFiltres.reduce((acc, r) => {
+    // Les points ne comptent que le championnat : « Toutes » ne mélange plus coupes et amicaux.
+    const resultatsBilan = filtreCompCompetition === 'toutes' ? matchsChampionnat(resultatsFiltres) : resultatsFiltres
+    const afficherPoints = filtreCompCompetition === 'toutes' || filtreCompCompetition === 'championnat'
+    const parcours = filtreCompCompetition === 'coupe'
+      ? parcoursCoupes([...resultatsCompetition, ...calendrierCompetition])
+      : []
+    const bilan = resultatsBilan.reduce((acc, r) => {
       const nous = Number(r.score_nous)
       const eux = Number(r.score_eux)
       acc.joues += 1
@@ -2159,22 +2171,35 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         {/* Bilan de la saison, présenté comme une ligne de classement :
             points (3 la victoire, 1 le nul), matchs, buts, forme récente.
             Calculé sur les matchs joués affichés plus bas, rien d'inventé. */}
+        {filtreCompCompetition === 'coupe' ? (
+          <div style={{ marginBottom: spacing['2xl'] }}>
+            {parcours.length === 0 ? (
+              <Carte identite isMobile={isMobile} style={{ borderLeft: `${forme.lisere} solid ${colors.accent.green}` }}>
+                <TitreSection>Parcours en coupe</TitreSection>
+                <EmptyState compact title="Aucun match de coupe pour l'instant" subtitle="Dès que ton éducateur ajoute un match de coupe, ton parcours apparaît ici." />
+              </Carte>
+            ) : parcours.map(pc => (
+              <ParcoursCoupe key={pc.cle} parcours={pc} isMobile={isMobile} style={{ marginBottom: spacing['2xl'] }} />
+            ))}
+          </div>
+        ) : (
         <Carte identite isMobile={isMobile} style={{ marginBottom: spacing['2xl'], borderLeft: `${forme.lisere} solid ${colors.accent.green}` }}>
-          <TitreSection>Bilan de la saison</TitreSection>
+          <TitreSection>{filtreCompCompetition === 'coupe' ? 'Parcours en coupe' : filtreCompCompetition === 'toutes' ? 'Bilan du championnat' : 'Bilan de la saison'}</TitreSection>
           {bilan.joues === 0 ? (
-            <EmptyState compact title="Aucun match joué pour l'instant" subtitle="Dès le premier résultat de ton équipe, ton bilan apparaît ici." />
+            <EmptyState compact title={filtreCompCompetition === 'toutes' && resultatsFiltres.length > 0 ? "Aucun match de championnat joué" : "Aucun match joué pour l'instant"} subtitle={filtreCompCompetition === 'toutes' && resultatsFiltres.length > 0 ? "Les points ne comptent que le championnat. Tes coupes sont dans le filtre Coupe." : "Dès le premier résultat de ton équipe, ton bilan apparaît ici."} />
           ) : (() => {
             const pts = bilan.v * 3 + bilan.n
             const diff = bilan.pour - bilan.contre
-            const forme5 = [...resultatsFiltres].sort((x, y) => x.date.localeCompare(y.date)).slice(-5).map(r => resultatMatch(r))
+            const forme5 = [...resultatsBilan].sort((x, y) => x.date.localeCompare(y.date)).slice(-5).map(r => resultatMatch(r))
             const couleurRes = (res) => res === 'V' ? colors.accent.green : res === 'N' ? colors.accent.amber : colors.accent.red
             const cols = [
-              ['Pts', pts, true], ['J', bilan.joues], ['G', bilan.v], ['N', bilan.n], ['P', bilan.d],
+              ...(afficherPoints ? [['Pts', pts, true]] : []),
+              ['J', bilan.joues, !afficherPoints], ['G', bilan.v], ['N', bilan.n], ['P', bilan.d],
               ['BP', bilan.pour], ['BC', bilan.contre], ['Diff', diff > 0 ? `+${diff}` : diff],
             ]
             return (
               <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: spacing.sm, textAlign: 'center', background: colors.background.raised, borderRadius: forme.rayonPastille, padding: `${spacing.lg} ${spacing.base}` }}>
+                <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))`, gap: spacing.sm, textAlign: 'center', background: colors.background.raised, borderRadius: forme.rayonPastille, padding: `${spacing.lg} ${spacing.base}` }}>
                   {cols.map(([lib, val, fort]) => (
                     <div key={lib} style={{ minWidth: 0 }}>
                       <div className="dj-eyebrow" style={{ color: colors.text.faint, fontSize: '10px' }}>{lib}</div>
@@ -2192,6 +2217,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
             )
           })()}
         </Carte>
+        )}
 
         {/* Calendrier — la seule carte accentuée de l'écran : c'est la seule
             information sur laquelle le joueur a quelque chose à faire. */}
@@ -2213,7 +2239,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
             [
               new Date(m.date + 'T12:00:00').toLocaleDateString(localeOf(lang), { weekday: 'short', day: 'numeric', month: 'short' }),
               m.heure,
-              m.competition,
+              libelleCompetitionMatch(m),
             ].filter(Boolean).join(' · '),
             <span style={stylePastille(m.domicile ? colors.accent.green : colors.accent.blue)}>
               {m.domicile ? 'Domicile' : 'Extérieur'}
@@ -2240,7 +2266,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
               r.id,
               r.adversaire,
               r.domicile,
-              new Date(r.date + 'T12:00:00').toLocaleDateString(localeOf(lang), { day: 'numeric', month: 'short' }),
+              [new Date(r.date + 'T12:00:00').toLocaleDateString(localeOf(lang), { day: 'numeric', month: 'short' }), r.coupe ? libelleCoupeTour(r) : null].filter(Boolean).join(' · '),
               <div style={{ display: 'flex', alignItems: 'center', gap: spacing.base, flexShrink: 0 }}>
                 <span style={{ fontSize: fontSize['3xl'], fontWeight: 800, color: colors.text.primary, whiteSpace: 'nowrap' }}>
                   {scoreAffiche(r, ' - ')}
@@ -2541,7 +2567,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                       surTitre: 'Prochain match',
                       titre: `${widgetProchainMatch.domicile ? 'vs' : '@'} ${widgetProchainMatch.adversaire || 'adversaire à confirmer'}`,
                       detail: [dateLongue(widgetProchainMatch.date), widgetProchainMatch.heure ? `à ${widgetProchainMatch.heure}` : null].filter(Boolean).join(' · '),
-                      marque: null,
+                      marque: widgetProchainMatch.coupe ? libelleCoupeTour(widgetProchainMatch) : null,
                     }
                   : null
                 if (!aLaUne) return null
