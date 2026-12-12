@@ -12,7 +12,7 @@ import ClassementPouleSaisie from './ClassementPouleSaisie'
 import { validerLienSequence, MESSAGE_LIEN_SEQUENCE, idYoutube } from '../lib/liensVideo'
 import { QRCodeCanvas } from 'qrcode.react'
 import { lireClassementPoule, preparerPourEnregistrement, differenceButs } from '../lib/classementPoule'
-import { Sun, CloudSun, CloudRain, Wind, Snowflake, Flame, Goal, ShieldCheck, Repeat, Target, Key, Timer, Printer, MonitorPlay, Check, ChevronLeft, ChevronDown, ChevronRight, TriangleAlert, Circle, Plus } from 'lucide-react'
+import { Sun, CloudSun, CloudRain, Wind, Snowflake, Flame, Goal, ShieldCheck, Repeat, Target, Key, Timer, Printer, MonitorPlay, Check, ChevronLeft, ChevronUp, ChevronDown, ChevronRight, TriangleAlert, Circle, Plus } from 'lucide-react'
 import { Icone, TitreEcran, EtiquetteStatut } from './identite'
 import { styleCarte, styleCarteLiseree, styleEtiquette, styleChiffreHeros, styleBoutonPrincipal, styleBoutonSecondaire, styleChamp, couleurCraie, couleurClub as couleurDuClub, texteSur, CLASSE_BOUTON, CLASSE_BOUTON_SECONDAIRE, CLASSE_CHAMP, CLASSE_CLIQUABLE } from '../lib/identite'
 import { police, forme } from '../tokens'
@@ -116,7 +116,7 @@ function ListeChamp({ valeurs, onChange, onAjouter, onSupprimer, placeholder, in
 
 // Liste de points avec, pour chacun, un schéma Tactipad optionnel (une slide
 // par point en présentation). Au niveau module pour garder le focus des inputs.
-function ListePointsSchema({ titre, accent, valeurs, tactipads, onTexte, onTactipad, onAjouter, onSupprimer, placeholder, inputStyle }) {
+function ListePointsSchema({ titre, accent, valeurs, tactipads, onTexte, onTactipad, onAjouter, onSupprimer, onDeplacer, placeholder, inputStyle }) {
   const colors = useColors()
   const [apercu, setApercu] = useState(null) // index du point affiché en aperçu
   const pt = apercu != null ? valeurs[apercu] : null
@@ -140,6 +140,18 @@ function ListePointsSchema({ titre, accent, valeurs, tactipads, onTexte, onTacti
             <span style={{ color: '#4ade80', fontWeight: 700, fontSize: '14px', minWidth: '16px' }}>{i + 1}</span>
             <input className={CLASSE_CHAMP} style={{ ...inputStyle, flex: 1 }} placeholder={placeholder} value={pointTexte(val)} onChange={e => onTexte(i, e.target.value)} />
             <button onClick={() => setApercu(i)} style={{ background: 'none', border: `1px solid ${colors.border.faint}`, borderRadius: '8px', color: colors.text.dim, fontSize: '12px', padding: '6px 10px', cursor: 'pointer', fontFamily: 'Barlow, sans-serif', whiteSpace: 'nowrap' }}>Aperçu</button>
+            {onDeplacer && valeurs.length > 1 && (
+              <>
+                <button type="button" onClick={() => onDeplacer(i, -1)} disabled={i === 0} aria-label="Monter" title="Monter"
+                  style={{ background: 'none', border: 'none', color: i === 0 ? colors.text.disabled : colors.text.secondary, cursor: i === 0 ? 'default' : 'pointer', display: 'flex', padding: '4px' }}>
+                  <ChevronUp size={18} />
+                </button>
+                <button type="button" onClick={() => onDeplacer(i, 1)} disabled={i === valeurs.length - 1} aria-label="Descendre" title="Descendre"
+                  style={{ background: 'none', border: 'none', color: i === valeurs.length - 1 ? colors.text.disabled : colors.text.secondary, cursor: i === valeurs.length - 1 ? 'default' : 'pointer', display: 'flex', padding: '4px' }}>
+                  <ChevronDown size={18} />
+                </button>
+              </>
+            )}
             {valeurs.length > 1 && (
               <button onClick={() => onSupprimer(i)} style={{ background: 'none', border: 'none', color: colors.text.dim, fontSize: '18px', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}>×</button>
             )}
@@ -927,6 +939,14 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
     ...p,
     tactipad_ids: p.tactipad_ids.includes(id) ? p.tactipad_ids.filter(i => i !== id) : [...p.tactipad_ids, id],
   }))
+  // direction : -1 (monter) ou +1 (descendre). Le schéma Tactipad du point suit son texte.
+  const deplacerLigne = (champ, i, direction) => setForm(p => {
+    const cible = i + direction
+    if (cible < 0 || cible >= p[champ].length) return p
+    const arr = [...p[champ]]
+    ;[arr[i], arr[cible]] = [arr[cible], arr[i]]
+    return { ...p, [champ]: arr }
+  })
   const supprimerLigne = (champ, i) => setForm(p => {
     const arr = p[champ].filter((_, idx) => idx !== i)
     return { ...p, [champ]: arr.length ? arr : [''] }
@@ -1582,22 +1602,22 @@ export default function CauserieAvantMatch({ userId, equipeNom, equipeActiveId, 
 
         <SectionRepliable num="04" titre="Animation avec ballon" resume={resumeCompte(nbListe(form.animation_avec_ballon), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Consignes offensives, organisation avec ballon</p>
-          <ListePointsSchema titre="AVEC LE BALLON" accent="#818cf8" valeurs={form.animation_avec_ballon} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_avec_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_avec_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_avec_ballon')} onSupprimer={i => supprimerLigne('animation_avec_ballon', i)} inputStyle={inp} placeholder="Ex: Jouer derrière leur ligne défensive, exploiter les espaces…" />
+          <ListePointsSchema titre="AVEC LE BALLON" accent="#818cf8" valeurs={form.animation_avec_ballon} onDeplacer={(i, d) => deplacerLigne('animation_avec_ballon', i, d)} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_avec_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_avec_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_avec_ballon')} onSupprimer={i => supprimerLigne('animation_avec_ballon', i)} inputStyle={inp} placeholder="Ex: Jouer derrière leur ligne défensive, exploiter les espaces…" />
         </SectionRepliable>
 
         <SectionRepliable num="05" titre="Animation sans ballon" resume={resumeCompte(nbListe(form.animation_sans_ballon), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Consignes défensives, organisation sans ballon</p>
-          <ListePointsSchema titre="SANS LE BALLON" accent="#f97316" valeurs={form.animation_sans_ballon} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_sans_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_sans_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_sans_ballon')} onSupprimer={i => supprimerLigne('animation_sans_ballon', i)} inputStyle={inp} placeholder="Ex: Rester compact, presser haut sur leur relance…" />
+          <ListePointsSchema titre="SANS LE BALLON" accent="#f97316" valeurs={form.animation_sans_ballon} onDeplacer={(i, d) => deplacerLigne('animation_sans_ballon', i, d)} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('animation_sans_ballon', i, { texte: v })} onTactipad={(i, v) => majPoint('animation_sans_ballon', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('animation_sans_ballon')} onSupprimer={i => supprimerLigne('animation_sans_ballon', i)} inputStyle={inp} placeholder="Ex: Rester compact, presser haut sur leur relance…" />
         </SectionRepliable>
 
         <SectionRepliable num="06" titre="Transition offensive" resume={resumeCompte(nbListe(form.transitions_off), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Ce qu'on fait dès la récupération du ballon</p>
-          <ListePointsSchema titre="TRANSITION OFFENSIVE" accent="#2dd4bf" valeurs={form.transitions_off} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('transitions_off', i, { texte: v })} onTactipad={(i, v) => majPoint('transitions_off', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('transitions_off')} onSupprimer={i => supprimerLigne('transitions_off', i)} inputStyle={inp} placeholder="Ex: Jouer vite vers l'avant dans les 5 secondes…" />
+          <ListePointsSchema titre="TRANSITION OFFENSIVE" accent="#2dd4bf" valeurs={form.transitions_off} onDeplacer={(i, d) => deplacerLigne('transitions_off', i, d)} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('transitions_off', i, { texte: v })} onTactipad={(i, v) => majPoint('transitions_off', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('transitions_off')} onSupprimer={i => supprimerLigne('transitions_off', i)} inputStyle={inp} placeholder="Ex: Jouer vite vers l'avant dans les 5 secondes…" />
         </SectionRepliable>
 
         <SectionRepliable num="06 bis" titre="Transition défensive" resume={resumeCompte(nbListe(form.transitions_def), 'point', 'points')}>
           <p style={{ margin: '0 0 12px', color: colors.text.dim, fontSize: '12px' }}>Ce qu'on fait dès la perte du ballon</p>
-          <ListePointsSchema titre="TRANSITION DÉFENSIVE" accent="#fb7185" valeurs={form.transitions_def} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('transitions_def', i, { texte: v })} onTactipad={(i, v) => majPoint('transitions_def', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('transitions_def')} onSupprimer={i => supprimerLigne('transitions_def', i)} inputStyle={inp} placeholder="Ex: Contre-presser 5 secondes après la perte…" />
+          <ListePointsSchema titre="TRANSITION DÉFENSIVE" accent="#fb7185" valeurs={form.transitions_def} onDeplacer={(i, d) => deplacerLigne('transitions_def', i, d)} tactipads={tactipadsDispo} onTexte={(i, v) => majPoint('transitions_def', i, { texte: v })} onTactipad={(i, v) => majPoint('transitions_def', i, { tactipad_id: v || null })} onAjouter={() => ajouterLigne('transitions_def')} onSupprimer={i => supprimerLigne('transitions_def', i)} inputStyle={inp} placeholder="Ex: Contre-presser 5 secondes après la perte…" />
         </SectionRepliable>
 
         <SectionRepliable num="07" titre="Coups de pied arrêtés" resume={resumeCompte(nbListe(form.cpa_offensifs) + nbListe(form.cpa_defensifs) + nbListe(form.tireurs) + [...form.schemas_cpa_offensif, ...form.schemas_cpa_defensif].filter(schemaRempli).length, 'élément', 'éléments')}>
