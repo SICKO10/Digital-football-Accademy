@@ -146,6 +146,14 @@ export default function PartenairePublic() {
           </div>
         )}
 
+        <div style={{ ...card, textAlign: 'center' }}>
+          <p style={{ margin: '0 0 6px', color: colors.text.primary, fontWeight: 700, fontSize: '14px' }}>Suivez ce partenariat dans votre espace sponsor</p>
+          <p style={{ margin: '0 0 14px', color: colors.text.faint, fontSize: '12px' }}>Gratuit. Retrouvez votre contrat, vos versements et vos contreparties.</p>
+          <a href="/register-sponsor" style={{ display: 'inline-block', background: accent, color: colors.black, borderRadius: '10px', padding: '10px 20px', fontWeight: 800, fontSize: '13px', textDecoration: 'none' }}>
+            Créer mon compte sponsor gratuit
+          </a>
+        </div>
+
         <p style={{ textAlign: 'center', color: colors.text.ghost, fontSize: '11px', marginTop: '20px' }}>
           Merci pour votre soutien à {club?.club || 'notre club'}.
         </p>

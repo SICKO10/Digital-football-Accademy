@@ -14,6 +14,8 @@ import { useWindowWidth } from '../../hooks/useWindowWidth'
 import CatalogueOffres from './CatalogueOffres'
 import ValorisationClub from './ValorisationClub'
 import StatsSponsors from './StatsSponsors'
+import OffreQrClub from './OffreQrClub'
+import Chiffres from '../espaceSponsor/Chiffres'
 import DossierCommercialTemplate from './DossierCommercialTemplate'
 import { PERMISSION_DEFAULTS } from '../../lib/permissionsClub'
 
@@ -126,7 +128,123 @@ function StatutBadge({ statut }) {
   )
 }
 
-function SponsorCard({ sponsor, onEdit, onDelete, onAjouterPaiement, onToggleStatutContrepartie, onEcheanceContrepartie, onUploadPreuve, onRenouveler, onCopierLien, readOnly = false }) {
+// Bloc « Espace sponsor » d'une fiche : invitation du sponsor à son compte
+// gratuit. Les droits sont vérifiés côté serveur ; l'état vient d'un seul
+// appel (etats_acces_sponsors) fait par le parent.
+const messageErreurAcces = (error) => ({
+  ACCES_REFUSE: 'Vous n\'avez pas le droit de gérer l\'accès des sponsors.',
+  OUTIL_FERME: 'L\'outil Finances est fermé pour ce club.',
+  DEJA_RATTACHEE: 'Cette fiche est déjà rattachée à un compte sponsor.',
+  EMAIL_INVALIDE: 'L\'adresse e-mail n\'est pas valide.',
+}[error?.message] || error?.details || error?.message || 'Une erreur est survenue.')
+
+const dateCourte = (d) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
+
+function messageInvitation(clubNom, entreprise, lien, expireLe) {
+  return [
+    `Bonjour,`,
+    ``,
+    `${clubNom || 'Votre club'} vous ouvre l'accès à votre espace sponsor sur Digital Football : votre contrat, vos versements et vos contreparties, au même endroit. C'est gratuit.`,
+    ``,
+    `Pour ${entreprise}, ouvrez ce lien : ${lien}`,
+    `Il est valable jusqu'au ${dateCourte(expireLe)}.`,
+    ``,
+    `À bientôt.`,
+  ].join('\n')
+}
+
+function BlocEspaceSponsor({ sponsor, acces, clubNom, onChange }) {
+  const st = useSt()
+  const [email, setEmail] = useState(sponsor.contact_email || '')
+  const [busy, setBusy] = useState(false)
+
+  if (!acces) return null
+
+  const inviter = async () => {
+    setBusy(true)
+    const { error } = await supabase.rpc('creer_invitation_sponsor', { p_sponsor_id: sponsor.id, p_email: email.trim() })
+    setBusy(false)
+    if (error) { alert(messageErreurAcces(error)); return }
+    await onChange()
+  }
+  const retirer = async () => {
+    const texte = acces.etat === 'rattache'
+      ? `Retirer l'accès de ${acces.compte_raison_sociale || 'ce sponsor'} ? La fiche sera détachée de son compte et il devra confirmer de nouveau les termes s'il est ré-invité.`
+      : 'Annuler cette invitation ? Le lien ne fonctionnera plus.'
+    if (!confirm(texte)) return
+    setBusy(true)
+    const { error } = await supabase.rpc('retirer_acces_sponsor', { p_sponsor_id: sponsor.id })
+    setBusy(false)
+    if (error) { alert(messageErreurAcces(error)); return }
+    await onChange()
+  }
+
+  const lien = acces.jeton ? `${window.location.origin}/sponsor/invitation/${acces.jeton}` : null
+  const copier = async () => {
+    try { await navigator.clipboard.writeText(lien); alert('Lien copié.') } catch { prompt('Copiez ce lien :', lien) }
+  }
+  const texte = lien ? messageInvitation(clubNom, sponsor.entreprise, lien, acces.expire_le) : ''
+  const objet = `Invitation à votre espace sponsor ${clubNom || ''}`.trim()
+  const hrefMail = lien ? `mailto:${acces.email_invite || email.trim()}?subject=${encodeURIComponent(objet)}&body=${encodeURIComponent(texte)}` : null
+  const hrefWhatsApp = lien ? `https://wa.me/?text=${encodeURIComponent(texte)}` : null
+  const lienBtn = { ...st.btnSecondary, textDecoration: 'none', display: 'inline-block' }
+
+  return (
+    <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: `1px solid ${st.border}` }}>
+      <p style={st.label}>Espace sponsor</p>
+
+      {acces.etat === 'rattache' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '13px', color: st.text }}>Rattaché à {acces.compte_raison_sociale || 'un compte sponsor'}</span>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: acces.termes_confirmes ? '#22c55e' : '#f59e0b' }}>
+            {acces.termes_confirmes ? 'Termes confirmés' : 'Termes à confirmer'}
+          </span>
+          <button onClick={retirer} disabled={busy} style={st.btn('#ef4444')}>Retirer l'accès</button>
+        </div>
+      )}
+
+      {acces.etat === 'invite' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <p style={{ margin: 0, fontSize: '13px', color: st.text }}>
+            Invitation envoyée à {acces.email_invite}, valable jusqu'au {dateCourte(acces.expire_le)}.
+          </p>
+          {lien ? (
+            <>
+              <input readOnly value={lien} onFocus={e => e.target.select()} style={{ ...st.input, fontSize: '12px' }} />
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button onClick={copier} style={st.btn()}>Copier le lien</button>
+                <a href={hrefMail} style={lienBtn}>Envoyer par e-mail</a>
+                <a href={hrefWhatsApp} target="_blank" rel="noopener noreferrer" style={lienBtn}>Envoyer par WhatsApp</a>
+                <button onClick={retirer} disabled={busy} style={st.btn('#ef4444')}>Retirer l'accès</button>
+              </div>
+            </>
+          ) : (
+            <p style={{ margin: 0, fontSize: '12px', color: st.textFaint }}>Seuls les membres qui peuvent modifier les sponsors voient le lien.</p>
+          )}
+        </div>
+      )}
+
+      {acces.etat === 'invitation_expiree' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '13px', color: '#f59e0b' }}>Le lien envoyé à {acces.email_invite} a expiré le {dateCourte(acces.expire_le)}.</span>
+          <button onClick={inviter} disabled={busy || !email.trim()} style={st.btn()}>Générer un nouveau lien</button>
+        </div>
+      )}
+
+      {acces.etat === 'aucun' && (
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <input type="email" placeholder="E-mail du sponsor" value={email} onChange={e => setEmail(e.target.value)} style={{ ...st.input, flex: 1, minWidth: '200px' }} />
+          <button onClick={inviter} disabled={busy || !email.trim()} style={st.btn()}>Donner accès à l'espace sponsor</button>
+        </div>
+      )}
+      {(acces.etat === 'invitation_expiree') && (
+        <input type="email" placeholder="E-mail du sponsor" value={email} onChange={e => setEmail(e.target.value)} style={{ ...st.input, marginTop: '8px' }} />
+      )}
+    </div>
+  )
+}
+
+function SponsorCard({ sponsor, onEdit, onDelete, onAjouterPaiement, onToggleStatutContrepartie, onEcheanceContrepartie, onUploadPreuve, onRenouveler, onCopierLien, acces, clubNom, onChangeAcces, offreQr, onChangeOffreQr, readOnly = false }) {
   const st = useSt()
   const niveau = sponsor.niveaux_partenariat
   const recu = getMontantRecu(sponsor)
@@ -231,6 +349,25 @@ function SponsorCard({ sponsor, onEdit, onDelete, onAjouterPaiement, onToggleSta
           </div>
         </div>
       )}
+      {!readOnly && <BlocEspaceSponsor sponsor={sponsor} acces={acces} clubNom={clubNom} onChange={onChangeAcces} />}
+      {!readOnly && <OffreQrClub offre={offreQr} onChange={onChangeOffreQr} />}
+      <ChiffresClub sponsorId={sponsor.id} peutExporter={!readOnly} />
+    </div>
+  )
+}
+
+// Chiffres des achats en caisse d'un sponsor : mêmes valeurs que dans l'espace sponsor
+// (même fonction en base). Chargés seulement à l'ouverture, pour ne pas lancer un
+// appel par fiche. L'export est réservé au droit d'édition.
+function ChiffresClub({ sponsorId, peutExporter }) {
+  const st = useSt()
+  const [ouvert, setOuvert] = useState(false)
+  return (
+    <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: `1px solid ${st.border}` }}>
+      <button type="button" onClick={() => setOuvert(o => !o)} aria-expanded={ouvert} style={{ ...st.btnSecondary, minHeight: '44px' }}>
+        {ouvert ? 'Masquer les chiffres des achats en caisse' : 'Voir les chiffres des achats en caisse'}
+      </button>
+      {ouvert && <div style={{ marginTop: '12px' }}><Chiffres sponsorId={sponsorId} peutExporter={peutExporter} /></div>}
     </div>
   )
 }
@@ -861,6 +998,9 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
   const [saisonActive, setSaisonActive] = useState(saison)
   const [niveaux, setNiveaux] = useState([])
   const [sponsors, setSponsors] = useState([])
+  const [offresQr, setOffresQr] = useState({}) // sponsor_id -> offre QR (lecture seule exclue)
+  const [etatsAcces, setEtatsAcces] = useState({}) // sponsor_id -> état d'accès à l'espace sponsor
+  const [clubNom, setClubNom] = useState('')
   const [loading, setLoading] = useState(true)
   const [tableMissing, setTableMissing] = useState(false)
   const [modalSponsor, setModalSponsor] = useState(null) // null | 'new' | sponsor
@@ -911,12 +1051,32 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
   const droitsProspects = droitsProspectsMemo && droitsProspectsMemo.cle === cleDroitsCourante ? droitsProspectsMemo : DROITS_INCONNUS
   const prospectsLectureSeule = readOnly || droitsProspects.edition !== true
 
+  // Un seul appel pour toutes les fiches du club. En cas d'échec (fonction absente,
+  // droit refusé), le bloc « Espace sponsor » reste simplement masqué.
+  const chargerAccesSponsors = async () => {
+    const [{ data, error }, { data: profilClub }] = await Promise.all([
+      supabase.rpc('etats_acces_sponsors', { p_club_id: clubId }),
+      supabase.from('profiles').select('club').eq('id', clubId).maybeSingle(),
+    ])
+    setClubNom(profilClub?.club || '')
+    if (error) { setEtatsAcces({}); return }
+    setEtatsAcces(Object.fromEntries((data || []).map(l => [l.sponsor_id, l])))
+  }
+
+  // Une seule lecture pour toutes les offres QR du club. Refusée ou absente : le bloc reste masqué.
+  const chargerOffresQr = async () => {
+    const { data, error } = await supabase.rpc('offres_qr_club', { p_club_id: clubId })
+    if (error) { setOffresQr({}); return }
+    setOffresQr(Object.fromEntries((data || []).map(l => [l.sponsor_id, l])))
+  }
+
   const loadData = async () => {
     setLoading(true)
     const [{ data: niv, error: errNiv }, { data: spon, error: errSpon }] = await Promise.all([
       supabase.from('niveaux_partenariat').select('*').eq('club_id', clubId).order('ordre'),
       supabase.from('sponsors').select('*, niveaux_partenariat(nom, couleur, contreparties)').eq('club_id', clubId).eq('saison', saisonActive),
     ])
+    if (!readOnly) { chargerAccesSponsors(); chargerOffresQr() }
     if (errNiv?.code === '42P01' || errSpon?.code === '42P01') {
       setTableMissing(true)
       setLoading(false)
@@ -1668,6 +1828,11 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
                   onUploadPreuve={uploaderPreuveContrepartie}
                   onRenouveler={proposerRenouvellement}
                   onCopierLien={copierLienPartenaire}
+                  acces={etatsAcces[s.id]}
+                  clubNom={clubNom}
+                  onChangeAcces={chargerAccesSponsors}
+                  offreQr={offresQr[s.id]}
+                  onChangeOffreQr={chargerOffresQr}
                   readOnly={readOnly}
                 />
               ))}

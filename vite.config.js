@@ -19,6 +19,9 @@ export default defineConfig({
         orientation: 'portrait',
         scope: '/',
         start_url: '/',
+        shortcuts: [
+          { name: 'Caisse', short_name: 'Caisse', description: 'Scanner la carte d\'un adhérent', url: '/caisse', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] }
+        ],
         icons: [
           {
             src: '/icons/icon-192.png',

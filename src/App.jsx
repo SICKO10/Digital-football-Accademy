@@ -3,6 +3,7 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { supabase } from './supabase'
 import { COACH_ADMIN_EMAILS } from './lib/coachAdmin'
 import InstallAppBanner from './components/InstallAppBanner'
+import { estDejaInstallee } from './lib/pwaInstall'
 import { ThemeProvider, PorteeThemeClub } from './lib/ThemeProvider'
 import { useCouleurChargement } from './lib/couleurChargement'
 import { precharger, derniereVue } from './lib/prechargement'
@@ -19,6 +20,12 @@ const Tarifs = lazy(() => import('./pages/Tarifs'))
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
 const RegisterRecruteur = lazy(() => import('./pages/RegisterRecruteur'))
+const RegisterSponsor = lazy(() => import('./pages/RegisterSponsor'))
+const DashboardSponsor = lazy(() => import('./pages/DashboardSponsor'))
+const SponsorInvitation = lazy(() => import('./pages/SponsorInvitation'))
+const Caisse = lazy(() => import('./pages/Caisse'))
+const RegisterVendeur = lazy(() => import('./pages/RegisterVendeur'))
+const InvitationVendeur = lazy(() => import('./pages/InvitationVendeur'))
 const DashboardJoueur = lazy(() => import('./pages/DashboardJoueur'))
 const DashboardCoach = lazy(() => import('./pages/DashboardCoach'))
 const DashboardScoutClub = lazy(() => import('./pages/DashboardScoutClub'))
@@ -36,6 +43,7 @@ const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const AcceptInvite = lazy(() => import('./pages/AcceptInvite'))
 const CGU = lazy(() => import('./pages/CGU'))
+const CGUSponsor = lazy(() => import('./pages/CGUSponsor'))
 const CGV = lazy(() => import('./pages/CGV'))
 const CommentFinancer = lazy(() => import('./pages/CommentFinancer'))
 const StagePublic = lazy(() => import('./pages/StagePublic'))
@@ -50,6 +58,7 @@ const TournoiVote = lazy(() => import('./pages/TournoiVote'))
 const LierTournoi = lazy(() => import('./pages/LierTournoi'))
 // Vitrine du kit d'identité : n'existe qu'en développement (absente du site construit).
 const DevIdentite = import.meta.env.DEV ? lazy(() => import('./pages/DevIdentite')) : null
+const DevAccueilSponsor = import.meta.env.DEV ? lazy(() => import('./pages/DevAccueilSponsor')) : null
 
 function ChargementPage() {
   const couleur = useCouleurChargement()
@@ -104,6 +113,7 @@ function SmartDashboard() {
         if (plan === 'educateur') setDest('/educateur')
         else if (plan === 'scout') setDest('/recruteur')
         else if (plan === 'club') setDest('/club')
+        else if (plan === 'sponsor') setDest('/sponsor')
         else if (plan === 'coach') setDest('/coach')
         else setDest('/dashboard-joueur')
       })
@@ -113,18 +123,49 @@ function SmartDashboard() {
   return <Navigate to={dest} replace />
 }
 
+// App installée (écran d'accueil) : un gérant sponsor ou un vendeur arrive
+// directement sur la caisse. Tous les autres comptes voient l'accueil habituel.
+function AccueilOuCaisse() {
+  const [etat, setEtat] = useState(() => (estDejaInstallee() ? 'verif' : 'accueil'))
+  useEffect(() => {
+    if (etat !== 'verif') return
+    let actif = true
+    ;(async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!session) { if (actif) setEtat('accueil'); return }
+        const { data, error } = await supabase.rpc('mon_compte_sponsor')
+        if (actif) setEtat(!error && data && data.length > 0 ? 'caisse' : 'accueil')
+      } catch { if (actif) setEtat('accueil') }
+    })()
+    return () => { actif = false }
+  }, [etat])
+  if (etat === 'verif') return null
+  if (etat === 'caisse') return <Navigate to="/caisse" replace />
+  return <Home />
+}
+
 function App() {
   return (
     <ThemeProvider>
     <Router>
       <Suspense fallback={<ChargementPage />}>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<AccueilOuCaisse />} />
         <Route path="/offres" element={<Offres />} />
         <Route path="/tarifs" element={<Tarifs />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/register-recruteur" element={<RegisterRecruteur />} />
+        <Route path="/register-sponsor" element={<RegisterSponsor />} />
+        <Route path="/sponsor" element={<DashboardSponsor />} />
+        <Route path="/sponsor/clubs" element={<DashboardSponsor />} />
+        <Route path="/sponsor/vendeurs" element={<DashboardSponsor />} />
+        <Route path="/sponsor/compte" element={<DashboardSponsor />} />
+        <Route path="/sponsor/invitation/:jeton" element={<SponsorInvitation />} />
+        <Route path="/caisse" element={<Caisse />} />
+        <Route path="/register-vendeur" element={<RegisterVendeur />} />
+        <Route path="/sponsor/vendeur/:jeton" element={<InvitationVendeur />} />
         <Route path="/dashboard" element={<SmartDashboard />} />
         <Route path="/dashboard-joueur" element={<PorteeThemeClub accentVert="club"><DashboardJoueur /></PorteeThemeClub>} />
         <Route path="/coach" element={<DashboardCoach />} />
@@ -143,6 +184,7 @@ function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/accept-invite" element={<AcceptInvite />} />
         <Route path="/cgu" element={<CGU />} />
+        <Route path="/cgu-sponsor" element={<CGUSponsor />} />
         <Route path="/cgv" element={<CGV />} />
         <Route path="/comment-financer" element={<CommentFinancer />} />
         <Route path="/confidentialite" element={<PolitiqueConfidentialite />} />
@@ -156,6 +198,7 @@ function App() {
         <Route path="/stage/:lien" element={<StagePublic />} />
         <Route path="/stage/:lien/inscription" element={<StageInscription />} />
         {DevIdentite && <Route path="/dev/identite" element={<DevIdentite />} />}
+        {DevAccueilSponsor && <Route path="/dev/accueil-sponsor" element={<DevAccueilSponsor />} />}
       </Routes>
       </Suspense>
       <InstallAppBanner />

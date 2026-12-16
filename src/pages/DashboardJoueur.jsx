@@ -31,7 +31,7 @@ import { CATEGORIES } from '../lib/categories'
 import PrepPhysiqueJoueur from '../components/prepphysique/PrepPhysiqueJoueur'
 import PreparationTactiqueJoueur from '../components/PreparationTactiqueJoueur'
 import { menuLateralCss, BORDURE_MENU, MENU_TOGGLE_STYLE, coqueVars, HAUTEUR_BARRE_BASSE } from '../lib/menuLateral'
-import { Apple, ArrowRightLeft, Bell, Calendar, ChartColumn, Check, CircleCheck, ClipboardList, Clock, Dumbbell, Globe, Hand, HeartPulse, House, Key, Landmark, Link, Lock, Mail, MapPin, Menu, MessageSquare, Pencil, Trash2, Play, Plus, RectangleVertical, Route, Search, Shirt, Star, Target, TrendingUp, TriangleAlert, Trophy, Upload, User, UserRound, Users, VideoOff, X } from 'lucide-react'
+import { Apple, ArrowRightLeft, Bell, Calendar, ChartColumn, Check, CircleCheck, ClipboardList, Clock, Dumbbell, Globe, Gift, Hand, HeartPulse, House, Key, Landmark, Link, Lock, Mail, MapPin, Menu, MessageSquare, Pencil, Trash2, Play, Plus, RectangleVertical, Route, Search, Shirt, Star, Target, TrendingUp, TriangleAlert, Trophy, Upload, User, UserRound, Users, VideoOff, X } from 'lucide-react'
 import EnTeteMenu from '../components/EnTeteMenu'
 import BandeauClub from '../components/BandeauClub'
 import { ecranJoueurCss, choisirALaUne, vignetteVideo } from '../lib/ecranJoueur'
@@ -49,6 +49,7 @@ import { t, localeOf } from '../lib/translations'
 import MesEvaluationsJoueur from '../components/MesEvaluationsJoueur'
 import { InfoRgpdDiscipline } from '../components/RgpdJoueur'
 import CharteFamille from '../components/discipline/CharteFamille'
+import CarteAvantage from '../components/avantages/CarteAvantage'
 import EcartsFamille from '../components/discipline/EcartsFamille'
 import { STRIPE_LINKS, stripeUrl } from '../lib/stripeLinks'
 import MesStats from './MesStats'
@@ -358,6 +359,18 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
   const [demandes, setDemandes] = useState([])
   const [loading, setLoading] = useState(true)
   const [onglet, setOnglet] = useState('dashboard')
+  // Rubrique Avantages : l'entrée du menu n'apparaît que si la fonction est ouverte pour ce joueur.
+  const [avantagesOuverts, setAvantagesOuverts] = useState(false)
+  useEffect(() => {
+    if (readOnly || joueurIdOverride) return undefined
+    let annule = false
+    supabase.rpc('mes_avantages').then(({ data, error }) => {
+      if (annule || error) return
+      const e = data && data[0]?.etat
+      setAvantagesOuverts(!!e && !['fonction_fermee', 'moins_de_15_ans', 'sans_club'].includes(e))
+    })
+    return () => { annule = true }
+  }, [readOnly, joueurIdOverride])
   // Bouton « Saisir mon match » : ouvre Mes Statistiques directement sur la saisie.
   const [saisieDemandee, setSaisieDemandee] = useState(false)
   const [saisieCle, setSaisieCle] = useState(0)
@@ -3741,6 +3754,12 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
               {g.badge > 0 && <span className="df-nav-badge">{g.badge}</span>}
             </button>
           ))}
+          {avantagesOuverts && !readOnly && !joueurIdOverride && (
+            <button className="df-nav-btn" id="avantages-section" data-actif={onglet === 'avantages'} onClick={() => changerOnglet('avantages')}>
+              <span className="df-nav-icone"><Gift size={18} strokeWidth={1.75} /></span>
+              <span style={{ flex: 1 }}>Avantages</span>
+            </button>
+          )}
           {!readOnly && (
             <button className="df-menu-action" id="saisir-match-section" onClick={ouvrirSaisieMatch}>
               <Plus size={18} strokeWidth={2} />
@@ -4002,6 +4021,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                       style={marge}
                     />
                   )}
+                  {!readOnly && !joueurIdOverride && <CarteAvantage raccourci style={marge} onOuvrirPage={() => setOnglet('avantages')} />}
                   {!readOnly && <BlocSaisirMatch onSaisir={ouvrirSaisieMatch} isMobile={isMobile} style={marge} />}
                   {!proSansClub && progression}
                 </>
@@ -4743,6 +4763,13 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
             annonces={annoncesClub} luesIds={annoncesLuesIds} aUnClub={!!clubIdInventaire}
             isMobile={isMobile} lang={lang} onLue={marquerAnnonceLue} onNaviguer={setOnglet}
           />
+        )}
+
+        {onglet === 'avantages' && avantagesOuverts && (
+          <div style={{ maxWidth: '980px', margin: '0 auto', padding: isMobile ? '16px' : '24px 40px', display: 'flex', flexDirection: 'column', gap: spacing['3xl'] }}>
+            <EnTetePage isMobile={isMobile} kicker="Chez les partenaires de ton club" titre="Avantages" sousTitre="Ta carte et les offres de ton club, prêtes à montrer en caisse." />
+            <CarteAvantage page />
+          </div>
         )}
 
         {/* ── ÉQUIPEMENT ── */}
