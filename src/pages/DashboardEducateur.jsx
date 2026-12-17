@@ -81,6 +81,8 @@ const ParcoursCoach = lazy(() => import('../components/saisons/ParcoursCoach'))
 const OnboardingGuide = lazy(() => import('../components/OnboardingGuide'))
 const FloatingHelper = lazy(() => import('../components/FloatingHelper'))
 import ParrainageWidget from '../components/ParrainageWidget'
+import CarteAvantage from '../components/avantages/CarteAvantage'
+import DateNaissanceAvantages from '../components/avantages/DateNaissanceAvantages'
 import { t, LANGS, localeOf } from '../lib/translations'
 import { enqueueIARequest, libelleStatutGroq } from '../lib/groqQueue'
 import { schemaExerciceIA } from '../lib/schemasSeanceIA'
@@ -2609,6 +2611,37 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
   const [notesEdu, setNotesEdu] = useState([])
   const [affiliations, setAffiliations] = useState([])
+
+  // Mon profil rangé en rubriques (une seule affichée à la fois).
+  const [ongletProfil, setOngletProfil] = useState('profil')
+  // Rubrique Avantages (carte adhérent QR + remises des sponsors du club) :
+  // n'apparaît que si la base reconnaît l'éducateur (fonction ouverte, club
+  // rattaché). Âge inconnu : l'éducateur rattaché déclare sa date de naissance
+  // (supabase_avantages_educateurs.sql). Sinon rien n'est montré, pas de bouton vide.
+  const [etatAvantagesEdu, setEtatAvantagesEdu] = useState(null)
+  const [rechargeAvantagesEdu, setRechargeAvantagesEdu] = useState(0)
+  useEffect(() => {
+    if (educateurIdOverride) return undefined
+    let annule = false
+    supabase.rpc('mes_avantages').then(({ data, error }) => {
+      if (annule || error) return
+      setEtatAvantagesEdu((data && data[0]?.etat) || null)
+    })
+    return () => { annule = true }
+  }, [educateurIdOverride, rechargeAvantagesEdu])
+  const avantagesEduADeclarer = etatAvantagesEdu === 'date_naissance_inconnue'
+  const avantagesEduOuverts = etatAvantagesEdu === 'a_activer' || etatAvantagesEdu === 'actif'
+    || (avantagesEduADeclarer && clubAffiliation?.statut === 'accepte')
+  const nbDemandesAffiliation = affiliations.filter(a => a.statut === 'en_attente').length
+  const ongletsProfil = [
+    { key: 'profil', label: 'Profil' },
+    { key: 'cv', label: 'CV et parcours foot' },
+    { key: 'joueurs', label: nbDemandesAffiliation ? `Joueurs affiliés (${nbDemandesAffiliation})` : 'Joueurs affiliés' },
+    { key: 'historique', label: 'Historique' },
+    { key: 'parrainage', label: 'Parrainage' },
+    ...(avantagesEduOuverts && !educateurIdOverride ? [{ key: 'avantages', label: 'Avantages' }] : []),
+  ]
+  const ongletProfilAffiche = ongletsProfil.some(o => o.key === ongletProfil) ? ongletProfil : 'profil'
 
   // Couleur du club d'affiliation (lien accepté) ; sans club = vert par défaut.
   useDonnerCouleurClub(
@@ -13132,13 +13165,11 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
               <h1 style={{ ...styleTitreEcran(colors), margin: 0 }}>{t('profil_titre', lang)}</h1>
             </div>
+            {/* Rubriques du profil : une seule affichée à la fois */}
+            <SousOngletsBar items={ongletsProfil} activeSection={ongletProfilAffiche} setActiveSection={setOngletProfil} />
 
-            <div style={{ maxWidth: '900px', marginBottom: '1.5rem' }}>
-              <ParrainageWidget userId={userId} accentColor={colors.accent.blue} />
-            </div>
-
+            {ongletProfilAffiche === 'profil' && (
             <div className="profil-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', maxWidth: '900px' }}>
-
               {/* Infos principales */}
               <div className="profil-col-left" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <div className="profil-informations" style={st.card}>
@@ -13240,8 +13271,81 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                 </button>
               </div>
 
-              {/* Parcours football */}
+              {/* Mon club et abonnement */}
               <div className="profil-col-right" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {avantagesEduOuverts && !educateurIdOverride && (
+                <DateNaissanceAvantages className="profil-naissance" aDeclarer={avantagesEduADeclarer} onDeclaree={() => setRechargeAvantagesEdu(n => n + 1)} />
+              )}
+              <div className="profil-club" style={st.card}>
+                <p style={{ margin: '0 0 4px', fontWeight: 700, fontSize: '14px' }}>{icoTexte(Landmark)}{t('profil_mon_club', lang)}</p>
+                <p style={{ margin: '0 0 16px', fontSize: '12px', color: colors.text.faint }}>{t('profil_rejoins_club_code', lang)}</p>
+
+                {clubAffiliation ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px', background: clubAffiliation.statut === 'accepte' ? colors.accent.green + '10' : '#f59e0b10', border: `1px solid ${clubAffiliation.statut === 'accepte' ? colors.accent.green + alpha.light : '#f59e0b30'}`, borderRadius: '10px' }}>
+                    <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#1a2e1a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: colors.accent.green }}>
+                      {(clubAffiliation.club?.club || clubAffiliation.club?.prenom || '?')[0]}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <p style={{ margin: 0, fontWeight: 700, fontSize: '14px' }}>{clubAffiliation.club?.club || `${clubAffiliation.club?.prenom} ${clubAffiliation.club?.nom}`}</p>
+                      <p style={{ margin: '2px 0 0', fontSize: '12px', color: clubAffiliation.statut === 'accepte' ? colors.accent.success : '#f59e0b' }}>
+                        {clubAffiliation.statut === 'accepte' ? <>{icoTexte(CircleCheck, 14)}{t('profil_affilie', lang)}</> : clubAffiliation.statut === 'en_attente' ? <>{icoTexte(Clock, 14)}{t('profil_en_attente_club', lang)}</> : <>{icoTexte(X, 14)}{t('profil_refuse', lang)}</>}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      className={CLASSE_CHAMP} style={{ ...st.input, textTransform: 'uppercase', letterSpacing: '2px', fontFamily: 'monospace' }}
+                      placeholder="CODE CLUB"
+                      value={codeClubInput}
+                      onChange={e => { setCodeClubInput(e.target.value.toUpperCase()); setCodeClubError(null) }}
+                      onKeyDown={e => e.key === 'Enter' && rejoindreClub()}
+                    />
+                    <button onClick={rejoindreClub} disabled={sendingCodeClub || !codeClubInput.trim()} className={CLASSE_BOUTON} style={st.btnSolid}>
+                      {sendingCodeClub ? '...' : t('profil_rejoindre', lang)}
+                    </button>
+                  </div>
+                )}
+                {codeClubError && <p style={{ color: colors.accent.red, fontSize: '12px', marginTop: '8px' }}>{icoTexte(TriangleAlert)}{codeClubError}</p>}
+                {codeClubSuccess && <p style={{ color: colors.accent.success, fontSize: '12px', marginTop: '8px' }}>{icoTexte(CircleCheck)}{t('profil_demande_envoyee', lang)}</p>}
+              </div>
+
+                {/* Abonnement */}
+                <div className="profil-abonnement" style={st.card}>
+                  <p style={{ margin: '0 0 6px', fontWeight: 700, fontSize: '14px' }}>{icoTexte(CreditCard)}{t('edu_offre_titre', lang)}</p>
+                  {profil?.abonnement_actif ? (
+                    cancelDone ? (
+                      <div>
+                        <p style={{ fontSize: '13px', color: colors.accent.orange, fontWeight: 700, marginBottom: '4px' }}>Résiliation programmée</p>
+                        <p style={{ fontSize: '12px', color: colors.text.faint, lineHeight: 1.6 }}>Ton accès reste actif jusqu'à la fin de la période déjà payée. Tes données ne sont pas supprimées : si tu réactives un jour, tu retrouves tout exactement comme avant.</p>
+                      </div>
+                    ) : (
+                      <div>
+                        <p style={{ margin: '0 0 14px', fontSize: '12px', color: colors.text.faint, lineHeight: 1.6 }}>{t('edu_offre_desc', lang)}</p>
+                        <button onClick={handleCancelSubscription} disabled={cancelling} style={{ background: 'transparent', border: '1px solid #ef444425', color: cancelling ? colors.text.disabled : colors.accent.red, padding: '10px 20px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: cancelling ? 'wait' : 'pointer', fontFamily: police.texte }}>
+                          {cancelling ? 'Résiliation en cours...' : 'Résilier mon abonnement'}
+                        </button>
+                      </div>
+                    )
+                  ) : (
+                    <>
+                      <p style={{ margin: '0 0 14px', fontSize: '12px', color: colors.text.faint, lineHeight: 1.6 }}>{t('edu_offre_desc', lang)}</p>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <button onClick={() => window.open(stripeUrl(STRIPE_LINKS_EDU.edu_mensuel, userId, profil?.email), '_blank')} style={{ background: 'transparent', color: colors.text.primary, border: `1px solid ${colors.border.default}`, padding: '12px 20px', borderRadius: '10px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: police.texte }}>{t('edu_offre_mensuel', lang)}</button>
+                        <button onClick={() => window.open(stripeUrl(STRIPE_LINKS_EDU.edu_annuel, userId, profil?.email), '_blank')} style={{ background: colors.accent.blue, color: colors.accent.onBrand, border: 'none', padding: '12px 20px', borderRadius: '10px', fontSize: '14px', fontWeight: 700, cursor: 'pointer', fontFamily: police.texte }}>{t('edu_offre_annuel', lang)}</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+            )}
+
+            {ongletProfilAffiche === 'cv' && (
+            <>
+            <div className="profil-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', maxWidth: '900px' }}>
+              {/* Parcours football */}
+              <div className="profil-col-left" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <div className="profil-parcours" style={st.card}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                     <p style={{ margin: 0, fontWeight: 700, fontSize: '14px' }}>{icoTexte(Goal)}{t('profil_parcours_football', lang)}</p>
@@ -13306,7 +13410,8 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                     ))}
                   </div>
                 </div>
-
+              </div>
+              <div className="profil-col-right" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {/* Aperçu profil public */}
                 {profilEdu && (
                   <div className="profil-apercu" style={{ ...st.card, border: `1px solid ${colors.accent.green}20` }}>
@@ -13334,148 +13439,6 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                     </div>
                   </div>
                 )}
-
-                {/* Abonnement */}
-                <div className="profil-abonnement" style={st.card}>
-                  <p style={{ margin: '0 0 6px', fontWeight: 700, fontSize: '14px' }}>{icoTexte(CreditCard)}{t('edu_offre_titre', lang)}</p>
-                  {profil?.abonnement_actif ? (
-                    cancelDone ? (
-                      <div>
-                        <p style={{ fontSize: '13px', color: colors.accent.orange, fontWeight: 700, marginBottom: '4px' }}>Résiliation programmée</p>
-                        <p style={{ fontSize: '12px', color: colors.text.faint, lineHeight: 1.6 }}>Ton accès reste actif jusqu'à la fin de la période déjà payée. Tes données ne sont pas supprimées : si tu réactives un jour, tu retrouves tout exactement comme avant.</p>
-                      </div>
-                    ) : (
-                      <div>
-                        <p style={{ margin: '0 0 14px', fontSize: '12px', color: colors.text.faint, lineHeight: 1.6 }}>{t('edu_offre_desc', lang)}</p>
-                        <button onClick={handleCancelSubscription} disabled={cancelling} style={{ background: 'transparent', border: '1px solid #ef444425', color: cancelling ? colors.text.disabled : colors.accent.red, padding: '10px 20px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: cancelling ? 'wait' : 'pointer', fontFamily: police.texte }}>
-                          {cancelling ? 'Résiliation en cours...' : 'Résilier mon abonnement'}
-                        </button>
-                      </div>
-                    )
-                  ) : (
-                    <>
-                      <p style={{ margin: '0 0 14px', fontSize: '12px', color: colors.text.faint, lineHeight: 1.6 }}>{t('edu_offre_desc', lang)}</p>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        <button onClick={() => window.open(stripeUrl(STRIPE_LINKS_EDU.edu_mensuel, userId, profil?.email), '_blank')} style={{ background: 'transparent', color: colors.text.primary, border: `1px solid ${colors.border.default}`, padding: '12px 20px', borderRadius: '10px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: police.texte }}>{t('edu_offre_mensuel', lang)}</button>
-                        <button onClick={() => window.open(stripeUrl(STRIPE_LINKS_EDU.edu_annuel, userId, profil?.email), '_blank')} style={{ background: colors.accent.blue, color: colors.accent.onBrand, border: 'none', padding: '12px 20px', borderRadius: '10px', fontSize: '14px', fontWeight: 700, cursor: 'pointer', fontFamily: police.texte }}>{t('edu_offre_annuel', lang)}</button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* ── Joueurs affiliés ── */}
-            <div style={{ maxWidth: '900px', marginTop: '1.5rem' }}>
-              <div style={st.card}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                  <div>
-                    <p style={{ margin: '0 0 4px', fontWeight: 700, fontSize: '14px' }}>{icoTexte(Users)}{t('profil_joueurs_affilies', lang)}</p>
-                    <p style={{ margin: 0, fontSize: '12px', color: colors.text.faint }}>{t('profil_seuls_joueurs', lang)}</p>
-                  </div>
-                  {profilEdu?.code_equipe && (
-                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <p style={{ margin: '0 0 4px', fontSize: '11px', color: colors.text.faint }}>{t('profil_code_equipe', lang)}</p>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ background: colors.accent.green + alpha.subtle, border: `1px solid ${colors.accent.green}40`, color: colors.accent.green, fontWeight: 800, fontSize: '16px', padding: '6px 14px', borderRadius: '8px', letterSpacing: '2px', fontFamily: 'monospace' }}>
-                          {profilEdu.code_equipe.toUpperCase()}
-                        </span>
-                        <button type="button" onClick={() => navigator.clipboard.writeText(profilEdu.code_equipe.toUpperCase())} aria-label="Copier le code équipe" title="Copier le code" className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonSecondaire(colors), padding: 0, width: '44px' }}><Icone icone={Copy} /></button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Demandes en attente */}
-                {affiliations.filter(a => a.statut === 'en_attente').length > 0 && (
-                  <div style={{ marginBottom: '16px' }}>
-                    <p style={{ margin: '0 0 8px', fontSize: '12px', fontWeight: 700, color: '#f59e0b' }}>{icoTexte(Clock)}{t('profil_demandes_attente', lang)} ({affiliations.filter(a => a.statut === 'en_attente').length})</p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {affiliations.filter(a => a.statut === 'en_attente').map(a => (
-                        <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', background: '#f59e0b08', border: '1px solid #f59e0b20', borderRadius: '10px' }}>
-                          <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#f59e0b20', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 800, color: '#f59e0b', flexShrink: 0 }}>
-                            {a.joueur_profil?.avatar_url
-                              ? <img src={a.joueur_profil.avatar_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                              : <>{a.joueur_profil?.prenom?.[0] || '?'}{a.joueur_profil?.nom?.[0] || ''}</>
-                            }
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <p style={{ margin: 0, fontWeight: 700, fontSize: '13px' }}>{a.joueur_profil ? `${a.joueur_profil.prenom || ''} ${a.joueur_profil.nom || ''}`.trim() : t('profil_compte_joueur', lang)}</p>
-                            <p style={{ margin: 0, fontSize: '11px', color: colors.text.faint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.joueur_profil?.email || `ID: ${a.joueur_id?.slice(0, 8)}…`}</p>
-                          </div>
-                          <div style={{ display: 'flex', gap: '6px' }}>
-                            <button onClick={() => { setAffiliationEnCours(a); setJoueurLieId('') }}
-                              style={{ background: colors.accent.blue + alpha.soft, border: `1px solid ${colors.accent.blue}40`, color: colors.accent.blue, padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
-                              {icoTexte(CircleCheck)}{t('equipe_accepter', lang)}
-                            </button>
-                            <button onClick={() => gererAffiliation(a.id, 'refuse')}
-                              style={{ background: colors.accent.red + alpha.soft, border: '1px solid #ef444440', color: colors.accent.red, padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
-                              {icoTexte(X)}{t('equipe_refuser', lang)}
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Joueurs acceptés */}
-                <div>
-                  <p style={{ margin: '0 0 8px', fontSize: '12px', fontWeight: 700, color: colors.accent.green }}>
-                    {icoTexte(CircleCheck)}{t('profil_joueurs_affilies_count', lang)} ({affiliations.filter(a => a.statut === 'accepte').length})
-                  </p>
-                  {affiliations.filter(a => a.statut === 'accepte').length === 0 ? (
-                    <p style={{ color: colors.border.strong, fontSize: '12px', margin: 0 }}>{t('profil_aucun_affilie', lang)}</p>
-                  ) : (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                      {affiliations.filter(a => a.statut === 'accepte').map(a => (
-                        <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 12px', background: colors.accent.green + '10', border: `1px solid ${colors.accent.green}25`, borderRadius: '20px' }}>
-                          <Avatar person={{ ...a.joueur, avatar_url: a.joueur_profil?.avatar_url }} size={24} bg={colors.accent.green + alpha.soft} border="none" textColor={colors.accent.green} />
-                          <span style={{ fontSize: '12px', fontWeight: 600 }}>{a.joueur ? `${a.joueur.prenom} ${a.joueur.nom}` : t('profil_compte_joueur', lang)}</span>
-                          <button onClick={() => gererAffiliation(a.id, 'refuse')}
-                            aria-label="Retirer ce joueur de l'équipe" style={{ ...styleBoutonFermer(colors), width: '32px', height: '32px' }}><Icone icone={X} taille={14} /></button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* ── Mon club ── */}
-            <div style={{ maxWidth: '900px', marginTop: '1.5rem' }}>
-              <div style={st.card}>
-                <p style={{ margin: '0 0 4px', fontWeight: 700, fontSize: '14px' }}>{icoTexte(Landmark)}{t('profil_mon_club', lang)}</p>
-                <p style={{ margin: '0 0 16px', fontSize: '12px', color: colors.text.faint }}>{t('profil_rejoins_club_code', lang)}</p>
-
-                {clubAffiliation ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px', background: clubAffiliation.statut === 'accepte' ? colors.accent.green + '10' : '#f59e0b10', border: `1px solid ${clubAffiliation.statut === 'accepte' ? colors.accent.green + alpha.light : '#f59e0b30'}`, borderRadius: '10px' }}>
-                    <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#1a2e1a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: colors.accent.green }}>
-                      {(clubAffiliation.club?.club || clubAffiliation.club?.prenom || '?')[0]}
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <p style={{ margin: 0, fontWeight: 700, fontSize: '14px' }}>{clubAffiliation.club?.club || `${clubAffiliation.club?.prenom} ${clubAffiliation.club?.nom}`}</p>
-                      <p style={{ margin: '2px 0 0', fontSize: '12px', color: clubAffiliation.statut === 'accepte' ? colors.accent.success : '#f59e0b' }}>
-                        {clubAffiliation.statut === 'accepte' ? <>{icoTexte(CircleCheck, 14)}{t('profil_affilie', lang)}</> : clubAffiliation.statut === 'en_attente' ? <>{icoTexte(Clock, 14)}{t('profil_en_attente_club', lang)}</> : <>{icoTexte(X, 14)}{t('profil_refuse', lang)}</>}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <input
-                      className={CLASSE_CHAMP} style={{ ...st.input, textTransform: 'uppercase', letterSpacing: '2px', fontFamily: 'monospace' }}
-                      placeholder="CODE CLUB"
-                      value={codeClubInput}
-                      onChange={e => { setCodeClubInput(e.target.value.toUpperCase()); setCodeClubError(null) }}
-                      onKeyDown={e => e.key === 'Enter' && rejoindreClub()}
-                    />
-                    <button onClick={rejoindreClub} disabled={sendingCodeClub || !codeClubInput.trim()} className={CLASSE_BOUTON} style={st.btnSolid}>
-                      {sendingCodeClub ? '...' : t('profil_rejoindre', lang)}
-                    </button>
-                  </div>
-                )}
-                {codeClubError && <p style={{ color: colors.accent.red, fontSize: '12px', marginTop: '8px' }}>{icoTexte(TriangleAlert)}{codeClubError}</p>}
-                {codeClubSuccess && <p style={{ color: colors.accent.success, fontSize: '12px', marginTop: '8px' }}>{icoTexte(CircleCheck)}{t('profil_demande_envoyee', lang)}</p>}
               </div>
             </div>
 
@@ -13583,11 +13546,110 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                 </div>
               )
             })()}
+            </>
+            )}
 
-            <div style={{ maxWidth: '900px', marginTop: '2rem' }}>
+            {ongletProfilAffiche === 'joueurs' && (
+            <>
+            {/* ── Joueurs affiliés ── */}
+            <div style={{ maxWidth: '900px', marginTop: 0 }}>
+              <div style={st.card}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+                  <div>
+                    <p style={{ margin: '0 0 4px', fontWeight: 700, fontSize: '14px' }}>{icoTexte(Users)}{t('profil_joueurs_affilies', lang)}</p>
+                    <p style={{ margin: 0, fontSize: '12px', color: colors.text.faint }}>{t('profil_seuls_joueurs', lang)}</p>
+                  </div>
+                  {profilEdu?.code_equipe && (
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <p style={{ margin: '0 0 4px', fontSize: '11px', color: colors.text.faint }}>{t('profil_code_equipe', lang)}</p>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ background: colors.accent.green + alpha.subtle, border: `1px solid ${colors.accent.green}40`, color: colors.accent.green, fontWeight: 800, fontSize: '16px', padding: '6px 14px', borderRadius: '8px', letterSpacing: '2px', fontFamily: 'monospace' }}>
+                          {profilEdu.code_equipe.toUpperCase()}
+                        </span>
+                        <button type="button" onClick={() => navigator.clipboard.writeText(profilEdu.code_equipe.toUpperCase())} aria-label="Copier le code équipe" title="Copier le code" className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonSecondaire(colors), padding: 0, width: '44px' }}><Icone icone={Copy} /></button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Demandes en attente */}
+                {affiliations.filter(a => a.statut === 'en_attente').length > 0 && (
+                  <div style={{ marginBottom: '16px' }}>
+                    <p style={{ margin: '0 0 8px', fontSize: '12px', fontWeight: 700, color: '#f59e0b' }}>{icoTexte(Clock)}{t('profil_demandes_attente', lang)} ({affiliations.filter(a => a.statut === 'en_attente').length})</p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {affiliations.filter(a => a.statut === 'en_attente').map(a => (
+                        <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', background: '#f59e0b08', border: '1px solid #f59e0b20', borderRadius: '10px' }}>
+                          <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#f59e0b20', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 800, color: '#f59e0b', flexShrink: 0 }}>
+                            {a.joueur_profil?.avatar_url
+                              ? <img src={a.joueur_profil.avatar_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              : <>{a.joueur_profil?.prenom?.[0] || '?'}{a.joueur_profil?.nom?.[0] || ''}</>
+                            }
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <p style={{ margin: 0, fontWeight: 700, fontSize: '13px' }}>{a.joueur_profil ? `${a.joueur_profil.prenom || ''} ${a.joueur_profil.nom || ''}`.trim() : t('profil_compte_joueur', lang)}</p>
+                            <p style={{ margin: 0, fontSize: '11px', color: colors.text.faint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.joueur_profil?.email || `ID: ${a.joueur_id?.slice(0, 8)}…`}</p>
+                          </div>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button onClick={() => { setAffiliationEnCours(a); setJoueurLieId('') }}
+                              style={{ background: colors.accent.blue + alpha.soft, border: `1px solid ${colors.accent.blue}40`, color: colors.accent.blue, padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                              {icoTexte(CircleCheck)}{t('equipe_accepter', lang)}
+                            </button>
+                            <button onClick={() => gererAffiliation(a.id, 'refuse')}
+                              style={{ background: colors.accent.red + alpha.soft, border: '1px solid #ef444440', color: colors.accent.red, padding: '6px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                              {icoTexte(X)}{t('equipe_refuser', lang)}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Joueurs acceptés */}
+                <div>
+                  <p style={{ margin: '0 0 8px', fontSize: '12px', fontWeight: 700, color: colors.accent.green }}>
+                    {icoTexte(CircleCheck)}{t('profil_joueurs_affilies_count', lang)} ({affiliations.filter(a => a.statut === 'accepte').length})
+                  </p>
+                  {affiliations.filter(a => a.statut === 'accepte').length === 0 ? (
+                    <p style={{ color: colors.border.strong, fontSize: '12px', margin: 0 }}>{t('profil_aucun_affilie', lang)}</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      {affiliations.filter(a => a.statut === 'accepte').map(a => (
+                        <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 12px', background: colors.accent.green + '10', border: `1px solid ${colors.accent.green}25`, borderRadius: '20px' }}>
+                          <Avatar person={{ ...a.joueur, avatar_url: a.joueur_profil?.avatar_url }} size={24} bg={colors.accent.green + alpha.soft} border="none" textColor={colors.accent.green} />
+                          <span style={{ fontSize: '12px', fontWeight: 600 }}>{a.joueur ? `${a.joueur.prenom} ${a.joueur.nom}` : t('profil_compte_joueur', lang)}</span>
+                          <button onClick={() => gererAffiliation(a.id, 'refuse')}
+                            aria-label="Retirer ce joueur de l'équipe" style={{ ...styleBoutonFermer(colors), width: '32px', height: '32px' }}><Icone icone={X} taille={14} /></button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+            </>
+            )}
+
+            {ongletProfilAffiche === 'historique' && (
+            <div style={{ maxWidth: '900px', marginTop: 0 }}>
               <h2 style={{ fontSize: '16px', fontWeight: 800, margin: '0 0 0.75rem' }}>Mes saisons</h2>
               <Suspense fallback={<SectionLoader />}><MesSaisonsCoach educateurId={userId} /></Suspense>
             </div>
+            )}
+
+            {ongletProfilAffiche === 'parrainage' && (
+            <div style={{ maxWidth: '900px', marginBottom: '1.5rem' }}>
+              <ParrainageWidget userId={userId} accentColor={colors.accent.blue} />
+            </div>
+            )}
+
+            {ongletProfilAffiche === 'avantages' && (
+              <div style={{ maxWidth: '900px' }}>
+                {avantagesEduADeclarer
+                  ? <DateNaissanceAvantages aDeclarer onDeclaree={() => setRechargeAvantagesEdu(n => n + 1)} />
+                  : <CarteAvantage page />}
+              </div>
+            )}
           </>
         )}
 

@@ -145,6 +145,9 @@ input[type="date"] {
   .profil-diplome      { order: 3; width: 100%; }
   .profil-apercu       { order: 4; width: 100%; }
   .profil-save         { order: 5; width: 100%; box-sizing: border-box; }
+  .profil-naissance    { order: 6; width: 100%; box-sizing: border-box; }
+  .profil-club         { order: 7; width: 100%; }
+  .profil-abonnement   { order: 8; width: 100%; }
   .tableau-classement {
     width: 100%;
     table-layout: fixed;
