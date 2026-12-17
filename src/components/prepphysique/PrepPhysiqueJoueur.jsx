@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../supabase'
 import { makeUseSt } from '../../lib/theme'
+import { retirerAncienFichier } from '../../lib/stockage'
 import {
   Footprints, Dumbbell, Zap, RefreshCw, PersonStanding, X, Target, Check, Clock, Pencil, Camera,
   Star, Search, Trophy, MessageSquare, TriangleAlert, ChevronDown, ChevronRight,
@@ -86,10 +87,13 @@ function ModalSoumettre({ seance, joueurId, soumissionExistante, onClose, onSave
 
   const handleSave = async () => {
     setLoading(true)
-    let proof_url = soumissionExistante?.proof_url || null
+    const anciennePreuve = soumissionExistante?.proof_url || null
+    let proof_url = anciennePreuve
+    let nouveauChemin = null
     if (file) {
       const ext = file.name.split('.').pop()
       const path = `prep_physique/${joueurId}/${seance.id}_${Date.now()}.${ext}`
+      nouveauChemin = path
       console.log('[Upload] Tentative upload vers proofs/', path)
       const { error: uploadError } = await supabase.storage.from('proofs').upload(path, file, { upsert: true })
       if (uploadError) {
@@ -129,6 +133,10 @@ function ModalSoumettre({ seance, joueurId, soumissionExistante, onClose, onSave
       : await supabase.from('soumissions_prep').insert(payload)
     setLoading(false)
     if (error) { alert("Erreur lors de l'enregistrement : " + error.message); return }
+    // Nouvelle photo bien enregistrée : l'ancienne preuve de cette séance ne sert plus.
+    if (nouveauChemin && proof_url !== anciennePreuve) {
+      retirerAncienFichier('proofs', anciennePreuve, nouveauChemin, `prep_physique/${joueurId}/${seance.id}_`)
+    }
     onSaved()
   }
 

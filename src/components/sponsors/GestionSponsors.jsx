@@ -18,6 +18,7 @@ import OffreQrClub from './OffreQrClub'
 import Chiffres from '../espaceSponsor/Chiffres'
 import DossierCommercialTemplate from './DossierCommercialTemplate'
 import { PERMISSION_DEFAULTS } from '../../lib/permissionsClub'
+import { retirerAncienFichier } from '../../lib/stockage'
 
 const COULEURS_NIVEAU = [
   { val: '#22c55e', label: 'Vert' },
@@ -1420,6 +1421,7 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
     const { data: urlData } = supabase.storage.from('documents').getPublicUrl(path)
     const { error } = await supabase.from('sponsors').update({ logo_url: urlData.publicUrl }).eq('id', sponsor.id)
     if (error) { alert('Erreur : ' + error.message); return }
+    retirerAncienFichier('documents', sponsor.logo_url, path, `sponsors/${sponsor.id}/logo_`)
     setSponsors(prev => prev.map(s => (s.id === sponsor.id ? { ...s, logo_url: urlData.publicUrl } : s)))
     setModalSponsor(prev => (prev && prev !== 'new' && prev.id === sponsor.id) ? { ...prev, logo_url: urlData.publicUrl } : prev)
   }
@@ -1433,6 +1435,7 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
     const { data: urlData } = supabase.storage.from('documents').getPublicUrl(path)
     const { error } = await supabase.from('sponsors').update({ banniere_url: urlData.publicUrl }).eq('id', sponsor.id)
     if (error) { alert('Erreur : ' + error.message); return }
+    retirerAncienFichier('documents', sponsor.banniere_url, path, `sponsors/${sponsor.id}/banniere_`)
     setSponsors(prev => prev.map(s => (s.id === sponsor.id ? { ...s, banniere_url: urlData.publicUrl } : s)))
     setModalSponsor(prev => (prev && prev !== 'new' && prev.id === sponsor.id) ? { ...prev, banniere_url: urlData.publicUrl } : prev)
   }
@@ -1476,7 +1479,9 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
     if (error) {
       alert('Erreur : ' + error.message)
       setSponsors(prev => prev.map(s => (s.id === sponsor.id ? { ...s, contreparties_suivi: actuelles } : s)))
+      return false
     }
+    return true
   }
 
   const toggleStatutContrepartie = (sponsor, item) => {
@@ -1492,7 +1497,9 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
     const { error: uploadError } = await supabase.storage.from('proofs').upload(path, file, { upsert: true })
     if (uploadError) { alert('Erreur upload : ' + uploadError.message); return }
     const { data: urlData } = supabase.storage.from('proofs').getPublicUrl(path)
-    majContrepartieSuivi(sponsor, item.id, { preuve_url: urlData.publicUrl })
+    if (await majContrepartieSuivi(sponsor, item.id, { preuve_url: urlData.publicUrl })) {
+      retirerAncienFichier('proofs', item.preuve_url, path, `sponsors/${sponsor.id}/${item.id}_`)
+    }
   }
 
   // ── CRUD niveaux ──

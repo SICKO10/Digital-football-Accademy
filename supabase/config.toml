@@ -422,3 +422,8 @@ enabled = true
 # Appelée directement par Stripe (pas de JWT Supabase) : la sécurité est la
 # vérification de signature Stripe-Signature (STRIPE_OUTILS_WEBHOOK_SECRET).
 verify_jwt = false
+
+[functions.nettoyage-stockage]
+# Appelée chaque nuit par pg_cron sans jeton. Rien à protéger : elle n'agit que
+# selon nettoyage_stockage_reglages, une fois par jour (verrou en base).
+verify_jwt = false
