@@ -2624,8 +2624,8 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     if (educateurIdOverride) return undefined
     let annule = false
     supabase.rpc('mes_avantages').then(({ data, error }) => {
-      if (annule || error) return
-      setEtatAvantagesEdu((data && data[0]?.etat) || null)
+      if (annule) return
+      setEtatAvantagesEdu((!error && data && data[0]?.etat) || 'erreur')
     })
     return () => { annule = true }
   }, [educateurIdOverride, rechargeAvantagesEdu])
@@ -2637,9 +2637,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     { key: 'profil', label: 'Profil' },
     { key: 'cv', label: 'CV et parcours foot' },
     { key: 'joueurs', label: nbDemandesAffiliation ? `Joueurs affiliés (${nbDemandesAffiliation})` : 'Joueurs affiliés' },
-    { key: 'historique', label: 'Historique' },
+    { key: 'historique', label: 'Mes stats' },
     { key: 'parrainage', label: 'Parrainage' },
-    ...(avantagesEduOuverts && !educateurIdOverride ? [{ key: 'avantages', label: 'Avantages' }] : []),
+    ...(!educateurIdOverride ? [{ key: 'avantages', label: 'Mes avantages' }] : []),
   ]
   const ongletProfilAffiche = ongletsProfil.some(o => o.key === ongletProfil) ? ongletProfil : 'profil'
 
@@ -13645,9 +13645,27 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
             {ongletProfilAffiche === 'avantages' && (
               <div style={{ maxWidth: '900px' }}>
-                {avantagesEduADeclarer
-                  ? <DateNaissanceAvantages aDeclarer onDeclaree={() => setRechargeAvantagesEdu(n => n + 1)} />
-                  : <CarteAvantage page />}
+                {/* Toujours visible : un message clair quand la carte n'est pas encore disponible. */}
+                {(() => {
+                  const message = (titre, texte, action) => (
+                    <div style={{ ...st.card, borderLeft: `3px solid ${colors.accent.blue}` }}>
+                      <p style={{ margin: '0 0 6px', fontWeight: 700, fontSize: '14px' }}>{titre}</p>
+                      <p style={{ margin: action ? '0 0 12px' : 0, fontSize: '13px', color: colors.text.secondary, lineHeight: 1.5 }}>{texte}</p>
+                      {action}
+                    </div>
+                  )
+                  if (etatAvantagesEdu === null) return <SectionLoader />
+                  if (etatAvantagesEdu === 'erreur') return message('Chargement impossible', 'Tes avantages n\'ont pas pu être chargés. Réessaie dans un instant.')
+                  if (etatAvantagesEdu === 'fonction_fermee') {
+                    return message('Bientôt disponible', 'Ta carte adhérent arrive ici : un QR code à montrer en caisse pour profiter des remises chez les sponsors de ton club.')
+                  }
+                  if (etatAvantagesEdu === 'sans_club' || (avantagesEduADeclarer && clubAffiliation?.statut !== 'accepte')) {
+                    return message('Rattache-toi à ton club', 'La carte adhérent et les remises des sponsors sont réservées aux membres d\'un club. Entre le code club dans l\'onglet Profil : une fois ta demande acceptée, ta carte sera disponible ici.',
+                      <button type="button" onClick={() => setOngletProfil('profil')} className={CLASSE_BOUTON} style={st.btnSolid}>Entrer mon code club</button>)
+                  }
+                  if (avantagesEduADeclarer) return <DateNaissanceAvantages aDeclarer onDeclaree={() => setRechargeAvantagesEdu(n => n + 1)} />
+                  return <CarteAvantage page />
+                })()}
               </div>
             )}
           </>
