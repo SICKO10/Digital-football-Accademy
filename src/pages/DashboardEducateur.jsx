@@ -2922,6 +2922,19 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [savingFicheApercu, setSavingFicheApercu] = useState(false)
   // Adresse de l'ancien PDF d'une fiche modifiée : retirée du stockage une fois le nouveau PDF bien enregistré.
   const ancienPdfARetirer = useRef(null)
+  // Aperçu ouvert sur une fiche dont le PDF archivé n'existe plus : on oublie le lien mort,
+  // le bouton Partager régénère un PDF léger.
+  useEffect(() => {
+    const url = ficheApercu?.fichier_url
+    const id = ficheApercu?.id
+    if (!url || !id) return
+    let annule = false
+    pdfArchiveIntrouvable(url).then(mort => {
+      if (annule || !mort) return
+      setFicheApercu(prev => (prev && prev.id === id && prev.fichier_url === url ? { ...prev, fichier_url: null } : prev))
+    })
+    return () => { annule = true }
+  }, [ficheApercu?.id, ficheApercu?.fichier_url])
   const [generantPartage, setGenerantPartage] = useState(false)
   const [regenererApercuApresEdit, setRegenererApercuApresEdit] = useState(false) // déclenche la régénération auto du PDF une fois l'aperçu en lecture seule réaffiché après un save
   const [scanImageFile, setScanImageFile] = useState(null)
@@ -3940,6 +3953,47 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       alert('Impossible de créer le PDF pour le moment.')
     } finally {
       setPdfApercuEnCoursAction(null)
+    }
+  }
+
+  // Vérifie qu'un PDF archivé existe encore (le nettoyage du stockage peut en avoir retiré).
+  // En cas de doute (réseau coupé), on garde le lien : seule une réponse 404 compte comme perdu.
+  const pdfArchiveIntrouvable = async (url) => {
+    try {
+      const r = await fetch(url, { method: 'HEAD' })
+      return r.status === 404 || r.status === 400
+    } catch {
+      return false
+    }
+  }
+
+  // Ouvre l'aperçu d'une fiche dont le PDF a disparu : lien mort oublié, le PDF sera régénéré au partage.
+  const ouvrirFicheSansPdfMort = (s) => {
+    setFicheApercu({ ...s, fichier_url: null })
+    ancienPdfARetirer.current = null
+    setFicheApercuEnHaut(true)
+  }
+
+  // Ouvre le PDF d'une fiche de la liste ; onglet ouvert tout de suite (sinon le navigateur
+  // bloque la fenêtre), puis fermé si le PDF n'existe plus et remplacé par l'aperçu.
+  const ouvrirFichePdfListe = async (s) => {
+    const onglet = window.open('', '_blank')
+    if (await pdfArchiveIntrouvable(s.fichier_url)) {
+      if (onglet) onglet.close()
+      ouvrirFicheSansPdfMort(s)
+    } else if (onglet) {
+      onglet.location.href = s.fichier_url
+    } else {
+      window.location.href = s.fichier_url
+    }
+  }
+
+  // Partage une fiche de la liste : si son PDF n'existe plus, on passe par l'aperçu.
+  const partagerFicheListe = async (s) => {
+    if (s.fichier_url && !(await pdfArchiveIntrouvable(s.fichier_url))) {
+      partagerFiche(s.fichier_url, s.theme)
+    } else {
+      ouvrirFicheSansPdfMort(s)
     }
   }
 
@@ -6641,9 +6695,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                           <a href={s.video_url} target="_blank" rel="noreferrer" className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonPetit(colors), textDecoration: 'none' }}><Icone icone={Video} /> {t('seance_voir', lang)}</a>
                         )}
                         {s.fichier_url && (
-                          <a href={s.fichier_url} target="_blank" rel="noreferrer" className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonPetit(colors), textDecoration: 'none' }}><Icone icone={FileText} /> {t('seance_fichier', lang)}</a>
+                          <a href={s.fichier_url} target="_blank" rel="noreferrer" onClick={(ev) => { ev.preventDefault(); ouvrirFichePdfListe(s) }} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonPetit(colors), textDecoration: 'none' }}><Icone icone={FileText} /> {t('seance_fichier', lang)}</a>
                         )}
-                        <button type="button" onClick={(ev) => { ev.stopPropagation(); if (s.fichier_url) { partagerFiche(s.fichier_url, s.theme) } else { setFicheApercu(s); setFicheApercuEnHaut(true) } }}
+                        <button type="button" onClick={(ev) => { ev.stopPropagation(); partagerFicheListe(s) }}
                           className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonPetit(colors)}>
                           Partager
                         </button>
