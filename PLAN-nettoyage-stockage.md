@@ -122,7 +122,7 @@ Gain attendu au bloc 3 : 133,4 Mo (stockage total d'environ 274 Mo à environ 14
 **Activation du mode réel.** Pas avant que la phase à blanc ait montré de vrais fichiers repérés : il n'y a aucun PDF de fiche aujourd'hui, les premiers atteindront 30 jours vers le 16 janvier 2027. Kevin relit alors le journal ; Claude fournit la ligne d'activation à ce moment-là seulement (pas de commande d'activation prête à l'avance).
 
 ### Bloc 5 : logos, bannières et autres buckets
-- Statut : en cours. Partie lecture seule faite (2026-12-17) ; suppression des 14 fichiers faite (14/14, stockage de 141 à 38,4 Mo). Kevin choisit (a) : retrait de l'ancien fichier à l'envoi, pas d'extension du nettoyage de nuit. Code fait ; reste SQL `supabase_stockage_retrait_bloc5.sql` (Kevin), puis mise en ligne sur « ok »
+- Statut : en cours. Partie lecture seule faite (2026-12-17) ; suppression des 14 fichiers faite (14/14, stockage de 141 à 38,4 Mo). Kevin choisit (a) : retrait de l'ancien fichier à l'envoi, pas d'extension du nettoyage de nuit. SQL appliqué et vérifié, en production (d23f5c6, Vercel success, 2026-12-17). Fait ; reste le test du remplacement de logo par Kevin
 - Modèle : opus · Effort : high · Coût : moyen
 - Dépend de : bloc 0 (recensement complet) et bloc 4 validé
 - Étapes : étendre le nettoyage planifié bucket par bucket, à blanc d'abord.
@@ -150,13 +150,13 @@ Gain attendu au bloc 3 : 133,4 Mo (stockage total d'environ 274 Mo à environ 14
 3. Le vrai remède, comme pour les fiches (cfc5dc7) : retirer l'ancien fichier au moment où on en envoie un nouveau (sponsors, preuves).
 
 ### Bloc 6 : clôture
-- Statut : à faire
+- Statut : fait (2026-12-17) côté Claude ; reste le contrôle de l'Usage Supabase par Kevin et le commit sur « ok »
 - Modèle : sonnet · Effort : medium
 - Étapes : contrôle de l'Usage Supabase avant le 16 janvier 2027, mise à jour de la mémoire, commit et push avec ton « ok ».
 
 ## Reste à finir
 - Test écran par Kevin : compte testfinal, Mes séances, partager la fiche du 16/11 (séance 8c828c59) : un PDF léger (environ 1 Mo) doit être recréé.
-- Contrôle de l'Usage Supabase (mise à jour avec quelques heures de retard).
+- Contrôle de l'Usage Supabase par Kevin (tableau de bord, mise à jour avec quelques heures de retard) : attendu environ 40 Mo de stockage, bien sous 1,1 Go, avant le 16 janvier 2027. Lecture directe de la prod le 2026-12-17 (bloc 6) : 38,4 Mo de stockage (proofs 30,9 ; documents 5,6 ; planning-semaine 1,9), base 71 Mo.
 - Commit de `supabase_nettoyage_fiches_bloc3.sql` et du plan, avec l'« ok » de Kevin.
 - Bucket `documents-medicaux` lu par SanteJoueur et SanteEquipe mais absent de la prod : à vérifier (hors périmètre nettoyage).
 - Bloc 4 : vérifier le 18/12 que la tâche de nuit a bien appelé la fonction : le journal doit montrer un passage du 2026-12-18 (requête « Lire le journal » ci-dessus). Relecture du journal vers le 20 janvier 2027 avant toute activation du mode réel.
@@ -174,3 +174,5 @@ Gain attendu au bloc 3 : 133,4 Mo (stockage total d'environ 274 Mo à environ 14
   - Bloc 5 (lecture seule) : 2026-12-17, Opus 5.5. Dépendance « bloc 4 validé » non remplie (nuit du 18/12 pas encore passée) : sur choix de Kevin, seule la partie lecture seule est faite. Recoupement de 77 fichiers avec toutes les colonnes texte et JSON de la base, plus contrôle du code : 15 fichiers non référencés (102 Mo), dont 96 Mo dans `clips` et `videos`, buckets que l'app n'utilise plus. 2 logos de sponsors cassés découverts. Rien n'a été modifié.
   - Bloc 5 (suppression) : 2026-12-17, Opus 5.5. Correction : 14 fichiers et non 15 (erreur d'addition, total 102,1 Mo exact). Kevin valide la suppression des 14, y compris clips du joueur C et vidéos du compte D. Liste revérifiée juste avant (toujours non référencés). Copie des 14 fichiers (tailles conformes, 105 Mo) dans `~/Sauvegardes-DigitalFootball/stockage-avant-bloc5-2026-12-17/` ; sauvegarde de la base `2026-12-17_1308`. Script `nettoyage_stockage_bloc5_suppression.sh` : 14 chemins nommés un par un, pas de suppression de dossier, contrôle des adresses après coup ; testé à blanc (syntaxe et chemins). Lancé par Kevin : 14/14 adresses en 400. Contrôle en base : 63 fichiers, 38,4 Mo (documents 5,6 ; proofs 30,9 ; planning-semaine 1,9 ; rapports 0), `clips` et `videos` vides ; les 62 fichiers hors fiches sont tous référencés.
   - Bloc 5 (retrait à l'envoi) : 2026-12-17, Opus 5.5. Kevin choisit (a). Découverte : aucune règle DELETE sur `storage.objects`, donc le retrait de l'ancien PDF de fiche (cfc5dc7) échouait sans bruit ; `owner_id` est rempli pour tous les envois (50/50 preuves au nom du joueur). Ajouts : `src/lib/stockage.js` (`retirerAncienFichier` : seulement après enregistrement réussi, seulement dans le dossier attendu, jamais le nouveau fichier, refus de `..`, échec silencieux) ; branché sur logo et bannière sponsor, preuve de contrepartie (`GestionSponsors.jsx`, `majContrepartieSuivi` renvoie maintenant vrai/faux) et preuve de prépa physique (`PrepPhysiqueJoueur.jsx`). SQL `supabase_stockage_retrait_bloc5.sql` : DELETE pour `authenticated`, buckets documents et proofs, fichiers dont le compte est propriétaire. Tests : 11/11 cas du garde-fou avec un faux stockage, build OK. Non testé : la suppression réelle (attend le SQL et la mise en ligne).
+  - Bloc 5 (mise en ligne) : SQL appliqué par Kevin, règle vérifiée en base. Dépôt GitHub public : comptes du plan remplacés par des lettres, détail de la faille du stockage retiré du plan (gardé dans la mémoire de Claude). Commit d23f5c6 limité au chantier nettoyage (autres changements en cours laissés hors commit), version commitée construite seule avec succès, push, Vercel success.
+  - Bloc 6 : 2026-12-17, Sonnet 5.5. Clôture : mémoire de Claude mise à jour, statut du plan à jour. Lecture prod : 38,4 Mo de stockage, base 71 Mo. Passage de nuit du 18/12 pas encore possible à vérifier. Commit en attente du « ok » de Kevin.
