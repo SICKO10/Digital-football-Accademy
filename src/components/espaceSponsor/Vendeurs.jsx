@@ -130,7 +130,11 @@ export default function Vendeurs({ entreprise }) {
       )}
 
       {etat === 'ok' && vendeurs.length === 0 && invitations.length === 0 && (
-        <p style={{ color: colors.text.dim, fontSize: '14px' }}>Aucun vendeur pour l'instant. Vous pouvez scanner vous-même depuis l'entrée « Caisse » du menu.</p>
+        <div style={{ ...carte, fontSize: '14px', lineHeight: 1.6 }}>
+          <p style={{ margin: '0 0 8px', fontWeight: 700 }}>Aucun vendeur pour l'instant</p>
+          <p style={{ margin: '0 0 6px', color: colors.text.secondary }}>Invitez une personne de votre équipe : elle ouvrira la caisse sur son téléphone et scannera les cartes des adhérents.</p>
+          <p style={{ margin: 0, color: colors.text.secondary }}>Un vendeur voit seulement la caisse et ses propres achats des dernières 24 heures. Il ne voit ni vos chiffres, ni vos clubs, ni votre compte. Vous pouvez aussi scanner vous-même depuis « Caisse » dans le menu.</p>
+        </div>
       )}
 
       {vendeurs.length > 0 && (

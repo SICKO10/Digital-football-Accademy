@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 import { calculerPalette } from '../lib/paletteClub'
 
-const MESSAGES = {
-  'trop-pale': 'Cette couleur est trop pâle : vos joueurs et éducateurs verront le vert Digital Football.',
-  invalide: 'Cette couleur n\'est pas reconnue : vos joueurs et éducateurs verront le vert Digital Football.',
-  illisible: 'Cette couleur ne permet pas un texte lisible : vos joueurs et éducateurs verront le vert Digital Football.',
-}
+const messages = qui => ({
+  'trop-pale': `Cette couleur est trop pâle : ${qui} verront le vert Digital Football.`,
+  invalide: `Cette couleur n'est pas reconnue : ${qui} verront le vert Digital Football.`,
+  illisible: `Cette couleur ne permet pas un texte lisible : ${qui} verront le vert Digital Football.`,
+})
 
 function Miniature({ palette, titre }) {
   return (
@@ -31,11 +31,11 @@ function Miniature({ palette, titre }) {
 }
 
 // Aperçu « comme vos joueurs et éducateurs la verront », mis à jour avant tout enregistrement.
-export default function ApercuCouleurClub({ couleur, couleur2, sansTitre = false }) {
+export default function ApercuCouleurClub({ couleur, couleur2, sansTitre = false, qui = 'vos joueurs et éducateurs' }) {
   const claire = useMemo(() => calculerPalette(couleur, 'claire', couleur2), [couleur, couleur2])
   const sombre = useMemo(() => calculerPalette(couleur, 'sombre', couleur2), [couleur, couleur2])
 
-  const message = MESSAGES[claire.raison]
+  const message = messages(qui)[claire.raison]
     || (claire.ajustee || sombre.ajustee ? 'Couleur ajustée pour rester lisible : elle est légèrement éclaircie ou assombrie selon le thème.' : null)
 
   return (

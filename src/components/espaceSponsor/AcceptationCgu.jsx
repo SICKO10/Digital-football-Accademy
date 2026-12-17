@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../../supabase'
-import { colors } from '../../tokens'
+import { useColors } from '../../lib/theme'
 import { messageErreurSponsor } from '../../lib/secteursSponsor'
 
 // Case d'acceptation des CGU sponsor (E15), à afficher au gérant tant que
@@ -8,6 +8,7 @@ import { messageErreurSponsor } from '../../lib/secteursSponsor'
 // La base garde la première date d'acceptation (accepter_cgu_sponsor).
 // onAccepte(date) est appelé quand l'acceptation est enregistrée.
 function AcceptationCgu({ onAccepte }) {
+  const colors = useColors()
   const [coche, setCoche] = useState(false)
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState('')
@@ -43,9 +44,9 @@ function AcceptationCgu({ onAccepte }) {
           </a>.
         </span>
       </label>
-      {erreur && <p style={{ color: '#ff4444', fontSize: '13px', margin: '0 0 12px' }}>{erreur}</p>}
+      {erreur && <p style={{ color: colors.accent.red, fontSize: '13px', margin: '0 0 12px' }}>{erreur}</p>}
       <button onClick={accepter} disabled={bloque}
-        style={{ background: bloque ? colors.border.strong : colors.accent.green, color: bloque ? colors.text.dim : colors.background.base, border: 'none', padding: '12px 20px', borderRadius: '8px', fontSize: '14px', fontWeight: 700, cursor: bloque ? 'not-allowed' : 'pointer', fontFamily: 'inherit' }}>
+        style={{ background: bloque ? colors.border.strong : colors.accent.green, color: bloque ? colors.text.dim : colors.black, border: 'none', padding: '12px 20px', borderRadius: '8px', fontSize: '14px', fontWeight: 700, cursor: bloque ? 'not-allowed' : 'pointer', fontFamily: 'inherit' }}>
         {envoi ? 'Enregistrement...' : 'Accepter et continuer'}
       </button>
     </div>

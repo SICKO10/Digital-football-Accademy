@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../supabase'
-import { colors } from '../../tokens'
+import { useColors } from '../../lib/theme'
 import { couleurClub, formatDate, formatEuros, lienSur, STATUTS_CONTRAT } from './formatSponsor'
 import { Logo, Pastille } from './PetitsElements'
 import OffreQr from './OffreQr'
 import Chiffres from './Chiffres'
 import { libelleAdherents } from '../../lib/chiffresSponsor'
 
-const carte = { background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: '14px', padding: '16px', marginBottom: '14px' }
-const titre = { margin: '0 0 12px', fontSize: '15px', fontWeight: 700 }
-const ligne = { display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '6px 0', fontSize: '14px' }
-const lienStyle = { color: colors.accent.blue, textDecoration: 'none' }
+const styles = colors => ({
+  carte: { background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: '14px', padding: '16px', marginBottom: '14px' },
+  titre: { margin: '0 0 12px', fontSize: '15px', fontWeight: 700 },
+  ligne: { display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '6px 0', fontSize: '14px' },
+  lienStyle: { color: colors.accent.blue, textDecoration: 'none' },
+  boutonDiscret: { background: 'transparent', color: colors.text.secondary, border: `1px solid ${colors.border.strong}`, borderRadius: '8px', padding: '8px 14px', cursor: 'pointer', fontSize: '13px' },
+})
 
 const ONGLETS = [
   { id: 'contrat', label: 'Contrat' },
@@ -21,10 +24,13 @@ const ONGLETS = [
 ]
 
 function MessageErreur({ texte }) {
+  const colors = useColors()
   return <p style={{ color: colors.accent.red, lineHeight: 1.6, fontSize: '14px' }}>{texte}</p>
 }
 
 function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onRetour, onChangerFiche, onChange }) {
+  const colors = useColors()
+  const { carte, titre, ligne, lienStyle, boutonDiscret } = styles(colors)
   const [fiche, setFiche] = useState(null)
   const [etat, setEtat] = useState('chargement')
   const [envoi, setEnvoi] = useState(false)
@@ -120,7 +126,7 @@ function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onReto
         {confirme && blocTermes}
       <div style={carte}>
         <h2 style={titre}>Contrat</h2>
-        {fiche.niveau_nom && <div style={ligne}><span style={{ color: colors.text.muted }}>Offre</span><span style={{ color: fiche.niveau_couleur || 'white', fontWeight: 700 }}>{fiche.niveau_nom}</span></div>}
+        {fiche.niveau_nom && <div style={ligne}><span style={{ color: colors.text.muted }}>Offre</span><span style={{ color: fiche.niveau_couleur || colors.text.primary, fontWeight: 700 }}>{fiche.niveau_nom}</span></div>}
         {fiche.date_signature && <div style={ligne}><span style={{ color: colors.text.muted }}>Signé le</span><span>{formatDate(fiche.date_signature)}</span></div>}
         {fiche.date_fin && <div style={ligne}><span style={{ color: colors.text.muted }}>Fin du contrat</span><span>{formatDate(fiche.date_fin)}</span></div>}
         <div style={ligne}><span style={{ color: colors.text.muted }}>Montant</span><span style={{ fontWeight: 700 }}>{formatEuros(fiche.montant_contrat)}</span></div>
@@ -213,7 +219,7 @@ function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onReto
         <div style={{ marginBottom: '14px' }}>
           <label style={{ display: 'block', fontSize: '12px', color: colors.text.muted, marginBottom: '4px' }}>Saison</label>
           <select value={sponsorId} onChange={e => onChangerFiche(e.target.value)}
-            style={{ background: colors.background.raised, color: 'white', border: '1px solid #333', borderRadius: '8px', padding: '8px 10px', fontSize: '14px' }}>
+            style={{ background: colors.background.raised, color: colors.text.primary, border: `1px solid ${colors.border.strong}`, borderRadius: '8px', padding: '8px 10px', fontSize: '14px' }}>
             {saisons.map(s => <option key={s.sponsor_id} value={s.sponsor_id}>{s.saison}</option>)}
           </select>
         </div>
@@ -274,6 +280,5 @@ function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onReto
   )
 }
 
-const boutonDiscret = { background: 'transparent', color: colors.text.secondary, border: `1px solid ${colors.border.strong}`, borderRadius: '8px', padding: '8px 14px', cursor: 'pointer', fontSize: '13px' }
 
 export default FicheClubSponsor

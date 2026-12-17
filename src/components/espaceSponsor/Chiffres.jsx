@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../supabase'
-import { colors } from '../../tokens'
 import { useColors } from '../../lib/theme'
 import { messageErreurSponsor } from '../../lib/secteursSponsor'
 import { PERIODES, libelleAdherents, formatRatio, construireCsv, nomFichierCsv, telechargerCsv } from '../../lib/chiffresSponsor'
 import { formatEuros, formatDate } from './formatSponsor'
 import GraphiqueMensuel from '../graphiques/GraphiqueMensuel'
 
-const carte = { background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: '14px', padding: '16px', marginBottom: '14px' }
-const titre = { margin: '0 0 12px', fontSize: '15px', fontWeight: 700 }
-const texteDoux = { margin: 0, color: colors.text.secondary, fontSize: '13px', lineHeight: 1.6 }
-const bouton = { background: 'transparent', color: colors.text.primary, border: `1px solid ${colors.border.strong}`, borderRadius: '8px', padding: '10px 16px', minHeight: '44px', cursor: 'pointer', fontSize: '14px', fontWeight: 600 }
+
+const styles = colors => ({
+  carte: { background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: '14px', padding: '16px', marginBottom: '14px' },
+  titre: { margin: '0 0 12px', fontSize: '15px', fontWeight: 700 },
+  texteDoux: { margin: 0, color: colors.text.secondary, fontSize: '13px', lineHeight: 1.6 },
+  bouton: { background: 'transparent', color: colors.text.primary, border: `1px solid ${colors.border.strong}`, borderRadius: '8px', padding: '10px 16px', minHeight: '44px', cursor: 'pointer', fontSize: '14px', fontWeight: 600 },
+})
 
 function aujourdhui() {
   const d = new Date()
@@ -50,6 +52,7 @@ export function SelecteurPeriode({ periodes = PERIODES, periode, onChoisir, debu
 }
 
 function Indicateur({ nom, valeur, aide }) {
+  const colors = useColors()
   return (
     <div style={{ background: colors.background.raised, borderRadius: '10px', padding: '12px' }}>
       <div style={{ fontSize: '12px', color: colors.text.muted }}>{nom}</div>
@@ -62,6 +65,8 @@ function Indicateur({ nom, valeur, aide }) {
 // Chiffres d'un partenariat. Mêmes valeurs côté sponsor et côté club : tout vient
 // de stats_partenariat. peutExporter = false masque le bouton d'export.
 function Chiffres({ sponsorId, peutExporter = true }) {
+  const colors = useColors()
+  const { carte, titre, texteDoux, bouton } = styles(colors)
   const [periode, setPeriode] = useState('saison')
   const [debut, setDebut] = useState('')
   const [fin, setFin] = useState('')

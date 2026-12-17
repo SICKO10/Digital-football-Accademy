@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ScanLine, ArrowUpRight, ArrowDownRight, Minus } from 'lucide-react'
+import { useNavigate, Link } from 'react-router-dom'
+import { ScanLine, ArrowUpRight, ArrowDownRight, Minus, X } from 'lucide-react'
 import { supabase } from '../../supabase'
 import { useColors } from '../../lib/theme'
 import { styleCarte, styleCarteLiseree, styleChiffreHeros, styleBoutonPrincipal, styleBoutonSecondaire, CLASSE_BOUTON, CLASSE_BOUTON_SECONDAIRE, CLASSE_CLIQUABLE } from '../../lib/identite'
@@ -10,7 +10,7 @@ import GraphiqueMensuel from '../graphiques/GraphiqueMensuel'
 import { messageErreurSponsor, secteurParCode } from '../../lib/secteursSponsor'
 import { bornesMois, saisonEnCours, totalClubs, ecartPourcent, serie12Mois, libelleQuand, initialesClub } from '../../lib/chiffresSponsor'
 import { formatEuros } from './formatSponsor'
-import GuideInstallation from './GuideInstallation'
+import { estDejaInstallee } from '../../lib/pwaInstall'
 
 // Accueil du sponsor (gérant) : bouton de caisse, chiffres du mois, graphique sur
 // 12 mois, clubs et derniers achats. Aucun nom d'adhérent n'est jamais affiché.
@@ -93,6 +93,29 @@ function Passages({ passages, colors }) {
         )
       })}
     </ul>
+  )
+}
+
+// Rappel discret d'installation : fermable, mémorisé sur cet appareil. Le guide complet est dans Compte.
+const CLE_RAPPEL = 'df_sponsor_rappel_install_ferme'
+function RappelInstallation({ colors }) {
+  const [ferme, setFerme] = useState(() => {
+    try { return localStorage.getItem(CLE_RAPPEL) === '1' } catch { return false }
+  })
+  if (ferme || estDejaInstallee()) return null
+  const fermer = () => {
+    try { localStorage.setItem(CLE_RAPPEL, '1') } catch { /* mémorisation facultative */ }
+    setFerme(true)
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', padding: '8px 8px 8px 14px', border: `1px solid ${colors.border.subtle}`, borderRadius: '8px', fontFamily: police.texte, fontSize: '13.5px', color: colors.text.secondary }}>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        Astuce : installez l'application sur votre écran d'accueil. <Link to="/sponsor/compte" style={{ color: colors.text.primary, fontWeight: 600 }}>Voir comment</Link>
+      </span>
+      <button type="button" onClick={fermer} aria-label="Fermer ce rappel" style={{ width: 44, height: 44, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: colors.text.secondary, cursor: 'pointer' }}>
+        <X size={18} aria-hidden="true" />
+      </button>
+    </div>
   )
 }
 
@@ -187,8 +210,8 @@ export default function AccueilSponsor({ compte, clubs, onOuvrirFiche }) {
 
   const bouton = (
     <div style={{ marginBottom: '20px' }}>
-      <button type="button" onClick={() => navigate('/caisse')} className={CLASSE_BOUTON} style={{ ...styleBoutonPrincipal(colors), width: '100%', minHeight: '64px', fontSize: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', cursor: 'pointer' }}>
-        <ScanLine size={26} strokeWidth={2} aria-hidden="true" />
+      <button type="button" onClick={() => navigate('/caisse')} className={CLASSE_BOUTON} style={{ ...styleBoutonPrincipal(colors), minHeight: '48px', fontSize: '16px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '10px', padding: '0 22px', cursor: 'pointer' }}>
+        <ScanLine size={20} strokeWidth={2} aria-hidden="true" />
         Scanner un client
       </button>
     </div>
@@ -210,7 +233,7 @@ export default function AccueilSponsor({ compte, clubs, onOuvrirFiche }) {
     <div>
       {entete}
       {bouton}
-      <GuideInstallation style={{ marginBottom: '20px' }} />
+      <RappelInstallation colors={colors} />
 
       <Etiquette as="h2" style={{ display: 'block', marginBottom: '4px' }}>{nomMois.charAt(0).toUpperCase() + nomMois.slice(1)}</Etiquette>
       <p style={{ margin: '0 0 10px', fontFamily: police.texte, fontSize: '12.5px', color: colors.text.secondary }}>

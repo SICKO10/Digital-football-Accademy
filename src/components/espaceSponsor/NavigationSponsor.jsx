@@ -1,8 +1,10 @@
 import { NavLink } from 'react-router-dom'
 import { Home, Building2, Users, UserRound, ScanLine } from 'lucide-react'
 import { useColors } from '../../lib/theme'
+import { ThemeToggleButton } from '../../lib/ThemeProvider'
 import { police } from '../../tokens'
 import { CLASSE_CLIQUABLE } from '../../lib/identite'
+import { LogoSponsor } from './PorteeSponsor'
 
 // Navigation de l'espace sponsor : barre du bas sur téléphone, colonne à gauche sur ordinateur.
 // Chaque entrée est une adresse (/sponsor, /sponsor/clubs...) : le bouton retour du téléphone marche.
@@ -42,14 +44,20 @@ export default function NavigationSponsor({ gerant, large, nomEntreprise, onDeco
   }
   return (
     <nav aria-label="Navigation de l'espace sponsor" style={{ position: 'sticky', top: 0, alignSelf: 'flex-start', width: '230px', flexShrink: 0, minHeight: '100vh', boxSizing: 'border-box', padding: '28px 14px', borderRight: `1px solid ${colors.border.default}`, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-      <div style={{ fontFamily: police.titre, fontSize: '20px', fontWeight: 700, padding: '0 12px' }}>
-        Digital<span style={{ color: colors.accent.green }}>Football</span>
+      <div style={{ padding: '0 12px 18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <LogoSponsor nom={nomEntreprise} taille={52} />
+        <div>
+          <div style={{ fontFamily: police.titre, fontSize: '17px', fontWeight: 700, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{nomEntreprise || 'Mon espace'}</div>
+          <div style={{ fontFamily: police.texte, fontSize: '12px', color: colors.text.dim, marginTop: '2px' }}>avec Digital Football</div>
+        </div>
       </div>
-      {nomEntreprise && <div style={{ fontFamily: police.texte, fontSize: '12.5px', color: colors.text.secondary, padding: '2px 12px 18px', overflowWrap: 'anywhere' }}>{nomEntreprise}</div>}
       {items}
-      <button type="button" onClick={onDeconnexion} style={{ marginTop: 'auto', background: 'transparent', color: colors.text.secondary, border: `1px solid ${colors.border.default}`, borderRadius: '6px', padding: '10px 14px', minHeight: '44px', cursor: 'pointer', fontFamily: police.texte, fontSize: '14px' }}>
+      <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <button type="button" onClick={onDeconnexion} style={{ flex: 1, background: 'transparent', color: colors.text.secondary, border: `1px solid ${colors.border.default}`, borderRadius: '6px', padding: '10px 14px', minHeight: '44px', cursor: 'pointer', fontFamily: police.texte, fontSize: '14px' }}>
         Se déconnecter
       </button>
+      <ThemeToggleButton style={{ width: '44px', height: '44px', flexShrink: 0 }} />
+      </div>
     </nav>
   )
 }

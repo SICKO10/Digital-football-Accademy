@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
-import { colors } from '../tokens'
+import { useColors } from '../lib/theme'
 import { assurerCompteSponsor } from '../lib/compteSponsor'
 import { messageErreurSponsor } from '../lib/secteursSponsor'
 import { formatDate, couleurClub } from '../components/espaceSponsor/formatSponsor'
@@ -19,13 +19,18 @@ const MESSAGES_ETAT = {
   annulee: 'Cette invitation a été annulée par le club. Demandez un nouveau lien.',
 }
 
-const bouton = { background: colors.accent.green, color: colors.background.base, border: 'none', padding: '12px 20px', borderRadius: '8px', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }
-const boutonDiscret = { background: 'transparent', color: colors.text.secondary, border: '1px solid #333', padding: '12px 20px', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }
+
+const styles = colors => ({
+  bouton: { background: colors.accent.green, color: colors.black, border: 'none', padding: '12px 20px', borderRadius: '8px', fontSize: '14px', fontWeight: 700, cursor: 'pointer' },
+  boutonDiscret: { background: 'transparent', color: colors.text.secondary, border: `1px solid ${colors.border.strong}`, padding: '12px 20px', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' },
+})
 
 // Page ouverte par le lien d'invitation envoyé par le club.
 // Non connecté : le jeton est gardé, le sponsor se connecte ou crée son compte,
 // puis /sponsor le ramène ici. Connecté : aperçu, puis acceptation.
 function SponsorInvitation() {
+  const colors = useColors()
+  const { bouton, boutonDiscret } = styles(colors)
   const { jeton } = useParams()
   const navigate = useNavigate()
   const [etat, setEtat] = useState('chargement') // chargement | deconnecte | apercu | refus | erreur
@@ -80,7 +85,7 @@ function SponsorInvitation() {
   const enAttente = compte?.statut === 'en_attente_validation'
 
   return (
-    <div style={{ minHeight: '100vh', background: colors.background.base, color: 'white', fontFamily: 'sans-serif', padding: '32px 16px' }}>
+    <div style={{ minHeight: '100vh', background: colors.background.base, color: colors.text.primary, fontFamily: 'sans-serif', padding: '32px 16px' }}>
       <div style={{ maxWidth: '520px', margin: '0 auto' }}>
         <div style={{ fontSize: '20px', fontWeight: 700, marginBottom: '24px' }}>
           Digital<span style={{ color: colors.accent.green }}>Football</span>
@@ -111,7 +116,7 @@ function SponsorInvitation() {
               </div>
             </div>
             <p style={{ color: colors.text.secondary, lineHeight: 1.6 }}>
-              Fiche concernée : <strong style={{ color: 'white' }}>{apercu.entreprise}</strong>. En acceptant, cette fiche sera rattachée à votre compte{compte?.raison_sociale ? ` (${compte.raison_sociale})` : ''} et vous pourrez consulter votre contrat, vos versements et vos contreparties.
+              Fiche concernée : <strong style={{ color: colors.text.primary }}>{apercu.entreprise}</strong>. En acceptant, cette fiche sera rattachée à votre compte{compte?.raison_sociale ? ` (${compte.raison_sociale})` : ''} et vous pourrez consulter votre contrat, vos versements et vos contreparties.
             </p>
             <p style={{ color: colors.text.dim, fontSize: '13px' }}>Lien valable jusqu'au {formatDate(apercu.expire_le)}.</p>
             {enAttente && (

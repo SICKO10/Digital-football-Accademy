@@ -85,7 +85,7 @@ function ComparaisonClubs({ onOuvrir }) {
                   <span>{l.passages} achat{l.passages > 1 ? 's' : ''}</span>
                   <span>Panier moyen : {l.panier_moyen == null ? '-' : formatEuros(l.panier_moyen)}</span>
                   <span>Remises : {formatEuros(l.remises)}</span>
-                  {l.roi != null && <span>Ventes pour 1 € de contrat : {formatRatio(l.roi)}</span>}
+                  {l.roi != null && <span>Chaque euro du contrat a rapporté {formatRatio(l.roi)}&nbsp;€ de ventes</span>}
                 </div>
               </button>
             )

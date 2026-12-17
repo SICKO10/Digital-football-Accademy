@@ -5,6 +5,7 @@ import { COACH_ADMIN_EMAILS } from './lib/coachAdmin'
 import InstallAppBanner from './components/InstallAppBanner'
 import { estDejaInstallee } from './lib/pwaInstall'
 import { ThemeProvider, PorteeThemeClub } from './lib/ThemeProvider'
+import PorteeSponsor from './components/espaceSponsor/PorteeSponsor'
 import { useCouleurChargement } from './lib/couleurChargement'
 import { precharger, derniereVue } from './lib/prechargement'
 
@@ -158,12 +159,12 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/register-recruteur" element={<RegisterRecruteur />} />
         <Route path="/register-sponsor" element={<RegisterSponsor />} />
-        <Route path="/sponsor" element={<DashboardSponsor />} />
-        <Route path="/sponsor/clubs" element={<DashboardSponsor />} />
-        <Route path="/sponsor/vendeurs" element={<DashboardSponsor />} />
-        <Route path="/sponsor/compte" element={<DashboardSponsor />} />
+        <Route path="/sponsor" element={<PorteeSponsor><DashboardSponsor /></PorteeSponsor>} />
+        <Route path="/sponsor/clubs" element={<PorteeSponsor><DashboardSponsor /></PorteeSponsor>} />
+        <Route path="/sponsor/vendeurs" element={<PorteeSponsor><DashboardSponsor /></PorteeSponsor>} />
+        <Route path="/sponsor/compte" element={<PorteeSponsor><DashboardSponsor /></PorteeSponsor>} />
         <Route path="/sponsor/invitation/:jeton" element={<SponsorInvitation />} />
-        <Route path="/caisse" element={<Caisse />} />
+        <Route path="/caisse" element={<PorteeSponsor><Caisse /></PorteeSponsor>} />
         <Route path="/register-vendeur" element={<RegisterVendeur />} />
         <Route path="/sponsor/vendeur/:jeton" element={<InvitationVendeur />} />
         <Route path="/dashboard" element={<SmartDashboard />} />

@@ -1,15 +1,18 @@
 import { useNavigate } from 'react-router-dom'
-import { colors } from '../tokens'
+import { useColors } from '../lib/theme'
 import { CONTACT_EMAIL } from '../lib/stripeLinks'
 
-const Section = ({ titre, children }) => (
+const Section = ({ titre, children }) => {
+  const colors = useColors()
+  return (
   <div style={{ marginBottom: '2.5rem' }}>
-    <h2 style={{ fontSize: '17px', fontWeight: '700', color: colors.accent.green, marginBottom: '0.75rem', borderBottom: '1px solid #222', paddingBottom: '0.5rem' }}>
+    <h2 style={{ fontSize: '17px', fontWeight: '700', color: colors.accent.green, marginBottom: '0.75rem', borderBottom: `1px solid ${colors.border.default}`, paddingBottom: '0.5rem' }}>
       {titre}
     </h2>
     <div style={{ fontSize: '14px', color: colors.text.secondary, lineHeight: '1.7' }}>{children}</div>
   </div>
-)
+  )
+}
 
 const P = ({ children }) => <p style={{ margin: '0 0 0.75rem' }}>{children}</p>
 
@@ -20,17 +23,18 @@ const Li = ({ children }) => (
 const Liste = ({ children }) => <ul style={{ paddingLeft: '1.5rem', margin: '0 0 0.75rem' }}>{children}</ul>
 
 function CGUSponsor() {
+  const colors = useColors()
   const navigate = useNavigate()
 
   return (
-    <div style={{ minHeight: '100vh', background: colors.background.base, color: 'white', fontFamily: 'Barlow, sans-serif' }}>
-      <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 2rem', borderBottom: '1px solid #222' }}>
+    <div style={{ minHeight: '100vh', background: colors.background.base, color: colors.text.primary, fontFamily: 'Barlow, sans-serif' }}>
+      <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 2rem', borderBottom: `1px solid ${colors.border.default}` }}>
         <div style={{ fontSize: '18px', fontWeight: '700', cursor: 'pointer' }} onClick={() => navigate('/')}>
           Digital<span style={{ color: colors.accent.green }}>Football</span>
         </div>
         <button
           onClick={() => navigate(-1)}
-          style={{ background: 'transparent', border: '1px solid #333', color: colors.text.secondary, padding: '6px 16px', borderRadius: '8px', cursor: 'pointer', fontSize: '13px' }}
+          style={{ background: 'transparent', border: `1px solid ${colors.border.strong}`, color: colors.text.secondary, padding: '6px 16px', borderRadius: '8px', cursor: 'pointer', fontSize: '13px' }}
         >
           ← Retour
         </button>
@@ -141,7 +145,7 @@ function CGUSponsor() {
           </P>
         </Section>
 
-        <div style={{ background: colors.background.surface, border: '1px solid #222', borderRadius: '12px', padding: '1.5rem', textAlign: 'center', color: colors.text.faint, fontSize: '13px' }}>
+        <div style={{ background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: '12px', padding: '1.5rem', textAlign: 'center', color: colors.text.faint, fontSize: '13px' }}>
           <p style={{ margin: '0 0 4px' }}>Une question : <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: colors.accent.green }}>{CONTACT_EMAIL}</a></p>
         </div>
       </div>

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { police } from '../tokens'
 import { useColors } from '../lib/theme'
+import { ThemeToggleButton } from '../lib/ThemeProvider'
+import { LogoSponsor } from '../components/espaceSponsor/PorteeSponsor'
 import { messageErreurSponsor } from '../lib/secteursSponsor'
 import { formatEuros } from '../components/espaceSponsor/formatSponsor'
 import Scanner from '../components/caisse/Scanner'
@@ -248,16 +250,17 @@ export default function Caisse() {
       {!erreurListe && passages.length === 0 && <p style={{ color: colors.text.dim, fontSize: 14 }}>Aucun achat pour le moment.</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {passages.map(p => (
-          <div key={p.passage_id} style={{ ...carte, padding: 12, opacity: p.annule_le ? 0.6 : 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-              <span style={{ fontSize: 13, color: colors.text.secondary }}>{heureCourte(p.cree_le)} · {p.club_nom || 'Club'}</span>
-              {p.annule_le && <span style={{ fontSize: 12, fontWeight: 700, color: colors.accent.red }}>Annulé</span>}
+          <div key={p.passage_id} style={{ ...carte, padding: '12px 14px', opacity: p.annule_le ? 0.6 : 1 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
+              <span style={{ fontSize: 14, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{p.club_nom || 'Club'}</span>
+              <span style={{ fontSize: 17, fontWeight: 700, flexShrink: 0, textDecoration: p.annule_le ? 'line-through' : 'none' }}>{formatEuros(p.montant_a_payer)}</span>
             </div>
-            <p style={{ margin: '4px 0 0', fontSize: 16, fontWeight: 700, textDecoration: p.annule_le ? 'line-through' : 'none' }}>
-              {formatEuros(p.montant_a_payer)} <span style={{ fontWeight: 400, fontSize: 13, color: colors.text.secondary }}>(ticket {formatEuros(p.montant)}, remise {formatEuros(p.remise_appliquee)})</span>
-            </p>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 2, fontSize: 13, color: colors.text.secondary }}>
+              <span>{heureCourte(p.cree_le)}{p.annule_le && <span style={{ fontWeight: 700, color: colors.accent.red }}> · Annulé</span>}</span>
+              <span>ticket {formatEuros(p.montant)}, remise {formatEuros(p.remise_appliquee)}</span>
+            </div>
             {p.annulable && aAnnuler !== p.passage_id && (
-              <button onClick={() => setAAnnuler(p.passage_id)} disabled={occupe} style={{ marginTop: 8, background: 'transparent', color: colors.accent.red, border: `1px solid ${colors.accent.red}55`, borderRadius: 10, padding: '10px 14px', fontSize: 14, cursor: 'pointer', minHeight: 44 }}>
+              <button onClick={() => setAAnnuler(p.passage_id)} disabled={occupe} style={{ marginTop: 4, marginLeft: -8, background: 'transparent', color: colors.text.secondary, border: 'none', borderRadius: 8, padding: '10px 8px', fontSize: 13, textDecoration: 'underline', cursor: 'pointer', minHeight: 44 }}>
                 Annuler cet achat
               </button>
             )}
@@ -283,17 +286,19 @@ export default function Caisse() {
 
   return (
     <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: colors.background.base, color: colors.text.primary, fontFamily: police.texte }}>
-      <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, minHeight: 60, padding: '0 14px', paddingTop: 'env(safe-area-inset-top)', borderBottom: `1px solid ${colors.border.default}`, background: colors.background.surface }}>
+      <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, minHeight: 60, padding: '0 14px', paddingTop: 'env(safe-area-inset-top)', borderBottom: `1px solid ${colors.border.default}`, boxShadow: `inset 0 -3px 0 ${colors.accent.brand}`, background: colors.background.surface }}>
         {estGerant && (
           <button type="button" onClick={() => navigate('/sponsor')} aria-label="Retour à mon espace" style={petit}>Mon espace</button>
         )}
+        {etat === 'ok' && <LogoSponsor nom={compte.raison_sociale} taille={40} />}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: police.titre, fontSize: 19, fontWeight: 700, lineHeight: 1.1 }}>Caisse</div>
-          {etat === 'ok' && <div style={{ fontSize: 13, color: colors.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{compte.raison_sociale}</div>}
+          {etat === 'ok' && <div style={{ fontSize: 13, color: colors.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{compte.raison_sociale} · avec Digital Football</div>}
         </div>
         {etat === 'ok' && !large && (
           <button type="button" onClick={() => setVoletAchats(true)} style={petit}>Achats</button>
         )}
+        <ThemeToggleButton style={{ width: 44, height: 44, flexShrink: 0 }} />
       </header>
 
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>

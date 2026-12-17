@@ -72,6 +72,7 @@ export default function GraphiqueMensuel({ donnees, variante = 'detail', titre }
     const afficherValeur = accueil ? dernier && ca > 0 : ca > 0
     return (
       <g key={m.mois}>
+        {ca === 0 && <rect x={x + 6} y={haut + hauteur - 3} width={fente - 12} height={3} rx="1.5" fill={colors.border.strong} />}
         {ca > 0 && <rect x={x + 6} y={haut + hauteur - h} width={fente - 12} height={h} rx="3" fill={colors.accent.brand} fillOpacity={accueil && !dernier ? 0.38 : 1} />}
         {afficherValeur && (
           <text x={x + fente / 2} y={haut + hauteur - h - 6} textAnchor={accueil && dernier ? 'end' : 'middle'} dx={accueil && dernier ? fente / 2 - 2 : 0} fontSize={accueil ? 16 : 11} fontWeight={accueil ? 700 : 500} fontFamily={police.texte} fill={accueil ? colors.text.primary : colors.text.secondary}>

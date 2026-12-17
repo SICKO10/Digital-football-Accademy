@@ -5,6 +5,7 @@ import { TitreEcran, Etiquette } from '../identite'
 import { secteurParCode } from '../../lib/secteursSponsor'
 import { formatDate } from './formatSponsor'
 import GuideInstallation from './GuideInstallation'
+import IdentiteSponsor from './IdentiteSponsor'
 
 // Page Compte : informations de l'entreprise, conditions d'utilisation, déconnexion.
 export default function CompteSponsor({ compte, onDeconnexion, afficherDeconnexion }) {
@@ -18,6 +19,7 @@ export default function CompteSponsor({ compte, onDeconnexion, afficherDeconnexi
   return (
     <div>
       <TitreEcran titre="Compte" sousTitre="Votre entreprise et vos conditions d'utilisation." />
+      {compte.role === 'gerant' && compte.statut === 'actif' && <IdentiteSponsor compte={compte} />}
       <section style={{ ...styleCarte(colors), marginBottom: '14px' }} aria-label="Informations de l'entreprise">
         <Etiquette as="h2" style={{ display: 'block', marginBottom: '8px' }}>Entreprise</Etiquette>
         <dl style={{ margin: 0, fontFamily: police.texte }}>

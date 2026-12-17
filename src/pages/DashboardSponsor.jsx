@@ -5,6 +5,8 @@ import { police } from '../tokens'
 import { useColors } from '../lib/theme'
 import { assurerCompteSponsor } from '../lib/compteSponsor'
 import { messageErreurSponsor } from '../lib/secteursSponsor'
+import { ThemeToggleButton } from '../lib/ThemeProvider'
+import { LogoSponsor } from '../components/espaceSponsor/PorteeSponsor'
 import NavigationSponsor from '../components/espaceSponsor/NavigationSponsor'
 import MesClubs from '../components/espaceSponsor/MesClubs'
 import CompteSponsor from '../components/espaceSponsor/CompteSponsor'
@@ -135,7 +137,7 @@ function DashboardSponsor() {
       <div>
         <TitreEcran titre="Clubs" sousTitre={clubs.length > 1 ? `${clubs.length} clubs partenaires` : undefined} />
         <MesClubs clubs={clubs} onOuvrir={ouvrirFiche} />
-        {gerant && clubs.length >= 2 && <div style={{ marginTop: '24px', maxWidth: '640px' }}><ComparaisonClubs onOuvrir={ouvrirFiche} /></div>}
+        {gerant && clubs.length >= 2 && <div style={{ marginTop: '24px' }}><ComparaisonClubs onOuvrir={ouvrirFiche} /></div>}
       </div>
     )
   } else if (section === 'vendeurs' && gerant) {
@@ -157,7 +159,18 @@ function DashboardSponsor() {
       <NavigationSponsor gerant={gerant} large={large} nomEntreprise={compte.raison_sociale} onDeconnexion={deconnexion} />
       <main style={{ flex: 1, minWidth: 0, padding: large ? '32px 32px 48px' : '20px 16px 96px' }}>
         <div style={{ maxWidth: etroit ? '720px' : '1100px', margin: '0 auto' }}>
-          {!large && <div style={{ fontSize: '18px', fontWeight: 700, marginBottom: '16px' }}>Digital<span style={{ color: colors.accent.green }}>Football</span></div>}
+          {!large && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <LogoSponsor nom={compte.raison_sociale} taille={36} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '16px', fontWeight: 700, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{compte.raison_sociale}</div>
+                  <div style={{ fontSize: '11.5px', color: colors.text.dim }}>avec Digital Football</div>
+                </div>
+              </div>
+              <ThemeToggleButton style={{ width: '44px', height: '44px' }} />
+            </div>
+          )}
           {contenu}
         </div>
       </main>

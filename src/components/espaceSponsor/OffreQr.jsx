@@ -1,23 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../supabase'
-import { colors } from '../../tokens'
+import { useColors } from '../../lib/theme'
 import { messageErreurSponsor } from '../../lib/secteursSponsor'
 import { formatDate } from './formatSponsor'
 import { Pastille } from './PetitsElements'
 import AcceptationCgu from './AcceptationCgu'
 
-const carte = { background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: '14px', padding: '16px', marginBottom: '14px' }
-const titre = { margin: '0 0 12px', fontSize: '15px', fontWeight: 700 }
-const etiquette = { display: 'block', fontSize: '12px', color: colors.text.muted, marginBottom: '4px' }
-const champ = { width: '100%', boxSizing: 'border-box', background: colors.background.raised, color: 'white', border: '1px solid #333', borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontFamily: 'inherit' }
-const texteDoux = { margin: 0, color: colors.text.secondary, fontSize: '14px', lineHeight: 1.6 }
 
-const STATUTS = {
+const styles = colors => ({
+  carte: { background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: '14px', padding: '16px', marginBottom: '14px' },
+  titre: { margin: '0 0 12px', fontSize: '15px', fontWeight: 700 },
+  etiquette: { display: 'block', fontSize: '12px', color: colors.text.muted, marginBottom: '4px' },
+  champ: { width: '100%', boxSizing: 'border-box', background: colors.background.raised, color: colors.text.primary, border: `1px solid ${colors.border.strong}`, borderRadius: '8px', padding: '10px 12px', fontSize: '14px', fontFamily: 'inherit' },
+  texteDoux: { margin: 0, color: colors.text.secondary, fontSize: '14px', lineHeight: 1.6 },
+  bouton: { border: 'none', borderRadius: '8px', padding: '12px 20px', fontSize: '14px', fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' },
+  boutonDiscret: { background: 'transparent', color: colors.text.secondary, border: `1px solid ${colors.border.strong}`, borderRadius: '8px', padding: '10px 14px', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' },
+  STATUTS: {
   brouillon: { label: 'Brouillon', couleur: colors.text.muted },
   soumise: { label: 'À relire par le club', couleur: colors.accent.amber },
   publiee: { label: 'Publiée', couleur: colors.accent.green },
   retiree: { label: 'Retirée', couleur: colors.accent.red },
-}
+},
+})
 
 const FORM_VIDE = { type: 'aucune', valeur: '', conditions: '', debut: '', fin: '', majeurs: false, alcool: false }
 
@@ -43,6 +47,8 @@ function resume(o) {
 // Offre QR d'une fiche club, côté sponsor (gérant seulement).
 // Masqué pour un vendeur ou si la lecture est refusée.
 function OffreQr({ sponsorId }) {
+  const colors = useColors()
+  const { carte, titre, etiquette, champ, texteDoux, bouton, boutonDiscret, STATUTS } = styles(colors)
   const [o, setO] = useState(null)
   const [etat, setEtat] = useState('chargement') // chargement | ok | masque | erreur
   const [form, setForm] = useState(FORM_VIDE)
@@ -220,7 +226,7 @@ function OffreQr({ sponsorId }) {
           )}
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button onClick={enregistrer} disabled={bloque} style={{ ...bouton, background: bloque ? colors.border.strong : colors.accent.green, color: bloque ? colors.text.dim : colors.background.base, cursor: bloque ? 'not-allowed' : 'pointer' }}>
+            <button onClick={enregistrer} disabled={bloque} style={{ ...bouton, background: bloque ? colors.border.strong : colors.accent.green, color: bloque ? colors.text.dim : colors.black, cursor: bloque ? 'not-allowed' : 'pointer' }}>
               {envoi ? 'Enregistrement...' : 'Enregistrer le brouillon'}
             </button>
             {modif && <button onClick={() => { setForm(formDepuis(o)); setModif(false); setMessage(null) }} disabled={envoi} style={boutonDiscret}>Annuler</button>}
@@ -231,7 +237,7 @@ function OffreQr({ sponsorId }) {
       {enCours && !modif && (
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           {o.statut === 'brouillon' && !o.contrat_termine && (
-            <button onClick={soumettre} disabled={envoi} style={{ ...bouton, background: colors.accent.green, color: colors.background.base, opacity: envoi ? 0.6 : 1 }}>
+            <button onClick={soumettre} disabled={envoi} style={{ ...bouton, background: colors.accent.green, color: colors.black, opacity: envoi ? 0.6 : 1 }}>
               {envoi ? 'Envoi...' : 'Envoyer au club'}
             </button>
           )}
@@ -253,7 +259,5 @@ function OffreQr({ sponsorId }) {
   )
 }
 
-const bouton = { border: 'none', borderRadius: '8px', padding: '12px 20px', fontSize: '14px', fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }
-const boutonDiscret = { background: 'transparent', color: colors.text.secondary, border: `1px solid ${colors.border.strong}`, borderRadius: '8px', padding: '10px 14px', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }
 
 export default OffreQr
