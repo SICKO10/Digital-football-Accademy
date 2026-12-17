@@ -2052,6 +2052,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [dispoJoueurs, setDispoJoueurs] = useState({}) // { [entrainement_id]: { [profil_joueur_id]: statut } } — auto-déclaré par le joueur
   const [demandesNote, setDemandesNote] = useState({}) // { [entrainement_id]: demande } — seances_notes_demandes
   const [demandeNoteEnCours, setDemandeNoteEnCours] = useState(null) // entrainement_id en cours d'envoi
+  const [absencesNote, setAbsencesNote] = useState([]) // seances_notes_absences : joueurs qui déclarent ne pas avoir été à la séance
   const [reponsesNote, setReponsesNote] = useState([]) // seances_notes_joueurs de toutes les demandes de l'éducateur, pour Stats Équipe → Notes joueurs
   const [rapportsRecents, setRapportsRecents] = useState([]) // derniers rapports d'analyse, pour le fil d'activité de l'accueil
   const [sousOngletEnt, setSousOngletEnt] = useState('liste') // 'liste' | 'prochaine'
@@ -2505,8 +2506,13 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       const { data: reponses } = await fetchToutesLignesIn(demandeIds, ids => supabase.from('seances_notes_joueurs')
         .select('*, profiles:profiles_public!seances_notes_joueurs_joueur_id_fkey(prenom, nom, avatar_url)').in('demande_id', ids).order('id'))
       setReponsesNote(reponses || [])
+      // Absences déclarées : un échec ici (table absente) ne doit pas bloquer les réponses.
+      const { data: absences } = await supabase.from('seances_notes_absences')
+        .select('demande_id, joueur_id, profiles:profiles_public!seances_notes_absences_joueur_id_fkey(prenom, nom)').in('demande_id', demandeIds)
+      setAbsencesNote(absences || [])
     } else {
       setReponsesNote([])
+      setAbsencesNote([])
     }
   }
 
@@ -2914,6 +2920,8 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [modeEditionApercu, setModeEditionApercu] = useState(false)
   const [ficheApercuEdit, setFicheApercuEdit] = useState(null) // copie éditable de ficheApercu.fiche_seance + categorie_tactique, tant que modeEditionApercu est actif
   const [savingFicheApercu, setSavingFicheApercu] = useState(false)
+  // Adresse de l'ancien PDF d'une fiche modifiée : retirée du stockage une fois le nouveau PDF bien enregistré.
+  const ancienPdfARetirer = useRef(null)
   const [generantPartage, setGenerantPartage] = useState(false)
   const [regenererApercuApresEdit, setRegenererApercuApresEdit] = useState(false) // déclenche la régénération auto du PDF une fois l'aperçu en lecture seule réaffiché après un save
   const [scanImageFile, setScanImageFile] = useState(null)
@@ -3404,6 +3412,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     const { error } = await avecRetrySession(() => supabase.from('seances_uploadees').update(payload).eq('id', ficheApercu.id))
     setSavingFicheApercu(false)
     if (error) { alert('Erreur lors de la sauvegarde : ' + error.message); return }
+    if (ficheApercu.fichier_url) ancienPdfARetirer.current = ficheApercu.fichier_url
     const updated = { ...ficheApercu, ...payload }
     setFicheApercu(updated)
     setMesSeancesOuvertes(prev => prev.map(s => (s.id === updated.id ? updated : s)))
@@ -3987,7 +3996,17 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     const { error: uploadError } = await supabase.storage.from('documents').upload(path, blob, { contentType: 'application/pdf', upsert: true })
     if (uploadError) throw uploadError
     const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(path)
-    await supabase.from('seances_uploadees').update({ fichier_url: publicUrl }).eq('id', ficheApercu.id)
+    const { error: majError } = await supabase.from('seances_uploadees').update({ fichier_url: publicUrl }).eq('id', ficheApercu.id)
+    // Ancien PDF de cette fiche retiré seulement si le nouveau est bien rattaché à la séance,
+    // et seulement dans le dossier de l'éducateur connecté. Un échec ici ne bloque rien.
+    const ancienUrl = ancienPdfARetirer.current || ficheApercu.fichier_url
+    ancienPdfARetirer.current = null
+    if (!majError && ancienUrl) {
+      const ancienChemin = decodeURIComponent((ancienUrl.split('/documents/')[1] || '').split('?')[0])
+      if (ancienChemin.startsWith(`fiches/${userId}/`) && ancienChemin !== path) {
+        supabase.storage.from('documents').remove([ancienChemin]).catch(e => console.error('Ancien PDF non retiré:', e))
+      }
+    }
     setFicheApercu(prev => (prev ? { ...prev, fichier_url: publicUrl } : prev))
     setMesSeancesOuvertes(prev => prev.map(s => s.id === ficheApercu.id ? { ...s, fichier_url: publicUrl } : s))
     return publicUrl
@@ -8751,6 +8770,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                   {legendeRpe}
                   {demandesTriees.map(d => {
                     const reponses = reponsesNote.filter(r => r.demande_id === d.id)
+                    const absents = absencesNote.filter(a => a.demande_id === d.id)
                     const moy = (cle) => reponses.length ? (reponses.reduce((acc, r) => acc + r[cle], 0) / reponses.length) : null
                     const mPlaisir = moy('notion_plaisir')
                     const rpes = reponses.map(rpeDeReponse).filter(Boolean)
@@ -8773,7 +8793,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                             <p style={{ margin: 0, fontWeight: 700, fontSize: '15px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.titre}</p>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
                               <EtiquetteStatut couleur={ouverte ? colors.accent.success : colors.text.dim}>{ouverte ? 'En cours' : 'Fermée'}</EtiquetteStatut>
-                              <span style={{ fontSize: '13px', color: colors.text.secondary }}>{reponses.length} réponse{reponses.length !== 1 ? 's' : ''}{(d.joueurs_cibles?.length || joueurs.length) ? ` / ${d.joueurs_cibles?.length || joueurs.length}` : ''}</span>
+                              <span style={{ fontSize: '13px', color: colors.text.secondary }}>{reponses.length} réponse{reponses.length !== 1 ? 's' : ''}{(d.joueurs_cibles?.length || joueurs.length) ? ` / ${d.joueurs_cibles?.length || joueurs.length}` : ''}{absents.length > 0 ? ` · ${absents.length} absent${absents.length > 1 ? 's' : ''}` : ''}</span>
                             </div>
                             {reponses.length > 0 && (
                               <Jauge hauteur={5} legende={false} style={{ marginTop: '8px', maxWidth: '260px' }}
@@ -8792,6 +8812,12 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                           )}
                           <span aria-hidden="true" style={{ color: colors.text.dim, display: 'inline-flex' }}><IcoChevronBas ouvert={ouvert} /></span>
                         </button>
+
+                        {ouvert && absents.length > 0 && (
+                          <p style={{ margin: 0, padding: '12px 18px', borderTop: craieRessenti, fontSize: '13px', color: colors.text.secondary }}>
+                            <strong style={{ color: colors.text.primary }}>Absents déclarés :</strong> {absents.map(a => `${a.profiles?.prenom || ''} ${a.profiles?.nom || ''}`.trim()).filter(Boolean).join(', ')}
+                          </p>
+                        )}
 
                         {ouvert && (
                           reponses.length === 0 ? (
