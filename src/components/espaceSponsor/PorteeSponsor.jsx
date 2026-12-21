@@ -47,8 +47,8 @@ export function LogoSponsor({ nom, taille = 40, surMarque = false }) {
   }
   const marque = colors.accent.brand || colors.accent.green
   // Sur la navigation peinte à la couleur de marque, la pastille s'inverse.
-  const fond = surMarque ? colors.accent.onBrand : marque
-  const encre = surMarque ? marque : texteSur(marque)
+  const fond = surMarque ? colors.background.surface : marque
+  const encre = surMarque ? colors.text.primary : texteSur(marque)
   return (
     <div aria-hidden="true" style={{ width: taille, height: taille, borderRadius: 8, flexShrink: 0, background: fond, color: encre, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: police.titre, fontWeight: 700, fontSize: Math.round(taille * 0.38) }}>
       {initiales(nom)}

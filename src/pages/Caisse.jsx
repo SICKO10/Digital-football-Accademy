@@ -5,7 +5,7 @@ import { police } from '../tokens'
 import { useColors } from '../lib/theme'
 import { ThemeToggleButton } from '../lib/ThemeProvider'
 import { LogoSponsor } from '../components/espaceSponsor/PorteeSponsor'
-import { useIdentiteSponsor } from '../lib/identiteSponsorContexte'
+import { useFondMarque } from '../lib/identiteSponsorContexte'
 import { messageErreurSponsor } from '../lib/secteursSponsor'
 import { formatEuros } from '../components/espaceSponsor/formatSponsor'
 import Scanner from '../components/caisse/Scanner'
@@ -38,10 +38,8 @@ function heureCourte(d) {
 
 export default function Caisse() {
   const colors = useColors()
-  const { identite } = useIdentiteSponsor()
-  // Avec une couleur de marque, l'en-tête est peint à cette couleur (texte blanc ou encre calculé).
-  const marque = !!identite?.couleur_marque
-  const encre = marque ? colors.accent.onBrand : null
+  // Avec une couleur de marque, l'en-tête prend un ton sobre dérivé de cette couleur.
+  const { marque, fond: fondMarque, encre } = useFondMarque()
   const navigate = useNavigate()
   const [etat, setEtat] = useState('chargement') // chargement | ok | inactif | pas_compte | erreur
   const [compte, setCompte] = useState(null)
@@ -293,7 +291,7 @@ export default function Caisse() {
 
   return (
     <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: colors.background.base, color: colors.text.primary, fontFamily: police.texte }}>
-      <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, minHeight: 60, padding: '0 14px', paddingTop: 'env(safe-area-inset-top)', borderBottom: `1px solid ${colors.border.default}`, boxShadow: marque ? 'none' : `inset 0 -3px 0 ${colors.accent.brand}`, background: marque ? colors.accent.brand : colors.background.surface, color: encre || undefined }}>
+      <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, minHeight: 60, padding: '0 14px', paddingTop: 'env(safe-area-inset-top)', borderBottom: `1px solid ${colors.border.default}`, boxShadow: marque ? 'none' : `inset 0 -3px 0 ${colors.accent.brand}`, background: marque ? fondMarque : colors.background.surface, color: encre || undefined }}>
         {estGerant && (
           <button type="button" onClick={() => navigate('/sponsor')} aria-label="Retour à mon espace" style={petitEntete}>Mon espace</button>
         )}

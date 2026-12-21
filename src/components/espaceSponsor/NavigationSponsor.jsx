@@ -5,7 +5,7 @@ import { ThemeToggleButton } from '../../lib/ThemeProvider'
 import { police } from '../../tokens'
 import { CLASSE_CLIQUABLE } from '../../lib/identite'
 import { LogoSponsor } from './PorteeSponsor'
-import { useIdentiteSponsor } from '../../lib/identiteSponsorContexte'
+import { useFondMarque } from '../../lib/identiteSponsorContexte'
 
 // Navigation de l'espace sponsor : barre du bas sur téléphone, colonne à gauche sur ordinateur.
 // Chaque entrée est une adresse (/sponsor, /sponsor/clubs...) : le bouton retour du téléphone marche.
@@ -21,12 +21,8 @@ function entreesSponsor(gerant) {
 
 export default function NavigationSponsor({ gerant, large, nomEntreprise, onDeconnexion }) {
   const colors = useColors()
-  const { identite } = useIdentiteSponsor()
-  // Avec une couleur de marque : la navigation est peinte à cette couleur, le texte
-  // vient de `onBrand` (blanc ou encre, calculé pour rester lisible). Sans : look neutre.
-  const marque = !!identite?.couleur_marque
-  const fond = marque ? colors.accent.brand : null
-  const encre = marque ? colors.accent.onBrand : null
+  // Avec une couleur de marque : navigation à un ton sobre dérivé de cette couleur.
+  const { marque, fond, encre } = useFondMarque()
   const entrees = entreesSponsor(gerant)
   const lien = (e, actif) => ({
     display: 'flex', alignItems: 'center', textDecoration: 'none', fontFamily: police.texte, boxSizing: 'border-box',
