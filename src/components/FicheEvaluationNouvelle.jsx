@@ -270,7 +270,7 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
   })
 
   const terminer = () => majEvaluation({ statut: 'terminee', verrouillee_joueur: true })
-  const rouvrir = () => majEvaluation({ statut: 'brouillon' })
+  const rouvrir = () => majEvaluation({ statut: 'brouillon', verrouillee_joueur: false })
 
   const valeurCourante = (c) => {
     if (brouillonsLocaux[c.id] !== undefined) return brouillonsLocaux[c.id]
