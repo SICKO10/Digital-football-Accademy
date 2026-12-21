@@ -124,6 +124,7 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
   evRef.current = ev
   actifRef.current = actif
   const termine = ev?.statut === 'terminee'
+  const [confirmerFin, setConfirmerFin] = useState(false)
   const visibleJoueur = !!ev?.visible_joueur
   useEffect(() => { onVisibiliteChange?.(visibleJoueur) }, [visibleJoueur, onVisibiliteChange])
   const peutEditer = !readOnly && !termine
@@ -458,26 +459,55 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
       </section>
 
       {!readOnly && (
-        <section style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-          <Bascule colors={colors} actif={!!ev?.visible_joueur} couleur={colors.accent.green} disabled={termine}
-            titre={ev?.visible_joueur ? 'Visible par le joueur' : 'Masquée au joueur'}
-            texte={ev?.visible_joueur ? 'Le joueur verra cette évaluation une fois terminée' : 'Seul le staff voit cette évaluation'}
-            onClick={() => majEvaluation({ visible_joueur: !ev?.visible_joueur })} />
-          <Bascule colors={colors} actif={!!ev?.autorise_prefill_joueur} couleur={colors.accent.blue} disabled={termine}
-            titre={ev?.autorise_prefill_joueur ? 'Auto-évaluation autorisée' : 'Auto-évaluation non autorisée'}
-            texte="Le joueur peut se noter avant toi (ses notes s'affichent à côté des tiennes)"
-            onClick={() => majEvaluation({ autorise_prefill_joueur: !ev?.autorise_prefill_joueur })} />
+        <section style={{ background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: 12, padding: 14, marginBottom: 14 }}>
+          <h4 style={{ margin: '0 0 2px', color: colors.text.primary, fontSize: 14, fontWeight: 800 }}>Partage avec le joueur</h4>
+          <p style={{ margin: '0 0 12px', color: colors.text.faint, fontSize: 12, lineHeight: 1.5 }}>
+            Ces deux réglages s'enregistrent tout seuls, dès que tu cliques. Il n'y a pas de bouton « enregistrer » : ta fiche reste modifiable tant que tu ne l'as pas validée.
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <Bascule colors={colors} actif={!!ev?.visible_joueur} couleur={colors.accent.green} disabled={termine}
+              titre="Le joueur voit mes notes"
+              texte={ev?.visible_joueur ? 'Oui : il les verra quand tu auras validé la fiche.' : 'Non : seul le staff voit cette fiche.'}
+              onClick={() => majEvaluation({ visible_joueur: !ev?.visible_joueur })} />
+            <Bascule colors={colors} actif={!!ev?.autorise_prefill_joueur} couleur={colors.accent.blue} disabled={termine}
+              titre="Le joueur peut s'auto-évaluer"
+              texte={ev?.autorise_prefill_joueur ? "Oui : il se note avant toi, sans voir tes notes. Ses notes s'affichent à côté des tiennes." : "Non : le joueur ne peut rien remplir."}
+              onClick={() => majEvaluation({ autorise_prefill_joueur: !ev?.autorise_prefill_joueur })} />
+          </div>
+          {!ev && <p style={{ color: colors.text.faint, fontSize: 11, margin: '10px 0 0' }}>La fiche est créée dès que tu remplis un premier critère.</p>}
         </section>
       )}
 
       {!readOnly && !termine && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, alignItems: 'center' }}>
-          {!ev && <span style={{ color: colors.text.faint, fontSize: 12 }}>Rien n'est créé tant que tu n'as pas rempli un critère.</span>}
-          <button type="button" disabled={!ev || etat === 'enregistrement'} onClick={terminer}
-            style={{ background: colors.accent.blue, color: '#0a0a0a', border: 'none', borderRadius: 8, padding: '10px 22px', fontWeight: 800, cursor: ev ? 'pointer' : 'default', opacity: ev ? 1 : 0.5 }}>
-            Terminer l'évaluation
-          </button>
-        </div>
+        <section style={{ background: colors.accent.amber + '12', border: `1px solid ${colors.accent.amber}66`, borderRadius: 12, padding: 14 }}>
+          <h4 style={{ margin: '0 0 6px', color: colors.text.primary, fontSize: 14, fontWeight: 800 }}>Dernière étape : valider la fiche</h4>
+          <p style={{ margin: '0 0 6px', color: colors.text.secondary, fontSize: 12, lineHeight: 1.55 }}>
+            Valide quand tu as fini de noter. Ce n'est pas un bouton d'enregistrement : il fige la fiche.
+          </p>
+          <ul style={{ margin: '0 0 12px', paddingLeft: 18, color: colors.text.secondary, fontSize: 12, lineHeight: 1.6 }}>
+            <li>{ev?.autorise_prefill_joueur ? "L'auto-évaluation du joueur sera verrouillée : il ne pourra plus la changer." : "Le joueur n'a pas d'auto-évaluation à remplir."}</li>
+            <li>{ev?.visible_joueur ? 'Le joueur verra tes notes, ton commentaire et tes objectifs.' : "Le joueur ne verra rien : la fiche reste réservée au staff."}</li>
+            <li>Tu pourras la rouvrir ensuite avec « Rouvrir pour modifier ».</li>
+          </ul>
+          {!confirmerFin ? (
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="button" disabled={!ev || etat === 'enregistrement'} onClick={() => setConfirmerFin(true)}
+                style={{ background: colors.accent.blue, color: '#0a0a0a', border: 'none', borderRadius: 8, padding: '11px 22px', fontWeight: 800, cursor: ev ? 'pointer' : 'default', opacity: ev ? 1 : 0.5 }}>
+                Valider et verrouiller la fiche
+              </button>
+            </div>
+          ) : (
+            <div style={{ background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: 10, padding: 12 }}>
+              <p style={{ margin: '0 0 10px', color: colors.text.primary, fontSize: 13, fontWeight: 700 }}>Confirmer ? La fiche sera terminée et verrouillée.</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <button type="button" onClick={() => setConfirmerFin(false)}
+                  style={{ background: 'transparent', color: colors.text.secondary, border: `1px solid ${colors.border.default}`, borderRadius: 8, padding: '10px 18px', fontWeight: 700, cursor: 'pointer' }}>Non, continuer à modifier</button>
+                <button type="button" disabled={etat === 'enregistrement'} onClick={async () => { await terminer(); setConfirmerFin(false) }}
+                  style={{ background: colors.accent.blue, color: '#0a0a0a', border: 'none', borderRadius: 8, padding: '10px 18px', fontWeight: 800, cursor: 'pointer' }}>Oui, valider</button>
+              </div>
+            </div>
+          )}
+        </section>
       )}
     </Enveloppe>
   )
@@ -487,10 +517,15 @@ function CadreIntegre({ children }) { return <div>{children}</div> }
 
 function Bascule({ colors, actif, couleur, titre, texte, onClick, disabled }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled}
-      style={{ flex: '1 1 220px', textAlign: 'left', background: actif ? couleur + '15' : colors.background.surface, border: `1px solid ${actif ? couleur : colors.border.default}`, borderRadius: 10, padding: 12, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1 }}>
-      <div style={{ color: actif ? couleur : colors.text.faint, fontWeight: 700, fontSize: 12 }}>{titre}</div>
-      <div style={{ color: colors.text.faint, fontSize: 11, marginTop: 2 }}>{texte}</div>
+    <button type="button" role="switch" aria-checked={actif} onClick={onClick} disabled={disabled}
+      style={{ flex: '1 1 240px', textAlign: 'left', background: actif ? couleur + '15' : colors.background.sunken, border: `1px solid ${actif ? couleur : colors.border.default}`, borderRadius: 10, padding: 12, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+      <span aria-hidden="true" style={{ flexShrink: 0, width: 40, height: 22, borderRadius: 11, background: actif ? couleur : colors.border.default, position: 'relative', marginTop: 1 }}>
+        <span style={{ position: 'absolute', top: 2, left: actif ? 20 : 2, width: 18, height: 18, borderRadius: '50%', background: '#fff', transition: 'left .15s' }} />
+      </span>
+      <span>
+        <span style={{ display: 'block', color: colors.text.primary, fontWeight: 700, fontSize: 13 }}>{titre} <span style={{ color: actif ? couleur : colors.text.faint, fontSize: 11, fontWeight: 800 }}>{actif ? 'OUI' : 'NON'}</span></span>
+        <span style={{ display: 'block', color: colors.text.faint, fontSize: 12, marginTop: 2, lineHeight: 1.45 }}>{texte}</span>
+      </span>
     </button>
   )
 }

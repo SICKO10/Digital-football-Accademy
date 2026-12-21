@@ -134,3 +134,4 @@ Liste complète et à jour (12 points) : [docs/rgpd/README.md](docs/rgpd/README.
 - Notes non visibles par le joueur : en droit, une demande d'accès officielle du joueur ou des parents peut quand même les couvrir. Choix de Kevin maintenu (notes de travail sans information confidentielle) ; à faire confirmer.
 - Rédaction de la limitation de responsabilité de Digital Football (la loi ne permet pas d'écarter toute responsabilité : obligations de sous-traitant, sécurité, contrat de sous-traitance article 28).
 - Données de mineurs, consentement des parents, durée de conservation, journal des accès.
+  - Refonte visuelle de la fiche « Mes évaluations » joueur (2026-12-21, Sonnet 5.5) : MesEvaluationsJoueur.jsx, sauvegarde backups/MesEvaluationsJoueur.jsx.2026-12-21-refonte
