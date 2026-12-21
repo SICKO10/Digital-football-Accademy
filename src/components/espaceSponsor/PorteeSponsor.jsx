@@ -36,16 +36,21 @@ export default function PorteeSponsor({ children }) {
 const initiales = nom => (nom || '').split(/\s+/).filter(Boolean).slice(0, 2).map(m => m[0]).join('').toUpperCase() || 'S'
 
 // Logo du sponsor, ou ses initiales dans une pastille à sa couleur.
-export function LogoSponsor({ nom, taille = 40 }) {
+export function LogoSponsor({ nom, taille = 40, surMarque = false }) {
   const colors = useColors()
   const { identite } = useIdentiteSponsor()
   const [urlCassee, setUrlCassee] = useState(null)
   if (identite?.logo_url && urlCassee !== identite.logo_url) {
-    return <img src={identite.logo_url} alt="" onError={() => setUrlCassee(identite.logo_url)} style={{ width: taille, height: taille, objectFit: 'contain', borderRadius: 8, flexShrink: 0, background: 'transparent' }} />
+    // Sur un fond de marque, le logo est posé sur une tuile neutre pour rester lisible.
+    const img = <img src={identite.logo_url} alt="" onError={() => setUrlCassee(identite.logo_url)} style={{ width: taille, height: taille, objectFit: 'contain', borderRadius: 8, flexShrink: 0, background: 'transparent', display: 'block' }} />
+    return surMarque ? <div style={{ padding: 4, borderRadius: 12, background: colors.background.surface, flexShrink: 0, alignSelf: 'flex-start' }}>{img}</div> : img
   }
-  const fond = colors.accent.brand || colors.accent.green
+  const marque = colors.accent.brand || colors.accent.green
+  // Sur la navigation peinte à la couleur de marque, la pastille s'inverse.
+  const fond = surMarque ? colors.accent.onBrand : marque
+  const encre = surMarque ? marque : texteSur(marque)
   return (
-    <div aria-hidden="true" style={{ width: taille, height: taille, borderRadius: 8, flexShrink: 0, background: fond, color: texteSur(fond), display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: police.titre, fontWeight: 700, fontSize: Math.round(taille * 0.38) }}>
+    <div aria-hidden="true" style={{ width: taille, height: taille, borderRadius: 8, flexShrink: 0, background: fond, color: encre, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: police.titre, fontWeight: 700, fontSize: Math.round(taille * 0.38) }}>
       {initiales(nom)}
     </div>
   )

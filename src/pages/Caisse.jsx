@@ -5,6 +5,7 @@ import { police } from '../tokens'
 import { useColors } from '../lib/theme'
 import { ThemeToggleButton } from '../lib/ThemeProvider'
 import { LogoSponsor } from '../components/espaceSponsor/PorteeSponsor'
+import { useIdentiteSponsor } from '../lib/identiteSponsorContexte'
 import { messageErreurSponsor } from '../lib/secteursSponsor'
 import { formatEuros } from '../components/espaceSponsor/formatSponsor'
 import Scanner from '../components/caisse/Scanner'
@@ -37,6 +38,10 @@ function heureCourte(d) {
 
 export default function Caisse() {
   const colors = useColors()
+  const { identite } = useIdentiteSponsor()
+  // Avec une couleur de marque, l'en-tête est peint à cette couleur (texte blanc ou encre calculé).
+  const marque = !!identite?.couleur_marque
+  const encre = marque ? colors.accent.onBrand : null
   const navigate = useNavigate()
   const [etat, setEtat] = useState('chargement') // chargement | ok | inactif | pas_compte | erreur
   const [compte, setCompte] = useState(null)
@@ -240,6 +245,8 @@ export default function Caisse() {
   const carte = { background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: 16, padding: 16 }
   const petit = { background: 'transparent', color: colors.text.secondary, border: `1px solid ${colors.border.strong}`, borderRadius: 10, padding: '8px 14px', fontSize: 14, cursor: 'pointer', minHeight: 44, fontFamily: police.texte }
 
+  const petitEntete = marque ? { ...petit, color: encre, border: `1px solid ${encre}` } : petit
+
   const listeAchats = (
     <div>
       <h2 style={{ fontFamily: police.titre, fontSize: 18, margin: '0 0 6px' }}>{estGerant ? 'Achats des 7 derniers jours' : 'Mes achats des dernières 24 heures'}</h2>
@@ -286,19 +293,19 @@ export default function Caisse() {
 
   return (
     <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: colors.background.base, color: colors.text.primary, fontFamily: police.texte }}>
-      <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, minHeight: 60, padding: '0 14px', paddingTop: 'env(safe-area-inset-top)', borderBottom: `1px solid ${colors.border.default}`, boxShadow: `inset 0 -3px 0 ${colors.accent.brand}`, background: colors.background.surface }}>
+      <header style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, minHeight: 60, padding: '0 14px', paddingTop: 'env(safe-area-inset-top)', borderBottom: `1px solid ${colors.border.default}`, boxShadow: marque ? 'none' : `inset 0 -3px 0 ${colors.accent.brand}`, background: marque ? colors.accent.brand : colors.background.surface, color: encre || undefined }}>
         {estGerant && (
-          <button type="button" onClick={() => navigate('/sponsor')} aria-label="Retour à mon espace" style={petit}>Mon espace</button>
+          <button type="button" onClick={() => navigate('/sponsor')} aria-label="Retour à mon espace" style={petitEntete}>Mon espace</button>
         )}
-        {etat === 'ok' && <LogoSponsor nom={compte.raison_sociale} taille={40} />}
+        {etat === 'ok' && <LogoSponsor nom={compte.raison_sociale} taille={40} surMarque={marque} />}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: police.titre, fontSize: 19, fontWeight: 700, lineHeight: 1.1 }}>Caisse</div>
-          {etat === 'ok' && <div style={{ fontSize: 13, color: colors.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{compte.raison_sociale} · avec Digital Football</div>}
+          {etat === 'ok' && <div style={{ fontSize: 13, color: encre || colors.text.secondary, opacity: marque ? 0.9 : 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{compte.raison_sociale} · avec Digital Football</div>}
         </div>
         {etat === 'ok' && !large && (
-          <button type="button" onClick={() => setVoletAchats(true)} style={petit}>Achats</button>
+          <button type="button" onClick={() => setVoletAchats(true)} style={petitEntete}>Achats</button>
         )}
-        <ThemeToggleButton style={{ width: 44, height: 44, flexShrink: 0 }} />
+        <ThemeToggleButton style={{ width: 44, height: 44, flexShrink: 0, ...(marque ? { color: encre, border: `1px solid ${encre}` } : {}) }} />
       </header>
 
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
