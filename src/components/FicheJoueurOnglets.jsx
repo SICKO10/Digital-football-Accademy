@@ -74,29 +74,48 @@ export default function FicheJoueurOnglets({ equipeJoueurId, joueurNom, poste, c
     return () => { annule = true }
   }, [equipeJoueurId, educateurId])
 
-  const cartePasti = { fontSize: 10, fontWeight: 800, textTransform: 'uppercase', borderRadius: 999, padding: '3px 8px' }
+  const cartePasti = { fontSize: 11, fontWeight: 700, borderRadius: 999, padding: '4px 10px', whiteSpace: 'nowrap' }
+  const [club, setClub] = useState(null)
+  const idClub = modele?.club_id || educateurId || monId
+  useEffect(() => {
+    if (!idClub) return undefined
+    let annule = false
+    supabase.from('profiles').select('club, avatar_url, couleur_principale').eq('id', idClub).maybeSingle()
+      .then(({ data }) => { if (!annule) setClub(data || null) })
+    return () => { annule = true }
+  }, [idClub])
+  const accent = /^#[0-9a-fA-F]{6}$/.test(club?.couleur_principale || '') ? club.couleur_principale : colors.accent.blue
   const ONGLETS = [['evaluation', 'Évaluation'], ['tests', 'Tests'], ['notes', 'Notes'], ['historique', 'Historique']]
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
       <div onClick={e => e.stopPropagation()} role="dialog" aria-label={`Fiche de ${joueurNom || 'joueur'}`}
         style={{ background: colors.background.sunken, border: `1px solid ${colors.border.default}`, borderRadius: 16, padding: 20, width: '100%', maxWidth: 820, maxHeight: '92vh', overflowY: 'auto', boxSizing: 'border-box' }}>
-        {/* En-tête */}
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 14 }}>
-          <div aria-hidden="true" style={{ width: 46, height: 46, borderRadius: '50%', background: colors.accent.blue + '25', color: colors.accent.blue, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 16, flexShrink: 0 }}>
-            {initiales(joueurNom)}
+        {/* En-tête nominatif aux couleurs du club (même visuel que la fiche joueur et l'impression) */}
+        <div style={{ margin: '-20px -20px 16px', padding: '18px 20px 16px', borderTop: `4px solid ${accent}`, borderRadius: '16px 16px 0 0', borderBottom: `1px solid ${colors.border.subtle}`, background: `linear-gradient(135deg, ${accent}2e 0%, ${accent}0f 60%, transparent 100%)` }}>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+            <div style={{ width: 64, height: 64, flexShrink: 0, borderRadius: '50%', background: '#fff', border: `2px solid ${accent}`, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              {club?.avatar_url
+                ? <img src={club.avatar_url} alt={club.club || 'Club'} style={{ width: '82%', height: '82%', objectFit: 'contain' }} />
+                : <span aria-hidden="true" style={{ fontWeight: 800, fontSize: 20, color: '#0f172a' }}>{initiales(club?.club || joueurNom)}</span>}
+            </div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ color: accent, fontSize: 11, fontWeight: 800, letterSpacing: 1.6, textTransform: 'uppercase' }}>{club?.club || "Fiche d'évaluation"}</div>
+              <h3 style={{ color: colors.text.primary, margin: '2px 0 0', fontSize: 22, fontWeight: 800, lineHeight: 1.15, wordBreak: 'break-word' }}>{joueurNom || 'Joueur'}</h3>
+              <div style={{ color: colors.text.secondary, fontSize: 13, marginTop: 2 }}>Fiche d'évaluation · {modele.nom} (version {version.numero})</div>
+            </div>
+            <button onClick={onClose} aria-label="Fermer" style={{ alignSelf: 'flex-start', background: 'none', border: 'none', color: colors.text.faint, fontSize: 26, cursor: 'pointer', lineHeight: 1, minWidth: 40, minHeight: 40 }}>×</button>
           </div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <h3 style={{ color: colors.text.primary, margin: '0 0 3px', fontSize: 17, fontWeight: 800 }}>{joueurNom || 'Joueur'}</h3>
-            <p style={{ color: colors.text.faint, fontSize: 12, margin: 0 }}>
-              {[categorieCle ? labelCategorie(categorieCle) : null, poste ? LIBELLE_POSTE[poste] : null, ligne?.numero ? `n° ${ligne.numero}` : null, `${modele.nom} (version ${version.numero})`].filter(Boolean).join(' · ')}
-            </p>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>
+            {categorieCle && <span style={{ ...cartePasti, background: accent, border: `1px solid ${accent}`, color: colors.accent.onBrand || '#0a0a0a' }}>{labelCategorie(categorieCle)}</span>}
+            {poste && <span style={{ ...cartePasti, background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, color: colors.text.secondary }}>{LIBELLE_POSTE[poste]}</span>}
+            {ligne?.numero ? <span style={{ ...cartePasti, background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, color: colors.text.secondary }}>N° {ligne.numero}</span> : null}
+            {pastilleVisible && <span style={{ ...cartePasti, color: colors.accent.success || '#4ade80', border: `1px solid ${colors.accent.success || '#4ade80'}` }}>Visible par le joueur</span>}
+            <span style={{ flex: 1 }} />
+            <BoutonImprimerEvaluation mode="joueur" educateurId={educateurId} equipeJoueurId={equipeJoueurId} joueurNom={joueurNom} poste={poste} numero={ligne?.numero}
+              cadre={{ modele, version, criteres, params, categorieCle }} libelle="Imprimer" style={{ padding: '6px 10px', fontSize: 12, minHeight: 36 }} />
+            {onOuvrirAncienne && <button onClick={onOuvrirAncienne} style={{ background: 'none', border: `1px solid ${colors.border.default}`, color: colors.text.secondary, borderRadius: 8, padding: '6px 10px', fontSize: 12, fontWeight: 700, cursor: 'pointer', minHeight: 36 }}>Ancienne fiche</button>}
           </div>
-          {<BoutonImprimerEvaluation mode="joueur" educateurId={educateurId} equipeJoueurId={equipeJoueurId} joueurNom={joueurNom} poste={poste} numero={ligne?.numero}
-            cadre={{ modele, version, criteres, params, categorieCle }} libelle="Imprimer" style={{ padding: '6px 10px', fontSize: 12, minHeight: 36 }} />}
-          {onOuvrirAncienne && <button onClick={onOuvrirAncienne} style={{ background: 'none', border: `1px solid ${colors.border.default}`, color: colors.text.secondary, borderRadius: 8, padding: '6px 10px', fontSize: 12, fontWeight: 700, cursor: 'pointer', minHeight: 36 }}>Ancienne fiche</button>}
-          {pastilleVisible && <span style={{ ...cartePasti, color: colors.accent.green, border: `1px solid ${colors.accent.green}` }}>Visible par le joueur</span>}
-          <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', color: colors.text.faint, fontSize: 24, cursor: 'pointer', lineHeight: 1, minWidth: 36, minHeight: 36 }}>×</button>
         </div>
 
         <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${colors.border.subtle}`, marginBottom: 14, overflowX: 'auto' }}>

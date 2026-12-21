@@ -17,6 +17,7 @@ const ECHELLE = [
 ]
 const ORDRE_PILIERS = ['Tactique', 'Technique', 'Physique', 'Mental']
 const PILIERS_FIN = ['Tests', 'Oui / non', 'Par poste']
+const NIVEAU_COULEUR = { 1: '#ef4444', 2: '#fbbf24', 3: '#4ade80' }
 const COULEUR_PILIER = { Tactique: '#f59e0b', Technique: '#3b82f6', Physique: '#4ade80', Mental: '#a78bfa' }
 const LIBELLE_POSTE = { gardien: 'Gardien', defenseur: 'Défenseur', milieu: 'Milieu', attaquant: 'Attaquant' }
 
@@ -289,35 +290,36 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
   const periode = nb && actif?.numero ? libelleRang(actif.numero, nb) : null
   const style = { champ: { background: colors.background.base, border: `1px solid ${colors.border.default}`, borderRadius: 8, padding: 8, color: colors.text.primary, fontSize: 13, fontFamily: 'Barlow, sans-serif', boxSizing: 'border-box' } }
 
-  const ligneCritere = (c) => {
+  const ligneCritere = (c, premier = false) => {
     const val = valeurCourante(c)
     const prec = valeursPrec[c.id]
     const auto = c.type === 'note' && ev ? (autoRes[ev.id] || {})[c.id]?.note : null
     const ecart = typeof auto === 'number' && typeof val === 'number' ? Math.abs(auto - val) : null
     return (
-      <div key={c.id} style={{ padding: '10px 0', borderTop: `1px solid ${colors.border.subtle}` }}>
+      <div key={c.id} style={{ padding: '12px 0', borderTop: premier ? 'none' : `1px solid ${colors.border.subtle}` }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-            <div style={{ color: colors.text.primary, fontSize: 13, fontWeight: 700 }}>
+            <div style={{ color: colors.text.primary, fontSize: 15, fontWeight: 700 }}>
               {c.libelle}
               {c.obligatoire && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, color: colors.text.faint, textTransform: 'uppercase' }}>Obligatoire</span>}
               {c.poste && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, color: colors.text.faint, textTransform: 'uppercase' }}>{LIBELLE_POSTE[c.poste]}</span>}
             </div>
-            {c.acquis_quand && <div style={{ color: colors.text.faint, fontSize: 11, marginTop: 2 }}>Acquis quand : {c.acquis_quand}</div>}
+            {c.acquis_quand && <div style={{ color: colors.text.faint, fontSize: 12, marginTop: 2, lineHeight: 1.45 }}>Acquis quand : {c.acquis_quand}</div>}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {c.type === 'note' && (
               <>
-                <div role="group" aria-label={c.libelle} style={{ display: 'flex', gap: 4 }}>
+                <div role="group" aria-label={c.libelle} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {ECHELLE.map(x => {
                     const choisi = val === x.v
+                    const nc = NIVEAU_COULEUR[x.v]
                     return (
                       <button key={x.v} type="button" disabled={!peutEditer} onClick={() => saisir(c, choisi ? null : x.v, false)}
                         aria-pressed={choisi} title={x.label}
-                        style={{ minWidth: 74, minHeight: 36, padding: '6px 8px', fontSize: 12, fontWeight: 700, borderRadius: 8, cursor: peutEditer ? 'pointer' : 'default', fontFamily: 'Barlow, sans-serif',
-                          background: choisi ? colors.accent.blue + '25' : colors.background.base, color: choisi ? colors.accent.blue : colors.text.faint,
-                          border: `1px solid ${choisi ? colors.accent.blue : colors.border.default}` }}>
-                        {x.court} · {x.label}
+                        style={{ minWidth: 82, minHeight: 38, padding: '6px 14px', fontSize: 13, fontWeight: 700, borderRadius: 999, cursor: peutEditer ? 'pointer' : 'default', fontFamily: 'Barlow, sans-serif',
+                          background: choisi ? nc : 'transparent', color: choisi ? '#0a0a0a' : colors.text.secondary,
+                          border: `1.5px solid ${choisi ? nc : colors.border.default}` }}>
+                        {x.label}
                       </button>
                     )
                   })}
@@ -349,9 +351,9 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
                   const choisi = val === x.v
                   return (
                     <button key={x.l} type="button" disabled={!peutEditer} onClick={() => saisir(c, choisi ? null : x.v, false)} aria-pressed={choisi}
-                      style={{ minWidth: 64, minHeight: 36, fontSize: 12, fontWeight: 700, borderRadius: 8, cursor: peutEditer ? 'pointer' : 'default', fontFamily: 'Barlow, sans-serif',
-                        background: choisi ? colors.accent.blue + '25' : colors.background.base, color: choisi ? colors.accent.blue : colors.text.faint,
-                        border: `1px solid ${choisi ? colors.accent.blue : colors.border.default}` }}>{x.l}</button>
+                      style={{ minWidth: 70, minHeight: 38, fontSize: 13, fontWeight: 700, borderRadius: 999, cursor: peutEditer ? 'pointer' : 'default', fontFamily: 'Barlow, sans-serif',
+                        background: choisi ? (x.v ? NIVEAU_COULEUR[3] : NIVEAU_COULEUR[1]) : 'transparent', color: choisi ? '#0a0a0a' : colors.text.secondary,
+                        border: `1.5px solid ${choisi ? (x.v ? NIVEAU_COULEUR[3] : NIVEAU_COULEUR[1]) : colors.border.default}` }}>{x.l}</button>
                   )
                 })}
                 {typeof prec === 'boolean' && <span style={{ color: colors.text.faint, fontSize: 11 }}>Avant : {prec ? 'oui' : 'non'}</span>}
@@ -377,9 +379,9 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
     const precs = notes.map(c => valeursPrec[c.id]).filter(v => typeof v === 'number')
     const moyPrec = moyenne(precs)
     return (
-      <section key={g.nom} style={{ background: colors.background.surface, border: `1px solid ${couleur}33`, borderRadius: 12, padding: 14, marginBottom: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-          <h4 style={{ margin: 0, color: couleur, fontSize: 12, fontWeight: 800, textTransform: 'uppercase' }}>{g.nom}</h4>
+      <section key={g.nom} style={{ background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: 16, marginBottom: 14, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '12px 16px', background: couleur + '1a', borderBottom: `1px solid ${colors.border.subtle}`, flexWrap: 'wrap' }}>
+          <h4 style={{ margin: 0, color: couleur, fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.4 }}>{g.nom}</h4>
           {notes.length > 0 && (
             <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 12, color: colors.text.secondary }}>
               Moyenne : <strong style={{ color: colors.text.primary }}>{moy == null ? '—' : `${fr1(moy)} / 3`}</strong>
@@ -388,7 +390,7 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
             </span>
           )}
         </div>
-        {g.criteres.map(ligneCritere)}
+        <div style={{ padding: '0 16px 4px' }}>{g.criteres.map((c, i) => ligneCritere(c, i === 0))}</div>
       </section>
     )
   }
@@ -401,14 +403,15 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
     <Enveloppe colors={colors} onClose={onClose}
       titre={`Fiche d'évaluation${joueurNom ? ` · ${joueurNom}` : ''}`}
       sous={[categorieCle ? labelCategorie(categorieCle) : null, poste ? LIBELLE_POSTE[poste] : null, `Saison ${saison}`, `${modele.nom} (version ${version.numero})`].filter(Boolean).join(' · ')}>
-      <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${colors.border.subtle}`, marginBottom: 14, overflowX: 'auto' }}>
+      <div role="tablist" style={{ display: 'flex', gap: 6, marginBottom: 14, overflowX: 'auto', paddingBottom: 2 }}>
         {onglets.map(o => (
           <button key={o.cle} role="tab" aria-selected={onglet === o.cle} onClick={() => setOnglet(o.cle)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '10px 14px', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', fontFamily: 'Barlow, sans-serif',
-              color: onglet === o.cle ? colors.accent.blue : colors.text.faint,
-              borderBottom: onglet === o.cle ? `2px solid ${colors.accent.blue}` : '2px solid transparent' }}>
+            style={{ cursor: 'pointer', padding: '8px 14px', minHeight: 38, fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', fontFamily: 'Barlow, sans-serif', borderRadius: 999,
+              background: onglet === o.cle ? colors.accent.blue : colors.background.surface,
+              color: onglet === o.cle ? (colors.accent.onBrand || '#0a0a0a') : colors.text.secondary,
+              border: `1px solid ${onglet === o.cle ? colors.accent.blue : colors.border.default}` }}>
             {o.nouvelle ? '+ À la demande' : o.numero ? `Évaluation ${o.numero}` : `Du ${new Date(o.ev.date_evaluation + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}
-            {o.ev && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, textTransform: 'uppercase', color: o.ev.statut === 'terminee' ? colors.accent.green : colors.text.faint }}>{o.ev.statut === 'terminee' ? 'Terminée' : 'Brouillon'}</span>}
+            {o.ev && <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, textTransform: 'uppercase', color: onglet === o.cle ? 'inherit' : (o.ev.statut === 'terminee' ? colors.accent.green : colors.text.faint), opacity: onglet === o.cle ? 0.8 : 1 }}>{o.ev.statut === 'terminee' ? 'Terminée' : 'Brouillon'}</span>}
           </button>
         ))}
       </div>
@@ -445,6 +448,29 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
       )}
 
       {groupes.length === 0 && <p style={{ color: colors.text.faint, fontSize: 13 }}>Cette version du modèle ne contient aucun critère pour ce joueur.</p>}
+      {(() => {
+        const cartes = groupes.map(g => {
+          const vals = g.criteres.filter(c => c.type === 'note').map(c => valeurCourante(c)).filter(v => typeof v === 'number')
+          return { nom: g.nom, moy: moyenne(vals) }
+        }).filter(x => x.moy != null)
+        if (!cartes.length) return null
+        return (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 14 }}>
+            {cartes.map(x => {
+              const col = COULEUR_PILIER[x.nom] || colors.accent.blue
+              return (
+                <div key={x.nom} style={{ background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderTop: `3px solid ${col}`, borderRadius: 14, padding: '12px 14px' }}>
+                  <div style={{ color: col, fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.4 }}>{x.nom}</div>
+                  <div style={{ color: colors.text.primary, fontSize: 24, fontWeight: 800, margin: '6px 0', lineHeight: 1 }}>{fr1(x.moy)}<span style={{ fontSize: 13, color: colors.text.faint, fontWeight: 600 }}> / 3</span></div>
+                  <span style={{ display: 'block', height: 6, borderRadius: 6, background: colors.border.subtle, overflow: 'hidden' }}>
+                    <span style={{ display: 'block', height: '100%', width: `${(x.moy / 3) * 100}%`, background: col, borderRadius: 6 }} />
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )
+      })()}
       {groupes.map(carte)}
 
       <section style={{ background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: 12, padding: 14, marginBottom: 14 }}>
