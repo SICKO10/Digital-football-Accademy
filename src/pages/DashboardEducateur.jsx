@@ -70,6 +70,7 @@ const ProjetSportifEducateur = lazy(() => import('../components/ProjetSportifEdu
 const ProjetClubCFF4 = lazy(() => import('../components/ProjetClubCFF4'))
 const FicheEvaluationJoueur = lazy(() => import('../components/FicheEvaluationRouteur'))
 const SeanceTests = lazy(() => import('../components/SeanceTests'))
+const PartageEvaluationsEquipe = lazy(() => import('../components/PartageEvaluationsEquipe'))
 const ModeleEvaluationClub = lazy(() => import('../components/club/ModeleEvaluationClub'))
 const RgpdEvaluationsStaff = lazy(() => import('../components/club/RgpdEvaluationsStaff'))
 const ConditionsEvaluation = lazy(() => import('../components/club/ConditionsEvaluation'))
@@ -2069,6 +2070,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [notationsMatch, setNotationsMatch] = useState([]) // notations_match brutes : [{ joueur_id, note, match_id }]
   const [filtreCompTableau, setFiltreCompTableau] = useState('all') // filtre compétition, onglet Stats > Tableau
   const [seanceTestsOuverte, setSeanceTestsOuverte] = useState(false)
+  const [partageEquipeOuvert, setPartageEquipeOuvert] = useState(false)
   const [evalJoueurOuverte, setEvalJoueurOuverte] = useState(null) // joueur dont la fiche d'évaluation est ouverte
 
   // Mon Profil éducateur
@@ -10889,8 +10891,12 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '13px', color: colors.text.secondary }}><strong style={{ ...styleChiffreHeros(colors, 20), verticalAlign: 'baseline' }}>{nbEvalues}</strong> / {joueurs.length} joueurs évalués</span>
                       <Jauge libelle={null} legende={false} hauteur={6} style={{ flex: '0 1 220px' }} segments={[{ libelle: 'Évalués', valeur: nbEvalues }, { libelle: 'À évaluer', valeur: joueurs.length - nbEvalues }]} />
-                      <button type="button" onClick={() => setSeanceTestsOuverte(true)}
+                      <button type="button" onClick={() => setPartageEquipeOuvert(true)} disabled={!canEdit('notes')}
                         style={{ marginLeft: 'auto', minHeight: 44, padding: '10px 18px', borderRadius: 10, border: `1px solid ${colors.border.default}`, background: colors.background.surface, color: colors.text.primary, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+                        Partage de l'équipe
+                      </button>
+                      <button type="button" onClick={() => setSeanceTestsOuverte(true)}
+                        style={{ minHeight: 44, padding: '10px 18px', borderRadius: 10, border: `1px solid ${colors.border.default}`, background: colors.background.surface, color: colors.text.primary, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
                         Séance de tests
                       </button>
                     </div>
@@ -10941,6 +10947,11 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
             {seanceTestsOuverte && (
               <Suspense fallback={<SectionLoader />}>
                 <SeanceTests joueurs={joueurs} educateurId={userId} readOnly={!canEdit('notes')} onClose={() => setSeanceTestsOuverte(false)} />
+              </Suspense>
+            )}
+            {partageEquipeOuvert && (
+              <Suspense fallback={<SectionLoader />}>
+                <PartageEvaluationsEquipe joueurs={joueurs} educateurId={userId} readOnly={!canEdit('notes')} onClose={() => setPartageEquipeOuvert(false)} />
               </Suspense>
             )}
             {evalJoueurOuverte && (

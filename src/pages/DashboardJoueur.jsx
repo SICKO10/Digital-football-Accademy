@@ -47,6 +47,7 @@ import NoteSeanceForm from '../components/NoteSeanceForm'
 import { useLang } from '../hooks/useLang'
 import { t, localeOf } from '../lib/translations'
 import MesEvaluationsJoueur from '../components/MesEvaluationsJoueur'
+import AlerteEvaluationJoueur from '../components/AlerteEvaluationJoueur'
 import { InfoRgpdDiscipline } from '../components/RgpdJoueur'
 import CharteFamille from '../components/discipline/CharteFamille'
 import CarteAvantage from '../components/avantages/CarteAvantage'
@@ -2516,6 +2517,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
               <NotificationBanner userId={userId} cibles={['tous', 'joueurs']} />
             </div>
           )}
+          <AlerteEvaluationJoueur joueurId={userId} parent={!!readOnly} rafraichir={evalFicheOuverte} onOuvrir={setEvalFicheOuverte} />
           {isMobile && (
             <button onClick={() => setSidebarOpen(true)} aria-label="Ouvrir le menu"
               style={{
@@ -3888,6 +3890,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
       <main style={{ flex: 1, minWidth: 0, overflowY: 'auto', minHeight: '100vh', paddingBottom: isMobile ? `calc(${HAUTEUR_BARRE_BASSE + 80}px + env(safe-area-inset-bottom, 0px))` : 80, paddingTop: isMobile ? 'calc(64px + env(safe-area-inset-top, 0px))' : 0 }}>
 
         {!readOnly && <NotificationBanner userId={userId} cibles={['tous', 'joueurs']} />}
+        <AlerteEvaluationJoueur joueurId={userId} parent={!!readOnly} rafraichir={evalFicheOuverte} onOuvrir={setEvalFicheOuverte} />
 
         {isMobile && (
           <button className="df-burger" onClick={() => setSidebarOpen(true)} aria-label="Ouvrir le menu"
