@@ -12,7 +12,6 @@ import { createPortal } from 'react-dom'
 import { Printer, Eye } from 'lucide-react'
 import { supabase } from '../supabase'
 import { useColors } from '../lib/theme'
-import { texteSur } from '../lib/identite'
 import { saisonActuelle } from '../lib/saison'
 import { labelCategorie } from '../lib/categories'
 import {
@@ -25,18 +24,29 @@ const moyenne = (l) => (l.length ? l.reduce((s, x) => s + x, 0) / l.length : nul
 const couleurPilier = (nom) => COULEUR_PILIER[nom] || '#475569'
 
 // ── Fiche d'un joueur (A4 portrait) ─────────────────────────────────────────
-function EnTete({ club, kicker, titre, sous }) {
-  const c1 = club?.couleur_principale || '#1a3a6e'
-  const c2 = club?.couleur_secondaire || '#4ade80'
+const HEX = /^#[0-9a-fA-F]{6}$/
+const NIVEAU = { 1: '#dc2626', 2: '#d97706', 3: '#16a34a' }
+
+function EnTete({ club, kicker, titre, sous, pastilles = [] }) {
+  const c1 = HEX.test(club?.couleur_principale || '') ? club.couleur_principale : '#1a3a6e'
+  const initiales = (club?.club || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(m => m[0]).join('').toUpperCase()
   return (
-    <header className="ev-entete" style={{ background: c1, color: texteSur(c1) }}>
-      {club?.avatar_url && <img src={club.avatar_url} alt="" crossOrigin="anonymous" className="ev-logo" />}
+    <header className="ev-entete" style={{ borderTopColor: c1, background: `linear-gradient(135deg, ${c1}2e 0%, ${c1}0f 60%, #ffffff 100%)` }}>
+      <span className="ev-logo" style={{ borderColor: c1 }}>
+        {club?.avatar_url
+          ? <img src={club.avatar_url} alt="" crossOrigin="anonymous" />
+          : <b>{initiales}</b>}
+      </span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div className="ev-kicker" style={{ color: c2 === c1 ? 'inherit' : c2 }}>{kicker}{club?.club ? ` · ${club.club}` : ''}</div>
+        <div className="ev-kicker" style={{ color: c1 }}>{club?.club || kicker}</div>
         <div className="ev-titre">{titre}</div>
-        {sous && <div className="ev-sous">{sous}</div>}
+        <div className="ev-sous">{kicker}{sous ? ` · ${sous}` : ''}</div>
+        {pastilles.length > 0 && (
+          <div className="ev-pastilles">
+            {pastilles.map((t, i) => <span key={t} className={'ev-pastille' + (i === 0 ? ' ev-pastille-pleine' : '')} style={i === 0 ? { background: c1, borderColor: c1 } : null}>{t}</span>)}
+          </div>
+        )}
       </div>
-      <span className="ev-liseret" style={{ background: c2 }} />
     </header>
   )
 }
@@ -48,6 +58,14 @@ function Case({ plein, children }) {
 function ControleCritere({ c, r, rempli }) {
   if (c.type === 'note') {
     const val = rempli ? r?.note : null
+    if (val) {
+      return (
+        <span className="ev-controle ev-segments">
+          <span className="ev-barres">{[1, 2, 3].map(i => <span key={i} style={{ background: val >= i ? NIVEAU[val] : '#e5e7eb' }} />)}</span>
+          <b style={{ color: NIVEAU[val] }}>{ECHELLE[val - 1].label}</b>
+        </span>
+      )
+    }
     return (
       <span className="ev-controle">
         {ECHELLE.map(e => <Case key={e.v} plein={val === e.v}>{e.v}</Case>)}
@@ -88,21 +106,39 @@ const Zone = ({ titre, texte, rempli, lignes = 2 }) => (
 export function FicheJoueurPapier({ club, entete, groupes, resultats, rempli, evaluation }) {
   const dateEval = rempli && evaluation?.date_evaluation ? new Date(evaluation.date_evaluation + 'T12:00:00').toLocaleDateString('fr-FR') : ''
   const champs = [
-    ['Joueur', rempli ? entete.joueurNom : '', 'ev-champ-large'],
+    ['Joueur', '', 'ev-champ-large'],
     ['Poste', entete.poste || ''],
     ['N°', entete.numero || ''],
-    ['Date', dateEval],
-    ['Période', rempli ? entete.periode : ''],
+    ['Date', ''],
+    ['Période', entete.periode || ''],
     ['Évaluateur', ''],
   ]
+  const pastilles = rempli ? [entete.poste, entete.numero ? `N° ${entete.numero}` : '', entete.periode, dateEval].filter(Boolean) : []
+  const apercuPiliers = rempli ? groupes.map(g => {
+    const notes = g.criteres.filter(c => c.type === 'note' && resultats[c.id]?.note != null).map(c => resultats[c.id].note)
+    return { nom: g.nom, moy: moyenne(notes) }
+  }).filter(x => x.moy != null) : []
   return (
     <div className="ev-doc ev-portrait">
-      <EnTete club={club} kicker="Fiche d'évaluation" titre={entete.titre} sous={entete.sous} />
-      <div className="ev-identite">
-        {champs.map(([nom, valeur, classe]) => (
-          <div key={nom} className={'ev-champ ' + (classe || '')}><span>{nom}</span><b>{valeur}</b></div>
-        ))}
-      </div>
+      <EnTete club={club} kicker="Fiche d'évaluation" titre={entete.titre} sous={entete.sous} pastilles={pastilles} />
+      {!rempli && (
+        <div className="ev-identite">
+          {champs.map(([nom, valeur, classe]) => (
+            <div key={nom} className={'ev-champ ' + (classe || '')}><span>{nom}</span><b>{valeur}</b></div>
+          ))}
+        </div>
+      )}
+      {apercuPiliers.length > 0 && (
+        <div className="ev-synthese">
+          {apercuPiliers.map(x => (
+            <div key={x.nom} className="ev-synthese-carte" style={{ borderTopColor: couleurPilier(x.nom) }}>
+              <span className="ev-synthese-nom" style={{ color: couleurPilier(x.nom) }}>{x.nom}</span>
+              <span className="ev-synthese-val">{fr1(x.moy)}<small> / 3</small></span>
+              <span className="ev-synthese-jauge"><i style={{ width: `${(x.moy / 3) * 100}%`, background: couleurPilier(x.nom) }} /></span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="ev-legende">
         <span className="ev-legende-titre">Échelle</span>
         {ECHELLE.map(e => <span key={e.v} className="ev-puce"><b>{e.v}</b>{e.label}</span>)}

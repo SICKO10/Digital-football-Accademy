@@ -376,12 +376,27 @@ input[type="date"] {
 .ev-doc { color: #16161A; background: #fff; font-family: 'Barlow', sans-serif; box-sizing: border-box; }
 .ev-doc *, .ev-doc *::before, .ev-doc *::after { box-sizing: border-box; }
 .ev-portrait { page: ev-portrait; width: 100%; font-size: 11px; }
-.ev-entete { position: relative; display: flex; align-items: center; gap: 16px; padding: 16px 20px 18px; border-radius: 10px; overflow: hidden; }
-.ev-liseret { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; }
-.ev-logo { width: 54px; height: 54px; object-fit: contain; border-radius: 10px; background: #fff; padding: 4px; flex-shrink: 0; }
-.ev-kicker { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 2.5px; }
-.ev-titre { font-size: 26px; font-weight: 800; text-transform: uppercase; line-height: 1.05; margin-top: 3px; letter-spacing: 0.3px; }
-.ev-sous { font-size: 11px; opacity: 0.9; margin-top: 5px; }
+.ev-entete { position: relative; display: flex; align-items: center; gap: 16px; padding: 18px 20px 16px; border: 1px solid #e5e7eb; border-top: 5px solid #1a3a6e; border-radius: 14px; overflow: hidden; color: #16161A; }
+.ev-logo { width: 68px; height: 68px; flex-shrink: 0; border-radius: 50%; background: #fff; border: 2.5px solid #1a3a6e; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }
+.ev-logo img { width: 80%; height: 80%; object-fit: contain; }
+.ev-logo b { font-size: 22px; font-weight: 800; color: #0f172a; }
+.ev-kicker { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 2.2px; }
+.ev-titre { font-size: 26px; font-weight: 800; line-height: 1.1; margin-top: 3px; word-break: break-word; }
+.ev-sous { font-size: 11px; color: #4b5563; margin-top: 4px; }
+.ev-pastilles { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.ev-pastille { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px solid #d6d9e0; background: #fff; color: #374151; }
+.ev-pastille-pleine { color: #fff; }
+.ev-synthese { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 12px; break-inside: avoid; }
+.ev-synthese-carte { border: 1px solid #e5e7eb; border-top: 3px solid #999; border-radius: 10px; padding: 8px 10px 9px; background: #fff; }
+.ev-synthese-nom { display: block; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.3px; }
+.ev-synthese-val { display: block; font-size: 22px; font-weight: 800; margin: 4px 0 5px; line-height: 1; }
+.ev-synthese-val small { font-size: 10px; font-weight: 600; color: #6b7280; }
+.ev-synthese-jauge { display: block; height: 5px; border-radius: 5px; background: #e5e7eb; overflow: hidden; }
+.ev-synthese-jauge i { display: block; height: 100%; border-radius: 5px; }
+.ev-segments { gap: 8px; }
+.ev-segments b { font-size: 10.5px; font-weight: 800; }
+.ev-barres { display: inline-flex; gap: 3px; }
+.ev-barres span { width: 20px; height: 6px; border-radius: 3px; display: block; }
 .ev-identite { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
 .ev-champ { border: 1px solid #d6d9e0; border-radius: 8px; padding: 5px 9px 4px; min-height: 40px; background: #f7f8fa; }
 .ev-champ-large { grid-column: span 2; }
@@ -392,7 +407,7 @@ input[type="date"] {
 .ev-puce { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 3px; border: 1px solid #d6d9e0; border-radius: 999px; background: #fff; font-weight: 600; }
 .ev-puce b { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #16161A; color: #fff; font-size: 9px; }
 .ev-brouillon { margin-left: auto; font-weight: 800; color: #b45309; }
-.ev-pilier { margin-top: 12px; border: 1.5px solid #cbd0d8; border-radius: 10px; overflow: hidden; }
+.ev-pilier { margin-top: 12px; border: 1.5px solid #cbd0d8; border-radius: 14px; overflow: hidden; }
 .ev-pilier h4 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 6px 12px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.4px; border-bottom: 1.5px solid #999; break-after: avoid; }
 .ev-moyenne { padding: 2px 9px; border-radius: 999px; color: #fff; font-size: 9.5px; font-weight: 700; text-transform: none; letter-spacing: 0; }
 .ev-ligne { padding: 5px 12px; border-bottom: 1px solid #e5e7eb; break-inside: avoid; }
@@ -403,7 +418,7 @@ input[type="date"] {
 .ev-libelle i { margin-left: 6px; font-size: 8px; font-weight: 800; text-transform: uppercase; color: #6b7280; font-style: normal; border: 1px solid #d6d9e0; border-radius: 4px; padding: 0 4px; }
 .ev-libelle small { display: block; font-size: 9px; color: #6b7280; margin-top: 1px; }
 .ev-controle { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; }
-.ev-case { width: 22px; height: 22px; border: 1.5px solid #1f2937; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #6b7280; background: #fff; }
+.ev-case { width: 22px; height: 22px; border: 1.5px solid #1f2937; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #6b7280; background: #fff; }
 .ev-case-pleine { background: #16161A; color: #fff; }
 .ev-oui-non { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; }
 .ev-test { gap: 6px; font-size: 11px; }
@@ -413,7 +428,7 @@ input[type="date"] {
 .ev-lignes span { display: block; height: 19px; border-bottom: 1px dotted #9ca3af; }
 .ev-texte { margin: 3px 0 0; font-size: 11px; line-height: 1.45; white-space: pre-wrap; }
 .ev-bas { margin-top: 14px; display: grid; gap: 8px; break-inside: avoid; }
-.ev-zone { border: 1.5px solid #cbd0d8; border-radius: 10px; padding: 7px 12px 6px; }
+.ev-zone { border: 1.5px solid #cbd0d8; border-radius: 12px; padding: 7px 12px 6px; }
 .ev-zone-titre { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px; color: #6b7280; }
 .ev-pied { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 6px; border-top: 1px solid #e5e7eb; font-size: 9px; color: #6b7280; }
 @media print {
