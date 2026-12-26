@@ -870,7 +870,12 @@ export default function DashboardClub() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [onboardingKey, setOnboardingKey] = useState(0)
   const replayOnboarding = () => setOnboardingKey(k => k + 1)
-  const [activeTabBrut, setActiveTabEtat] = useState(() => (retourDuPortail() ? 'configuration' : 'accueil'))
+  // ?onglet=stages (lien de retour depuis la page publique d'un stage) ouvre Événements sportifs › Stages.
+  const [activeTabBrut, setActiveTabEtat] = useState(() => {
+    if (retourDuPortail()) return 'configuration'
+    const onglet = new URLSearchParams(window.location.search).get('onglet')
+    return onglet === 'stages' ? 'stages' : 'accueil'
+  })
   // Staff et Organigramme sont des étapes de Mon club : les anciens liens qui les ouvrent
   // (raccourcis, tutoriels) arrivent sur Mon club, à la bonne étape.
   const setActiveTab = (id) => {

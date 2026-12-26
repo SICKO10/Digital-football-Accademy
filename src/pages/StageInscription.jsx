@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { CSS_STAGE_PUBLIC, useStagePublic } from '../lib/stagesPublic'
 import EcranEtatStage from '../components/stages/EcranEtatStage'
@@ -17,6 +17,8 @@ const JOUEUR_VIDE = { prenom: '', nom: '', date_naissance: '', club_appartenance
 
 export default function StageInscription() {
   const { lien } = useParams()
+  const [params] = useSearchParams()
+  const suffixeRetour = params.get('retour') === 'club' ? '?retour=club' : ''
   const { stage, etat } = useStagePublic(lien)
   const [etape, setEtape] = useState(0)
   const [offreId, setOffreId] = useState('')
@@ -285,7 +287,7 @@ export default function StageInscription() {
         </button>
         {etape > 0
           ? <button onClick={() => { setEtape(etape - 1); setErreur('') }} style={st.boutonDiscret}>← Retour</button>
-          : <Link to={`/stage/${lien}`} replace style={{ ...st.boutonDiscret, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>← Retour au stage</Link>}
+          : <Link to={`/stage/${lien}${suffixeRetour}`} replace style={{ ...st.boutonDiscret, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>← Retour au stage</Link>}
       </div>
     </Cadre>
   )

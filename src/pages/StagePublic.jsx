@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useStagePublic, loguerVueStage, loguerClicSponsorStage } from '../lib/stagesPublic'
 import EcranEtatStage from '../components/stages/EcranEtatStage'
 import BoutonRetourApp from '../components/BoutonRetourApp'
@@ -111,6 +111,9 @@ const dateHeure = (iso) => new Date(iso).toLocaleString('fr-FR', { weekday: 'lon
 
 export default function StagePublic() {
   const { lien } = useParams()
+  const [params] = useSearchParams()
+  // ?retour=club : la page est ouverte depuis le tableau de bord du club ; la flèche y ramène.
+  const retourClub = params.get('retour') === 'club'
   const { stage, etat } = useStagePublic(lien)
   const [onglet, setOnglet] = useState('programme')
   const [jourActif, setJourActif] = useState(null)
@@ -167,7 +170,7 @@ export default function StagePublic() {
   return (
     <div className="sp" style={{ '--accent': accent }}>
       <style>{CSS}</style>
-      <BoutonRetourApp />
+      <BoutonRetourApp cible={retourClub ? '/club?onglet=stages' : null} />
 
       <header className="sp-hero" style={{ backgroundImage: couverture ? `url(${couverture})` : `radial-gradient(120% 120% at 20% 0%, ${accent}55, #070707 70%)` }}>
         <div className="sp-hero-inner">
@@ -182,7 +185,7 @@ export default function StagePublic() {
             {prixMin !== null && <span className="sp-chip">À partir de <strong>{euros(prixMin)}</strong></span>}
           </div>
           <div className="sp-actions">
-            {inscriptionPossible && <Link to={`/stage/${lien}/inscription`} className="sp-cta">Inscrire mon enfant</Link>}
+            {inscriptionPossible && <Link to={`/stage/${lien}/inscription${retourClub ? '?retour=club' : ''}`} className="sp-cta">Inscrire mon enfant</Link>}
             {joursProgramme.length > 0 && <button className="sp-cta-2" onClick={() => allerA('programme')}>Voir le programme</button>}
           </div>
         </div>

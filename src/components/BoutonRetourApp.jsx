@@ -6,14 +6,16 @@ import { useNavigate } from 'react-router-dom'
 // sans fermer complètement l'app. Ne s'affiche que s'il y a bien un historique
 // de navigation à dépiler (sinon la page a été ouverte directement, ex. lien
 // partagé par SMS, et il n'y a nulle part où « revenir »).
-export default function BoutonRetourApp() {
+// cible (optionnelle) : adresse précise où revenir, utilisée à la place de l'historique
+// (ex. le club revient toujours sur Événements sportifs).
+export default function BoutonRetourApp({ cible = null }) {
   const navigate = useNavigate()
   const peutRevenir = typeof window !== 'undefined' && window.history.state && window.history.state.idx > 0
-  if (!peutRevenir) return null
+  if (!peutRevenir && !cible) return null
 
   return (
     <button
-      onClick={() => navigate(-1)}
+      onClick={() => (cible ? navigate(cible) : navigate(-1))}
       aria-label="Retour"
       style={{
         position: 'fixed', top: 'max(14px, env(safe-area-inset-top))', left: '14px', zIndex: 40,

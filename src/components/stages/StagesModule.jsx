@@ -114,7 +114,7 @@ export default function StagesModule({ clubId, accentColor }) {
 
   return (
     <div>
-      <BandeauStages accent={accent} onCreer={() => setVue('creation')} lienPublic={stagePublic ? `/stage/${stagePublic.lien_public}` : null} />
+      <BandeauStages accent={accent} onCreer={() => setVue('creation')} lienPublic={stagePublic ? `/stage/${stagePublic.lien_public}?retour=club` : null} />
 
       {erreur && <p style={st.erreur}>{erreur}</p>}
 
@@ -251,7 +251,7 @@ function CarteStage({ stage: s, st, colors, accent, onOuvrir, onInscriptions }) 
         <p style={{ margin: '10px 0 0', fontSize: '12px', color: colors.text.dim }}>{s.places_max} places par jour</p>
       </button>
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', padding: '0.5rem 1.25rem 1rem', marginTop: 'auto' }}>
-        {publie && <Link to={`/stage/${s.lien_public}`} style={{ ...boutonRaccourci, color: colors.text.primary }}><ExternalLink size={13} /> Page publique</Link>}
+        {publie && <Link to={`/stage/${s.lien_public}?retour=club`} style={{ ...boutonRaccourci, color: colors.text.primary }}><ExternalLink size={13} /> Page publique</Link>}
         {publie && (
           <button onClick={copierLien} style={boutonRaccourci}>
             {copie ? <><Check size={13} /> Lien copié</> : <><Copy size={13} /> Copier le lien familles</>}
@@ -417,7 +417,7 @@ function ApercuStage({ st, colors, accent, stage, onMisAJour }) {
               <button onClick={copier} style={st.bouton}>{copie ? 'Lien copié' : 'Copier le lien'}</button>
               {/* Même onglet (pas target=_blank) : sur l'app installée, un nouvel onglet
                   s'ouvre sans historique et le bouton retour de la page publique ne s'affiche pas. */}
-              <Link to={`/stage/${stage.lien_public}`} style={{ ...st.boutonDiscret, textDecoration: 'none' }}>Ouvrir la page</Link>
+              <Link to={`/stage/${stage.lien_public}?retour=club`} style={{ ...st.boutonDiscret, textDecoration: 'none' }}>Ouvrir la page</Link>
             </div>
           </div>
         </div>
