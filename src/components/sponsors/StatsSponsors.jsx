@@ -3,6 +3,8 @@ import { supabase } from '../../supabase'
 import { useSt } from '../../lib/useStFinance'
 import { Icone } from '../identite'
 import { TriangleAlert } from 'lucide-react'
+import { useWindowWidth } from '../../hooks/useWindowWidth'
+import { useColors } from '../../lib/theme'
 
 // Clics sur le bandeau sponsor (bannière + bouton "Découvrir", cf.
 // SponsorsBar.jsx / supabase_sponsors_clics.sql). Même approche que le
@@ -66,6 +68,8 @@ const semainesEntre = (depuisSemainesAgo) => {
 
 export default function StatsSponsors({ clubId, sponsors, accentColor = '#4ade80' }) {
   const st = useSt()
+  const colors = useColors()
+  const isMobile = useWindowWidth() < 768
   const [clics, setClics] = useState(null) // null = pas encore chargé
   const [audience, setAudience] = useState(null) // null = pas encore chargé
   const [periodeGraph, setPeriodeGraph] = useState('mois')
@@ -181,6 +185,63 @@ export default function StatsSponsors({ clubId, sponsors, accentColor = '#4ade80
     }
   }
 
+  // ── Version mobile : une période, une ligne de chiffres, un graphique lisible, une liste ──
+  if (isMobile) {
+    const PERIODES_MOBILE = [{ val: 'semaine', label: '7 jours' }, { val: 'mois', label: '30 jours' }, { val: 'annee', label: '12 mois' }]
+    const periode = PERIODES_MOBILE.some(p => p.val === periodeGraph) ? periodeGraph : 'mois'
+    const parPeriode = { semaine: [totalSemaine, impressionsSemaine], mois: [totalMois, impressionsMois], annee: [totalAnnee, impressionsAnnee] }
+    const [clicsPeriode, impPeriode] = parPeriode[periode]
+    const detail = [...lignes].sort((a, b) => b[periode] - a[periode])
+    const chiffre = (valeur, label) => (
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <p style={{ margin: 0, fontSize: 22, fontWeight: 700, fontFamily: st.police.titre, fontVariantNumeric: 'tabular-nums' }}>{valeur}</p>
+        <p style={{ margin: '2px 0 0', fontSize: 11, color: st.textFaint }}>{label}</p>
+      </div>
+    )
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {audience === 'fonction_manquante' && (
+          <p style={{ margin: 0, fontSize: 12, color: st.textFaint }}>Impressions et taux de clic pas encore disponibles : les clics restent affichés.</p>
+        )}
+        <div role="tablist" aria-label="Période" style={{ display: 'flex', background: colors.background.raised, border: `1px solid ${colors.border.subtle}`, borderRadius: '10px', padding: '3px', gap: '2px' }}>
+          {PERIODES_MOBILE.map(p => {
+            const actif = periode === p.val
+            return (
+              <button key={p.val} type="button" role="tab" aria-selected={actif} onClick={() => setPeriodeGraph(p.val)}
+                style={{ flex: 1, minHeight: '38px', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: actif ? 700 : 600, background: actif ? accentColor : 'transparent', color: actif ? colors.accent.onBrand : colors.text.secondary }}>
+                {p.label}
+              </button>
+            )
+          })}
+        </div>
+        <div style={{ ...st.card, display: 'flex', gap: '12px' }}>
+          {chiffre(clicsPeriode, clicsPeriode === 1 ? 'clic' : 'clics')}
+          {audienceOk && chiffre(impPeriode, impPeriode === 1 ? 'impression' : 'impressions')}
+          {audienceOk && chiffre(ctr(clicsPeriode, impPeriode), 'taux de clic')}
+        </div>
+        <div style={st.card}>
+          <p style={{ margin: '0 0 12px', fontWeight: 700, fontSize: 13, color: st.textDim }}>Évolution des clics</p>
+          {clicsPeriode === 0 ? (
+            <p style={{ color: st.textFaint, fontSize: 13, textAlign: 'center', padding: '20px 0', margin: 0 }}>Pas encore de clic sur cette période.</p>
+          ) : (
+            <ClicsChart data={serie} color={accentColor} textColor={st.textFaint} compact maxEtiquettes={6} />
+          )}
+        </div>
+        <div style={st.card}>
+          <p style={{ margin: '0 0 8px', fontWeight: 700, fontSize: 13, color: st.textDim }}>Détail par sponsor</p>
+          {detail.length === 0 ? (
+            <p style={{ color: st.textFaint, fontSize: 13, margin: 0 }}>Aucun sponsor actif.</p>
+          ) : detail.map((l, i) => (
+            <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '10px 0', borderTop: i ? `1px solid ${colors.border.subtle}` : 'none', fontSize: 14 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.nom}</span>
+              <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{l[periode]}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {audience === 'fonction_manquante' && (
@@ -262,15 +323,18 @@ export default function StatsSponsors({ clubId, sponsors, accentColor = '#4ade80
 
 // Barres verticales CSS — même construction que VisitesChart (Viewers.jsx,
 // dashboard coach), pas de librairie de graphique dans le projet.
-function ClicsChart({ data, color, textColor }) {
+function ClicsChart({ data, color, textColor, compact = false, maxEtiquettes = 0 }) {
   const max = Math.max(1, ...data.map(d => d.count))
+  // Version compacte : au plus `maxEtiquettes` dates, jamais l'une sur l'autre.
+  const pas = maxEtiquettes ? Math.ceil(data.length / maxEtiquettes) : 1
+  const montrerValeurs = !compact || data.length <= 12
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '120px', overflowX: 'auto' }}>
-      {data.map(d => (
-        <div key={d.key} style={{ flex: 1, minWidth: '16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-          <span style={{ fontSize: 9, color: textColor, marginBottom: 3, fontFamily: 'monospace' }}>{d.count || ''}</span>
-          <div style={{ width: '70%', minWidth: '8px', height: `${Math.max((d.count / max) * 78, d.count > 0 ? 4 : 0)}%`, background: color, borderRadius: '3px 3px 0 0', transition: 'height 0.2s ease' }} />
-          <span style={{ fontSize: 9, color: textColor, marginTop: 4, whiteSpace: 'nowrap' }}>{d.label}</span>
+    <div style={{ display: 'flex', alignItems: 'flex-end', gap: compact ? '2px' : '4px', height: '120px', overflowX: compact ? 'hidden' : 'auto' }}>
+      {data.map((d, i) => (
+        <div key={d.key} style={{ flex: 1, minWidth: compact ? 0 : '16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+          <span style={{ fontSize: 9, color: textColor, marginBottom: 3, fontFamily: 'monospace' }}>{montrerValeurs ? (d.count || '') : ''}</span>
+          <div style={{ width: '70%', minWidth: compact ? '3px' : '8px', height: `${Math.max((d.count / max) * 78, d.count > 0 ? 4 : 0)}%`, background: color, borderRadius: '3px 3px 0 0', transition: 'height 0.2s ease' }} />
+          <span style={{ fontSize: 9, color: textColor, marginTop: 4, whiteSpace: 'nowrap', height: '11px', visibility: i % pas === 0 ? 'visible' : 'hidden' }}>{d.label}</span>
         </div>
       ))}
     </div>

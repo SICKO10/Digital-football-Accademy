@@ -14,6 +14,12 @@ import { useWindowWidth } from '../../hooks/useWindowWidth'
 import CatalogueOffres from './CatalogueOffres'
 import ValorisationClub from './ValorisationClub'
 import StatsSponsors from './StatsSponsors'
+import { NavSponsorsMobile, ListePlus, RetourPlus, BoutonAjoutFlottant } from './mobile/NavSponsorsMobile'
+import AccueilSponsorsMobile from './mobile/AccueilSponsorsMobile'
+import ListeSponsorsMobile from './mobile/ListeSponsorsMobile'
+import FicheSponsorMobile from './mobile/FicheSponsorMobile'
+import ListeProspectsMobile from './mobile/ListeProspectsMobile'
+import { RUBRIQUES_PLUS } from './mobile/rubriquesMobile'
 import OffreQrClub from './OffreQrClub'
 import Chiffres from '../espaceSponsor/Chiffres'
 import DossierCommercialTemplate from './DossierCommercialTemplate'
@@ -996,6 +1002,7 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
   const colors = useColors()
   const isMobile = useWindowWidth() < 768
   const [vue, setVue] = useState('dashboard')
+  const [ficheId, setFicheId] = useState(null) // mobile : sponsor ouvert en plein écran
   const [saisonActive, setSaisonActive] = useState(saison)
   const [niveaux, setNiveaux] = useState([])
   const [sponsors, setSponsors] = useState([])
@@ -1585,7 +1592,14 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '1.25rem' }}>
+      {isMobile && (
+        <NavSponsorsMobile vue={vue} onChoisir={(v) => { setFicheId(null); setVue(v) }} saison={saisonActive} saisons={SAISONS} onSaison={setSaisonActive} nbProspects={prospects.length} />
+      )}
+      {isMobile && RUBRIQUES_PLUS.some(r => r.id === vue) && (
+        <RetourPlus onRetour={() => setVue('plus')} titre={RUBRIQUES_PLUS.find(r => r.id === vue).label} />
+      )}
+      {isMobile && vue === 'plus' && <ListePlus onChoisir={setVue} />}
+      {!isMobile && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '1.25rem' }}>
         <GroupeChoix libelle="Rubriques sponsors" valeur={vue} onChoisir={setVue}
           choix={[
             { id: 'dashboard', label: 'Tableau de bord' },
@@ -1611,9 +1625,17 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
             </>
           )}
         </div>
-      </div>
+      </div>}
 
-      {vue === 'dashboard' && (
+      {vue === 'dashboard' && isMobile && (
+        <AccueilSponsorsMobile
+          clubId={clubId} sponsors={sponsors} prospects={prospects} prospectsVisibles={droitsProspects.lecture === true}
+          alertes={alerts} budgetTotal={budgetTotal} encaisse={encaisse} getRecu={getMontantRecu} readOnly={readOnly}
+          onOuvrirSponsor={(sp) => { setFicheId(sp.id); setVue('sponsors') }} onPaiement={setModalPaiement}
+          onOuvrirProspect={(p) => { setVue('prospects'); ouvrirProspect(p) }} onVoirStats={() => setVue('stats')} />
+      )}
+
+      {vue === 'dashboard' && !isMobile && (
         <div>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '12px', marginBottom: '1.5rem' }}>
             <div style={{ ...styleCarte(colors), padding: '16px 16px 16px 19px', boxShadow: `inset ${forme.lisere} 0 0 ${colors.accent.brand}` }}>
@@ -1726,7 +1748,7 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
                 <Etiquette as="p" style={{ marginBottom: '14px' }}>Actions rapides</Etiquette>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {[
-                    !readOnly && { label: 'Ajouter un sponsor', action: () => setModalSponsor('new') },
+                    !readOnly && !isMobile && { label: 'Ajouter un sponsor', action: () => setModalSponsor('new') },
                     !readOnly && { label: 'Gérer les niveaux', action: () => setVue('niveaux') },
                     { label: 'Relancer les sponsors', action: relancerSponsors },
                     { label: 'Exporter le rapport', action: exporterRapport },
@@ -1758,8 +1780,10 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
             </div>
           ) : prospects.length === 0 ? (
             <div style={{ ...st.card, textAlign: 'center', padding: '3rem', color: st.textFaint }}>
-              Aucun prospect pour l'instant. Clique sur "+ Nouveau prospect" pour démarrer ton pipeline commercial.
+              Aucun prospect pour l'instant. Clique sur {isMobile ? 'le bouton +' : '"+ Nouveau prospect"'} pour démarrer ton pipeline commercial.
             </div>
+          ) : isMobile ? (
+            <ListeProspectsMobile prospects={prospects} statuts={STATUTS_PROSPECT} onOuvrir={ouvrirProspect} />
           ) : (
             <div style={{ display: 'flex', gap: '12px', overflowX: 'auto', paddingBottom: '8px' }}>
               {STATUTS_PROSPECT.map(statutInfo => {
@@ -1800,10 +1824,27 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
         </div>
       )}
 
-      {vue === 'sponsors' && (
+      {vue === 'sponsors' && isMobile && (() => {
+        const fiche = ficheId ? sponsors.find(x => x.id === ficheId) : null
+        if (!fiche) {
+          return <ListeSponsorsMobile sponsors={sponsors} saison={saisonActive} getRecu={getMontantRecu} getStatut={getStatutPaiement}
+            etatsAcces={etatsAcces} offresQr={offresQr} onOuvrir={(sp) => { setFicheId(sp.id); window.scrollTo?.(0, 0) }} />
+        }
+        return <FicheSponsorMobile sponsor={fiche} recu={getMontantRecu(fiche)} readOnly={readOnly}
+          onRetour={() => setFicheId(null)} onModifier={setModalSponsor} onSupprimer={supprimerSponsor}
+          onPaiement={setModalPaiement} onLien={copierLienPartenaire} onRenouveler={proposerRenouvellement}
+          onToggleContrepartie={toggleStatutContrepartie}
+          onEcheance={(sp, item, val) => majContrepartieSuivi(sp, item.id, { echeance: val || null })}
+          onPreuve={uploaderPreuveContrepartie}
+          blocEspaceSponsor={!readOnly && etatsAcces[fiche.id] ? <BlocEspaceSponsor sponsor={fiche} acces={etatsAcces[fiche.id]} clubNom={clubNom} onChange={chargerAccesSponsors} /> : null}
+          blocOffreQr={!readOnly && offresQr[fiche.id] ? <OffreQrClub offre={offresQr[fiche.id]} onChange={chargerOffresQr} /> : null}
+          blocChiffres={<ChiffresClub sponsorId={fiche.id} peutExporter={!readOnly} />} />
+      })()}
+
+      {vue === 'sponsors' && !isMobile && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '1.25rem' }}>
-            {!readOnly ? (
+            {!readOnly && !isMobile ? (
               <button onClick={() => setModalSponsor('new')} style={st.btnSolid(accentColor)}>+ Nouveau sponsor</button>
             ) : <span />}
             {sponsors.length > 0 && (
@@ -1817,7 +1858,7 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
           </div>
           {sponsors.length === 0 ? (
             <div style={{ ...st.card, textAlign: 'center', padding: '3rem', color: st.textFaint }}>
-              Aucun sponsor pour la saison {saisonActive}. Clique sur "+ Nouveau sponsor" pour commencer.
+              Aucun sponsor pour la saison {saisonActive}. Clique sur {isMobile ? 'le bouton +' : '"+ Nouveau sponsor"'} pour commencer.
             </div>
           ) : sponsorsAffiches.length === 0 ? (
             <div style={{ ...st.card, textAlign: 'center', padding: '3rem', color: st.textFaint }}>
@@ -1855,6 +1896,38 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
             if (!b.item.echeance) return -1
             return a.item.echeance.localeCompare(b.item.echeance)
           })
+        if (isMobile && lignes.length > 0) {
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {lignes.map(({ sponsor, item }) => {
+                const fait = item.statut === 'fait'
+                const enRetard = !fait && item.echeance && new Date(item.echeance) < new Date()
+                return (
+                  <div key={item.id} style={{ ...st.card, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <button type="button" onClick={() => !readOnly && toggleStatutContrepartie(sponsor, item)} disabled={readOnly} aria-pressed={fait} aria-label={fait ? 'Marquer à faire' : 'Marquer fait'}
+                      style={{ width: '44px', height: '44px', flexShrink: 0, background: 'none', border: 'none', cursor: readOnly ? 'default' : 'pointer', padding: 0 }}>
+                      <span style={{ display: 'flex', width: '22px', height: '22px', margin: 'auto', alignItems: 'center', justifyContent: 'center', borderRadius: '6px', border: `2px solid ${fait ? colors.accent.success : colors.border.strong}`, background: fait ? colors.accent.success : 'transparent', color: '#000', fontSize: '14px', fontWeight: 800 }}>{fait ? '✓' : ''}</span>
+                    </button>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>{item.label}</p>
+                      <p style={{ margin: '2px 0 0', fontSize: '12px', color: enRetard ? colors.accent.red : colors.text.secondary, fontWeight: enRetard ? 700 : 400 }}>
+                        {sponsor.entreprise} · {item.echeance ? `${enRetard ? 'En retard · ' : ''}${new Date(item.echeance).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}` : 'sans date'}
+                      </p>
+                    </div>
+                    {item.preuve_url ? (
+                      <a href={item.preuve_url} target="_blank" rel="noreferrer" aria-label="Voir la preuve" style={{ color: colors.text.primary, display: 'flex' }}><Icone icone={Camera} taille={18} /></a>
+                    ) : !readOnly && (
+                      <label aria-label="Ajouter une preuve" style={{ color: colors.text.secondary, display: 'flex', cursor: 'pointer' }}>
+                        <Icone icone={Camera} taille={18} />
+                        <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files[0] && uploaderPreuveContrepartie(sponsor, item, e.target.files[0])} />
+                      </label>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )
+        }
         return lignes.length === 0 ? (
           <div style={{ ...st.card, textAlign: 'center', padding: '3rem', color: st.textFaint }}>
             Aucune contrepartie à suivre pour la saison {saisonActive} — elles apparaissent ici dès qu'un sponsor est rattaché à un niveau avec des contreparties définies.
@@ -1943,6 +2016,14 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
 
       {vue === 'stats' && (
         <StatsSponsors clubId={clubId} sponsors={sponsors} accentColor={accentColor} />
+      )}
+
+      {isMobile && !modalSponsor && !modalProspect && !modalPaiement && !modalNiveau && !modalDossier && (
+        (vue === 'dashboard' || vue === 'sponsors') && !readOnly ? (
+          <BoutonAjoutFlottant label="Ajouter un sponsor" onClick={() => setModalSponsor('new')} />
+        ) : vue === 'prospects' && !prospectsLectureSeule ? (
+          <BoutonAjoutFlottant label="Ajouter un prospect" onClick={() => setModalProspect('new')} />
+        ) : null
       )}
 
       {modalSponsor && !readOnly && (
