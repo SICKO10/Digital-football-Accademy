@@ -6,6 +6,7 @@ import { sondageEstClos } from '../lib/sondage'
 import { jourKeyDeDate } from '../lib/jours'
 import { EvenementsJour } from './PlanningSemaineWidget'
 import { IconLock } from './icones'
+import ChoixZoneBlessure from './ChoixZoneBlessure'
 
 const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 
@@ -90,6 +91,10 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
   const [saving, setSaving] = useState(null) // eventId en cours de sauvegarde
   const [evenementOuvert, setEvenementOuvert] = useState(null) // mode educateur : détail dépliable
   const grilleRef = useRef(null)
+  const [blessureEv, setBlessureEv] = useState(null) // événement pour lequel la fenêtre « Où as-tu mal ? » est ouverte
+  const [envoiBlessure, setEnvoiBlessure] = useState(false)
+  const [erreurBlessure, setErreurBlessure] = useState('')
+  const [infoBlessure, setInfoBlessure] = useState('')
   // Mobile : layout carte mode éducateur en colonne (cf. CarteEvenementEducateur)
   // plutôt qu'une seule ligne qui se compresse et pousse le bouton "Voir séance".
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
@@ -213,18 +218,58 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
     cible?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
   }, [loading, offset])
 
+  const enregistrerReponse = async (ev, statut) => {
+    const payload = { joueur_id: userId, statut, updated_at: new Date().toISOString(), ...(ev.type === 'entrainement' ? { seance_id: ev.id } : { match_id: ev.id }) }
+    return supabase.from('disponibilites').upsert(payload, { onConflict: ev.type === 'entrainement' ? 'joueur_id,seance_id' : 'joueur_id,match_id' }).select('id').single()
+  }
+
   const repondre = async (ev, statut) => {
+    // « Blessé » : on demande d'abord la zone, rien n'est enregistré avant la validation.
+    if (statut === 'blesse') { setErreurBlessure(''); setBlessureEv(ev); return }
     setSaving(ev.id)
     const avant = mesDispos[ev.id]
     setMesDispos(prev => ({ ...prev, [ev.id]: statut }))
-    const payload = { joueur_id: userId, statut, ...(ev.type === 'entrainement' ? { seance_id: ev.id } : { match_id: ev.id }) }
-    const { error } = await supabase.from('disponibilites').upsert(payload, { onConflict: ev.type === 'entrainement' ? 'joueur_id,seance_id' : 'joueur_id,match_id' })
+    const { error } = await enregistrerReponse(ev, statut)
     setSaving(null)
     if (error) {
       console.error('disponibilites upsert error:', error)
       alert('Erreur : ' + error.message)
       setMesDispos(prev => ({ ...prev, [ev.id]: avant }))
     }
+  }
+
+  const confirmerBlessure = async ({ zone, gravite }) => {
+    const ev = blessureEv
+    setEnvoiBlessure(true)
+    setErreurBlessure('')
+    const { data: reponse, error } = await enregistrerReponse(ev, 'blesse')
+    if (error || !reponse?.id) {
+      console.error('disponibilites upsert error:', error)
+      setErreurBlessure("Ta réponse n'a pas pu être enregistrée. Réessaie.")
+      setEnvoiBlessure(false)
+      return
+    }
+    setMesDispos(prev => ({ ...prev, [ev.id]: 'blesse' }))
+    const { data, error: errDecl } = await supabase.rpc('declarer_blessure', {
+      p_zone: zone,
+      p_gravite: gravite,
+      p_origine: 'sondage',
+      p_reponse_id: reponse.id,
+      p_reponse_table: 'disponibilites',
+    })
+    setEnvoiBlessure(false)
+    if (errDecl) {
+      console.error('declarer_blessure error:', errDecl)
+      setErreurBlessure("Ta réponse est enregistrée, mais la blessure n'a pas pu être transmise. Réessaie.")
+      return
+    }
+    setBlessureEv(null)
+    setInfoBlessure(
+      !data?.equipes_total ? "Réponse enregistrée. Tu n'es dans aucune équipe, aucune blessure n'a été transmise."
+      : !data.copies_creees ? 'Cette blessure est déjà signalée.'
+      : 'Blessure transmise à ton éducateur.'
+    )
+    setTimeout(() => setInfoBlessure(''), 6000)
   }
 
   const evenementsDuJour = (dStr) => [
@@ -329,6 +374,7 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
   return (
     <div style={card}>
       {header}
+      {infoBlessure && <p role="status" style={{ margin: '0 0 10px', fontSize: '12px', fontWeight: 600, color: colors2.accent.orange }}>{infoBlessure}</p>}
       <LegendePresence />
       <div ref={grilleRef} style={{
         display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '6px', overflowX: 'auto',
@@ -361,6 +407,10 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
           )
         })}
       </div>
+      {blessureEv && (
+        <ChoixZoneBlessure envoiEnCours={envoiBlessure} erreur={erreurBlessure}
+          onConfirmer={confirmerBlessure} onAnnuler={() => setBlessureEv(null)} />
+      )}
     </div>
   )
 }

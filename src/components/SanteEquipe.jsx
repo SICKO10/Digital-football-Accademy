@@ -13,13 +13,10 @@ const IcoFermer = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="no
 const IcoTrombone = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
 const IcoCalendrier = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
 
-const ZONES_CORPS = [
-  'Cheville gauche', 'Cheville droite', 'Genou gauche', 'Genou droit',
-  'Cuisse gauche', 'Cuisse droite', 'Aine gauche', 'Aine droite',
-  'Mollet gauche', 'Mollet droit', 'Dos', 'Épaule gauche', 'Épaule droite',
-  'Côtes', 'Tête / Commotion', 'Autre',
-]
+import { ZONES_CORPS } from '../lib/zonesCorps'
+import { chargerReprisesPossibles } from '../lib/reprisesBlessures'
 
+const TYPE_A_PRECISER = 'À préciser'
 const SPECIALISTES = ['Médecin du sport', 'Kinésithérapeute', 'Ostéopathe', 'Chirurgien', 'Radiologue', 'Autre']
 
 const FORM_VIDE = { equipe_joueur_id: '', type_blessure: '', zone_corps: '', gravite: 'legere', date_debut: new Date().toISOString().slice(0, 10), notes: '' }
@@ -30,7 +27,7 @@ const FORM_SUIVI_VIDE = { date_consultation: new Date().toISOString().slice(0, 1
 // filtré par catégorie/équipe par le composant parent). Rattachée à
 // equipe_joueurs.id (pas profiles.id) : un joueur du roster n'a pas toujours
 // de compte lié, cf. supabase_sante_equipe.sql.
-export default function SanteEquipe({ joueurs, educateurId }) {
+export default function SanteEquipe({ joueurs, educateurId, onReprisesChange }) {
   const colors = useColors()
   const isMobile = useWindowWidth() < 768
 
@@ -81,6 +78,17 @@ export default function SanteEquipe({ joueurs, educateurId }) {
   }, [joueursIdsCle]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { chargerBlessures() }, [chargerBlessures])
+
+  // « Reprise possible ? » : joueurs blessés qui ont répondu Présent depuis.
+  const [reprises, setReprises] = useState([])
+  const [datesReprise, setDatesReprise] = useState({})
+  const [repriseEnCours, setRepriseEnCours] = useState(null)
+  const chargerReprises = useCallback(async () => {
+    const liste = await chargerReprisesPossibles(joueurs)
+    setReprises(liste)
+    if (onReprisesChange) onReprisesChange(liste.length)
+  }, [joueursIdsCle]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { chargerReprises() }, [chargerReprises])
 
   const chargerSuivis = async (blessureId) => {
     const { data } = await supabase.from('suivi_medical').select('*').eq('blessure_id', blessureId).order('date_consultation', { ascending: false })
@@ -147,14 +155,18 @@ export default function SanteEquipe({ joueurs, educateurId }) {
   }
 
   const mettreAJourBlessure = async () => {
-    const { statut, date_retour_estimee, date_retour_effective, notes } = blessureSelectionnee
+    const { statut, date_retour_estimee, date_retour_effective, notes, type_blessure, zone_corps } = blessureSelectionnee
+    if (!type_blessure || !type_blessure.trim()) { alert('Merci de renseigner le type de blessure.'); return }
     setEnvoiEnCours(true)
-    const { error } = await supabase.from('blessures')
-      .update({ statut, date_retour_estimee: date_retour_estimee || null, date_retour_effective: date_retour_effective || null, notes, updated_at: new Date().toISOString() })
-      .eq('id', blessureSelectionnee.id)
+    // Fonction SQL : la modification s'applique à toutes les copies de la blessure (autres équipes du joueur).
+    const { error } = await supabase.rpc('modifier_blessure', {
+      p_declaration_id: blessureSelectionnee.declaration_id || blessureSelectionnee.id,
+      p_champs: { statut, date_retour_estimee: date_retour_estimee || '', date_retour_effective: date_retour_effective || '', notes: notes || '', type_blessure: type_blessure.trim(), zone_corps: zone_corps || '' },
+    })
     setEnvoiEnCours(false)
     if (error) { console.error('mettreAJourBlessure error:', error); alert('Erreur : ' + error.message); return }
     chargerBlessures()
+    chargerReprises()
   }
 
   const ajouterSuivi = async () => {
@@ -180,11 +192,37 @@ export default function SanteEquipe({ joueurs, educateurId }) {
   // rééducation, pas besoin de les effacer séparément ici.
   const supprimerBlessure = async (id, e) => {
     e.stopPropagation()
-    if (!confirm('Supprimer cette blessure ? Le suivi médical et le programme de rééducation associés seront aussi supprimés. Cette action est définitive.')) return false
-    const { error } = await supabase.from('blessures').delete().eq('id', id)
+    if (!confirm('Supprimer cette blessure ? Le suivi médical et le programme de rééducation associés seront aussi supprimés. Cette action est définitive. Si le joueur est dans une autre équipe, la blessure y sera supprimée aussi.')) return false
+    const cible = blessures.find(b => b.id === id) || (blessureSelectionnee?.id === id ? blessureSelectionnee : null)
+    const { error } = await supabase.rpc('supprimer_blessure', { p_declaration_id: cible?.declaration_id || id })
     if (error) { console.error('supprimerBlessure error:', error); alert('Erreur : ' + error.message); return false }
     setBlessures(prev => prev.filter(b => b.id !== id))
+    chargerReprises()
     return true
+  }
+
+  const cleReprise = (r) => r.blessure.declaration_id || r.blessure.id
+  const aujourdhui = () => new Date().toISOString().slice(0, 10)
+
+  // Clôture sur toutes les copies de la blessure (fonction SQL), date modifiable.
+  const cloturerReprise = async (r) => {
+    const cle = cleReprise(r)
+    setRepriseEnCours(cle)
+    const { error } = await supabase.rpc('cloturer_blessure', { p_declaration_id: cle, p_date_retour: datesReprise[cle] || aujourdhui() })
+    setRepriseEnCours(null)
+    if (error) { console.error('cloturerReprise error:', error); alert('Erreur : ' + error.message); return }
+    chargerBlessures()
+    chargerReprises()
+  }
+
+  // « Pas encore » : l'alerte disparaît jusqu'au prochain « Présent ».
+  const reporterReprise = async (r) => {
+    const cle = cleReprise(r)
+    setRepriseEnCours(cle)
+    const { error } = await supabase.from('blessures').update({ reprise_vue_le: new Date().toISOString() }).eq(r.blessure.declaration_id ? 'declaration_id' : 'id', cle)
+    setRepriseEnCours(null)
+    if (error) { console.error('reporterReprise error:', error); alert('Erreur : ' + error.message); return }
+    chargerReprises()
   }
 
   const ouvrirDocument = async (path) => {
@@ -244,6 +282,12 @@ export default function SanteEquipe({ joueurs, educateurId }) {
               <div style={{ color: colors.text.secondary, fontSize: '13px', marginTop: '2px' }}>
                 {blessureSelectionnee.type_blessure}{blessureSelectionnee.zone_corps && ` — ${blessureSelectionnee.zone_corps}`}
               </div>
+              {(blessureSelectionnee.origine === 'sondage' || blessureSelectionnee.type_blessure === TYPE_A_PRECISER) && (
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
+                  {blessureSelectionnee.origine === 'sondage' && <EtiquetteStatut couleur={colors.accent.info}>Déclarée via sondage</EtiquetteStatut>}
+                  {blessureSelectionnee.type_blessure === TYPE_A_PRECISER && <EtiquetteStatut couleur={colors.accent.amber}>Type à préciser</EtiquetteStatut>}
+                </div>
+              )}
             </div>
             <EtiquetteStatut couleur={meta.color}>{meta.label}</EtiquetteStatut>
           </div>
@@ -284,6 +328,22 @@ export default function SanteEquipe({ joueurs, educateurId }) {
               <label style={s.label}>Date effective</label>
               <input type="date" className={CLASSE_CHAMP} style={s.input} value={blessureSelectionnee.date_retour_effective || ''}
                 onChange={e => setBlessureSelectionnee(p => ({ ...p, date_retour_effective: e.target.value }))} />
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+            <div>
+              <label style={s.label}>Type de blessure</label>
+              <input className={CLASSE_CHAMP} style={s.input} placeholder="ex : Entorse, Contracture, Fracture..."
+                value={blessureSelectionnee.type_blessure === TYPE_A_PRECISER ? '' : (blessureSelectionnee.type_blessure || '')}
+                onChange={e => setBlessureSelectionnee(p => ({ ...p, type_blessure: e.target.value }))} />
+            </div>
+            <div>
+              <label style={s.label}>Zone du corps</label>
+              <select className={CLASSE_CHAMP} style={s.input} value={blessureSelectionnee.zone_corps || ''}
+                onChange={e => setBlessureSelectionnee(p => ({ ...p, zone_corps: e.target.value }))}>
+                <option value="">Choisir…</option>
+                {[...new Set([...(blessureSelectionnee.zone_corps ? [blessureSelectionnee.zone_corps] : []), ...ZONES_CORPS])].map(z => <option key={z} value={z}>{z}</option>)}
+              </select>
             </div>
           </div>
           <div style={{ marginBottom: '12px' }}>
@@ -578,6 +638,42 @@ export default function SanteEquipe({ joueurs, educateurId }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* Reprise possible ? : un joueur blessé a répondu Présent */}
+      {reprises.length > 0 && (
+        <div role="region" aria-label="Reprise possible" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {reprises.map(r => {
+            const cle = cleReprise(r)
+            const occupe = repriseEnCours === cle
+            return (
+              <div key={cle} style={{ ...s.card, marginBottom: 0, padding: '16px 18px 16px 21px', boxShadow: `inset ${forme.lisere} 0 0 ${colors.accent.amber}` }}>
+                <Etiquette as="p" style={{ fontSize: '11px' }}>Reprise possible ?</Etiquette>
+                <p style={{ margin: '6px 0 0', color: colors.text.primary, fontSize: '15px', fontWeight: 600 }}>
+                  {r.joueur.prenom} {r.joueur.nom} a répondu Présent au sondage
+                </p>
+                <p style={{ margin: '2px 0 0', color: colors.text.secondary, fontSize: '13px' }}>
+                  {r.blessure.type_blessure !== TYPE_A_PRECISER ? r.blessure.type_blessure : 'Blessure'}{r.blessure.zone_corps ? `, ${r.blessure.zone_corps}` : ''}
+                  {' · '}réponse du {new Date(r.reponseLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
+                </p>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginTop: '12px' }}>
+                  <label style={{ ...s.label, margin: 0, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    Date de retour
+                    <input type="date" className={CLASSE_CHAMP} value={datesReprise[cle] || aujourdhui()} max={aujourdhui()}
+                      onChange={e => setDatesReprise(prev => ({ ...prev, [cle]: e.target.value }))}
+                      style={{ ...s.input, width: 'auto', minHeight: '32px', padding: '0 8px', fontSize: '12px' }} />
+                  </label>
+                  <button type="button" className={CLASSE_BOUTON} disabled={occupe} onClick={() => cloturerReprise(r)} style={s.btnPetitPlein}>
+                    {occupe ? 'En cours...' : 'Clôturer la blessure'}
+                  </button>
+                  <button type="button" className={CLASSE_BOUTON_SECONDAIRE} disabled={occupe} onClick={() => reporterReprise(r)} style={s.btnPetit}>
+                    Pas encore
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       {/* Chiffres clés */}
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(0,1fr))' : 'repeat(4, minmax(0,1fr))', gap: '10px' }}>
         {kpis.map(k => (
@@ -711,6 +807,8 @@ export default function SanteEquipe({ joueurs, educateurId }) {
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <EtiquetteStatut couleur={meta.color}>{meta.label}</EtiquetteStatut>
+                {b.origine === 'sondage' && <EtiquetteStatut couleur={colors.accent.info}>Déclarée via sondage</EtiquetteStatut>}
+                {b.type_blessure === TYPE_A_PRECISER && <EtiquetteStatut couleur={colors.accent.amber}>Type à préciser</EtiquetteStatut>}
                 {grav && <span style={{ ...styleEtiquette(colors), fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '6px', background: colors.background.raised, border: craie, borderRadius: forme.rayonPastille, padding: '2px 8px', whiteSpace: 'nowrap' }}>
                   <span aria-hidden="true" style={{ display: 'inline-flex', gap: '2px' }}>{[1, 2, 3].map(n => <span key={n} style={{ width: '4px', height: '8px', borderRadius: '1px', background: n <= grav.niveau ? grav.color : colors.border.strong }} />)}</span>
                   {grav.label}

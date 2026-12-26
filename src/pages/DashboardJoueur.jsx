@@ -1266,6 +1266,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
     const payload = {
       joueur_id: userId,
       statut,
+      updated_at: new Date().toISOString(),
       ...(eventType === 'entrainement' ? { seance_id: eventId } : { match_id: eventId }),
     }
     const { error } = await supabase.from('disponibilites').upsert(payload, { onConflict: eventType === 'entrainement' ? 'joueur_id,seance_id' : 'joueur_id,match_id' })

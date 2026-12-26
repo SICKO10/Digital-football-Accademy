@@ -40,6 +40,7 @@ const StagesModule = lazy(() => import('../components/stages/StagesModule'))
 const RapportMatch = lazy(() => import('../components/RapportMatch'))
 const GestionPrepPhysique = lazy(() => import('../components/prepphysique/GestionPrepPhysique'))
 const SanteEquipe = lazy(() => import('../components/SanteEquipe'))
+import { chargerReprisesPossibles } from '../lib/reprisesBlessures'
 const HistoriqueCollectif = lazy(() => import('../components/saisons/HistoriqueCollectif'))
 const MesSaisonsCoach = lazy(() => import('../components/saisons/MesSaisonsCoach'))
 const DemandesCoach = lazy(() => import('../components/saisons/DemandesCoach'))
@@ -946,6 +947,7 @@ function SousOngletsBar({ items, activeSection, setActiveSection }) {
       {items.map(it => (
         <button key={it.key} role="tab" aria-selected={activeSection === it.key} className="df-onglet" onClick={() => setActiveSection(it.key)}>
           {it.label}
+          {!!it.badge && <span className="df-nav-badge" aria-label={`${it.badge} alerte${it.badge > 1 ? 's' : ''}`} style={{ marginLeft: 8, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 4, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: colors.accent.amber, color: colors.accent.onBrand, fontSize: 12, fontWeight: 700 }}>{it.badge}</span>}
         </button>
       ))}
     </div>
@@ -1889,6 +1891,15 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
   // Équipe
   const [joueurs, setJoueurs] = useState([])
+  // Pastille Santé : joueurs blessés qui ont répondu Présent (alerte « Reprise possible ? »).
+  const [nbReprises, setNbReprises] = useState(0)
+  useEffect(() => {
+    // Dirigeant délégué : pas de pastille (les blessures restent réservées à l'éducateur).
+    if (permissions || joueurs.length === 0) { setNbReprises(0); return }
+    let annule = false
+    chargerReprisesPossibles(joueurs).then(l => { if (!annule) setNbReprises(l.length) }).catch(() => {})
+    return () => { annule = true }
+  }, [joueurs, permissions])
   // Catégorie en effectif commun (chantier catégories) : null en mode par équipe.
   const [effectifCommun, setEffectifCommun] = useState(null)
   const [grilleOuverte, setGrilleOuverte] = useState(false)
@@ -1979,6 +1990,21 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [matchANoter, setMatchANoter] = useState(null)
   const [dispoJoueursMatch, setDispoJoueursMatch] = useState({}) // { [match_id]: { [profil_joueur_id]: statut } } — auto-déclaré par le joueur, via disponibilites.match_id
   const [modalSondageMatch, setModalSondageMatch] = useState(null) // match affiché dans la modale résultats
+  const [zonesBlessuresSondage, setZonesBlessuresSondage] = useState({}) // { [equipe_joueur_id]: zone } blessures non guéries, pour « Blessé, genou gauche »
+  useEffect(() => {
+    if (!modalSondageMatch) return
+    const ids = joueurs.map(j => j.id)
+    if (ids.length === 0) return
+    let annule = false
+    supabase.from('blessures').select('equipe_joueur_id, zone_corps, date_debut').in('equipe_joueur_id', ids).neq('statut', 'gueri').order('date_debut', { ascending: false })
+      .then(({ data }) => {
+        if (annule) return
+        const zones = {}
+        ;(data || []).forEach(b => { if (b.zone_corps && !zones[b.equipe_joueur_id]) zones[b.equipe_joueur_id] = b.zone_corps })
+        setZonesBlessuresSondage(zones)
+      })
+    return () => { annule = true }
+  }, [modalSondageMatch, joueurs])
   const [convocationsCoches, setConvocationsCoches] = useState({}) // { [joueur_id]: bool }, pré-coché ✅/🏆 à l'ouverture de la modale
   const [convocationExistante, setConvocationExistante] = useState(null) // ligne convocations déjà publiée pour ce match, si existante
   const [renfortsConvoc, setRenfortsConvoc] = useState([]) // joueurs d'une autre équipe de la catégorie ajoutés à la convocation en cours
@@ -6439,7 +6465,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   // pour un dirigeant délégué via canView('dirigeants') à cet endroit.
   const sidebarSections = [
     { titre: 'MON ÉQUIPE', items: [
-      { key: 'equipe', label: 'Mon équipe', icon: <IcoUsers />, subKeys: ['equipe', 'stats', 'sante', 'historique'] },
+      { key: 'equipe', label: 'Mon équipe', icon: <IcoUsers />, subKeys: ['equipe', 'stats', 'sante', 'historique'], badge: nbReprises > 0 ? nbReprises : undefined },
       { key: 'matchs', label: t('nav_competition', lang), icon: <IcoTrophy /> },
       { key: 'organisation', label: t('nav_organisation', lang), icon: <IcoBox />, subKeys: ['materiel', 'terrains', 'deplacements'] },
       ...(outils.actif ? [{ key: 'mes_outils', label: 'Mes outils', icon: <IcoLayout /> }] : []),
@@ -7247,7 +7273,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
         {['equipe', 'stats', 'sante', 'historique'].includes(activeSection) && (
           <SousOngletsBar
-            items={[{ key: 'equipe', label: t('equipe_effectif', lang) }, { key: 'stats', label: ongletsStatsOk.length > 1 ? t('nav_stats', lang) : t('stats_tab_presences', lang) }, { key: 'sante', label: t('nav_sante', lang) }, { key: 'historique', label: 'Historique' }].filter(it => canView(it.key))}
+            items={[{ key: 'equipe', label: t('equipe_effectif', lang) }, { key: 'stats', label: ongletsStatsOk.length > 1 ? t('nav_stats', lang) : t('stats_tab_presences', lang) }, { key: 'sante', label: t('nav_sante', lang), badge: nbReprises }, { key: 'historique', label: 'Historique' }].filter(it => canView(it.key))}
             activeSection={activeSection} setActiveSection={setActiveSection}
           />
         )}
@@ -8975,7 +9001,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         {activeSection === 'sante' && (
           <>
             <TitreEcran titre={t('nav_sante', lang)} />
-            <Suspense fallback={<SectionLoader />}><SanteEquipe joueurs={joueurs} educateurId={userId} /></Suspense>
+            <Suspense fallback={<SectionLoader />}><SanteEquipe joueurs={joueurs} educateurId={userId} onReprisesChange={setNbReprises} /></Suspense>
           </>
         )}
 
@@ -9593,7 +9619,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                               <p style={{ fontWeight: 600, fontSize: '13px', margin: 0 }}>{j.prenom} {j.nom}</p>
                               {j.poste && <p style={{ fontSize: '10px', color: colors.text.secondary, margin: 0 }}>{j.poste}</p>}
                             </div>
-                            <EtiquetteStatut couleur={cfg?.color || colors.text.dim}>{cfg ? cfg.label : t('ent_en_attente', lang)}</EtiquetteStatut>
+                            <EtiquetteStatut couleur={cfg?.color || colors.text.dim}>{cfg ? (j.statut === 'blesse' && zonesBlessuresSondage[j.id] ? `${cfg.label}, ${zonesBlessuresSondage[j.id].toLowerCase()}` : cfg.label) : t('ent_en_attente', lang)}</EtiquetteStatut>
                           </div>
                         )
                       })}

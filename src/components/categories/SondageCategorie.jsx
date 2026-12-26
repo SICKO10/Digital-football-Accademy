@@ -7,6 +7,7 @@ import { localeOf } from '../../lib/translations'
 import { grouperAgendaParDate, indexerReponses, cleReponse } from '../../lib/categoriesJoueur'
 import Carte from '../joueur/Carte'
 import TitreSection from '../joueur/TitreSection'
+import ChoixZoneBlessure from '../ChoixZoneBlessure'
 
 // Espace joueur, catégorie en effectif commun (bloc 6 du chantier catégories) :
 // le joueur répond à la DATE (« Je suis là samedi 21 » / « Absent »), l'éducateur
@@ -19,6 +20,10 @@ export default function SondageCategorie({ userId, readOnly = false, isMobile = 
   const [reponses, setReponses] = useState({})
   const [enCours, setEnCours] = useState(null)
   const [erreur, setErreur] = useState('')
+  const [blessureG, setBlessureG] = useState(null) // date pour laquelle la fenêtre « Où as-tu mal ? » est ouverte
+  const [envoiBlessure, setEnvoiBlessure] = useState(false)
+  const [erreurBlessure, setErreurBlessure] = useState('')
+  const [infoBlessure, setInfoBlessure] = useState('')
 
   useEffect(() => {
     if (!userId) return
@@ -57,9 +62,46 @@ export default function SondageCategorie({ userId, readOnly = false, isMobile = 
     }
   }
 
+  const confirmerBlessure = async ({ zone, gravite }) => {
+    const g = blessureG
+    const cle = cleReponse(g.categorie_id, g.date)
+    setEnvoiBlessure(true)
+    setErreurBlessure('')
+    const { data: reponse, error } = await supabase.from('disponibilites_categorie').upsert(
+      { joueur_id: userId, categorie_id: g.categorie_id, date: g.date, statut: 'blesse', updated_at: new Date().toISOString() },
+      { onConflict: 'joueur_id,categorie_id,date' }
+    ).select('id').single()
+    if (error || !reponse?.id) {
+      setErreurBlessure("Ta réponse n'a pas pu être enregistrée. Réessaie.")
+      setEnvoiBlessure(false)
+      return
+    }
+    setReponses(prev => ({ ...prev, [cle]: 'blesse' }))
+    const { data, error: errDecl } = await supabase.rpc('declarer_blessure', {
+      p_zone: zone,
+      p_gravite: gravite,
+      p_origine: 'sondage',
+      p_reponse_id: reponse.id,
+      p_reponse_table: 'disponibilites_categorie',
+    })
+    setEnvoiBlessure(false)
+    if (errDecl) {
+      setErreurBlessure("Ta réponse est enregistrée, mais la blessure n'a pas pu être transmise. Réessaie.")
+      return
+    }
+    setBlessureG(null)
+    setInfoBlessure(
+      !data?.equipes_total ? "Réponse enregistrée. Tu n'es dans aucune équipe, aucune blessure n'a été transmise."
+      : !data.copies_creees ? 'Cette blessure est déjà signalée.'
+      : 'Blessure transmise à ton éducateur.'
+    )
+    setTimeout(() => setInfoBlessure(''), 6000)
+  }
+
   const jourLong = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(localeOf(lang), { weekday: 'long', day: 'numeric', month: 'long' })
   const vert = colors.accent.green
   const rouge = colors.accent.red
+  const orange = colors.accent.orange
 
   const bouton = (actif, couleur) => ({
     flex: 1, minHeight: '44px', padding: `${spacing.base} ${spacing.lg}`, borderRadius: radius.base,
@@ -101,16 +143,24 @@ export default function SondageCategorie({ userId, readOnly = false, isMobile = 
                 <button type="button" disabled={enCours === cle} aria-pressed={rep === 'absent'} onClick={() => repondre(g, 'absent')} style={bouton(rep === 'absent', rouge)}>
                   Absent
                 </button>
+                <button type="button" disabled={enCours === cle} aria-pressed={rep === 'blesse'} onClick={() => { setErreurBlessure(''); setBlessureG(g) }} style={bouton(rep === 'blesse', orange)}>
+                  Blessé
+                </button>
               </div>
             )}
             {readOnly && rep && (
-              <div style={{ fontSize: fontSize.base, color: rep === 'present' ? vert : rouge, fontWeight: 700 }}>
-                {rep === 'present' ? 'Présent' : 'Absent'}
+              <div style={{ fontSize: fontSize.base, color: rep === 'present' ? vert : rep === 'blesse' ? orange : rouge, fontWeight: 700 }}>
+                {rep === 'present' ? 'Présent' : rep === 'blesse' ? 'Blessé' : 'Absent'}
               </div>
             )}
           </div>
         )
       })}
+      {infoBlessure && <p role="status" style={{ margin: `${spacing.base} 0 0`, color: orange, fontSize: fontSize.base, fontWeight: 600 }}>{infoBlessure}</p>}
+      {blessureG && (
+        <ChoixZoneBlessure envoiEnCours={envoiBlessure} erreur={erreurBlessure}
+          onConfirmer={confirmerBlessure} onAnnuler={() => setBlessureG(null)} />
+      )}
       {erreur && <p role="alert" style={{ margin: `${spacing.base} 0 0`, color: rouge, fontSize: fontSize.base }}>{erreur}</p>}
     </Carte>
   )

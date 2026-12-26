@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
 import { useColors } from '../lib/theme'
 import { alpha, fontSize, forme, police, radius, spacing } from '../tokens'
-import { saisonActuelle } from '../lib/saison'
 import { localeOf } from '../lib/translations'
 import { HeartPulse, Paperclip } from 'lucide-react'
 import Carte from './joueur/Carte'
 import TitreSection from './joueur/TitreSection'
 import TuileChiffre from './joueur/TuileChiffre'
 import EmptyState from './EmptyState'
+import { ZONES_CORPS, GRAVITE_LABELS } from '../lib/zonesCorps'
+import CorpsHumain from './CorpsHumain'
 
 const STATUT_META_KEYS = {
   en_cours: 'En cours',
@@ -17,16 +18,7 @@ const STATUT_META_KEYS = {
   gueri: 'Guéri',
 }
 
-const GRAVITE_LABELS = { legere: 'Légère', moderee: 'Modérée', grave: 'Grave' }
-
 const STATUT_ETAPE_KEYS = { a_faire: 'À faire', en_cours: 'En cours', validee: 'Validée' }
-
-const ZONES_CORPS = [
-  'Cheville gauche', 'Cheville droite', 'Genou gauche', 'Genou droit',
-  'Cuisse gauche', 'Cuisse droite', 'Aine gauche', 'Aine droite',
-  'Mollet gauche', 'Mollet droit', 'Dos', 'Épaule gauche', 'Épaule droite',
-  'Côtes', 'Tête / Commotion', 'Autre',
-]
 
 const FORM_VIDE = { type_blessure: '', zone_corps: '', gravite: 'legere', date_debut: new Date().toISOString().slice(0, 10), notes: '' }
 
@@ -38,50 +30,6 @@ const FORM_VIDE = { type_blessure: '', zone_corps: '', gravite: 'legere', date_d
 // elle remonte aussitôt côté éducateur (Mon équipe → Santé), qui reste seul
 // responsable des dates de retour, du suivi médical et de la rééducation.
 const RDV_VIDE = { date_consultation: '', heure_rdv: '', specialiste: '' }
-
-// Schéma corps humain — sélecteur/aperçu visuel de zone_corps, un id par
-// valeur de ZONES_CORPS (texte libre partagé avec le <select> ci-dessous).
-// Pas de bras/pieds dessinés : aucune valeur de ZONES_CORPS n'y correspond.
-const BODY_ZONES = [
-  { id: 'Tête / Commotion', shape: 'circle', cx: 80, cy: 26, r: 18 },
-  { id: 'Épaule gauche', shape: 'ellipse', cx: 50, cy: 58, rx: 14, ry: 10 },
-  { id: 'Épaule droite', shape: 'ellipse', cx: 110, cy: 58, rx: 14, ry: 10 },
-  { id: 'Côtes', shape: 'rect', x: 58, y: 50, w: 44, h: 42, rx: 6 },
-  { id: 'Dos', shape: 'rect', x: 60, y: 94, w: 40, h: 34, rx: 6 },
-  { id: 'Aine gauche', shape: 'rect', x: 59, y: 130, w: 20, h: 20, rx: 4 },
-  { id: 'Aine droite', shape: 'rect', x: 81, y: 130, w: 20, h: 20, rx: 4 },
-  { id: 'Cuisse gauche', shape: 'rect', x: 57, y: 152, w: 22, h: 58, rx: 6 },
-  { id: 'Cuisse droite', shape: 'rect', x: 81, y: 152, w: 22, h: 58, rx: 6 },
-  { id: 'Genou gauche', shape: 'ellipse', cx: 68, cy: 216, rx: 12, ry: 8 },
-  { id: 'Genou droit', shape: 'ellipse', cx: 92, cy: 216, rx: 12, ry: 8 },
-  { id: 'Mollet gauche', shape: 'rect', x: 57, y: 226, w: 22, h: 54, rx: 6 },
-  { id: 'Mollet droit', shape: 'rect', x: 81, y: 226, w: 22, h: 54, rx: 6 },
-  { id: 'Cheville gauche', shape: 'ellipse', cx: 68, cy: 286, rx: 11, ry: 7 },
-  { id: 'Cheville droite', shape: 'ellipse', cx: 92, cy: 286, rx: 11, ry: 7 },
-]
-
-function CorpsHumain({ blessures = [], onZoneClick, selectedZone }) {
-  const colors = useColors()
-  const zonesBlessees = new Set(blessures.filter(b => b.statut !== 'gueri').map(b => b.zone_corps))
-
-  const zoneStyle = (id) => {
-    if (selectedZone === id) return { fill: colors.accent.blue + alpha.soft, stroke: colors.accent.blue }
-    if (zonesBlessees.has(id)) return { fill: colors.accent.orange + alpha.medium, stroke: colors.accent.orange }
-    return { fill: colors.background.raised, stroke: colors.border.subtle }
-  }
-
-  return (
-    <svg viewBox="0 0 160 300" style={{ width: '100%', maxWidth: '150px', display: 'block' }}>
-      {BODY_ZONES.map(z => {
-        const { fill, stroke } = zoneStyle(z.id)
-        const common = { fill, stroke, strokeWidth: 1.2, cursor: onZoneClick ? 'pointer' : 'default', onClick: () => onZoneClick?.(z.id) }
-        if (z.shape === 'circle') return <circle key={z.id} cx={z.cx} cy={z.cy} r={z.r} {...common} />
-        if (z.shape === 'ellipse') return <ellipse key={z.id} cx={z.cx} cy={z.cy} rx={z.rx} ry={z.ry} {...common} />
-        return <rect key={z.id} x={z.x} y={z.y} width={z.w} height={z.h} rx={z.rx} {...common} />
-      })}
-    </svg>
-  )
-}
 
 export default function SanteJoueur({ userId, estAffilie = true, isMobile = false, lang = 'fr', onNaviguer }) {
   const colors = useColors()
@@ -102,6 +50,9 @@ export default function SanteJoueur({ userId, estAffilie = true, isMobile = fals
   const [envoiRdvEnCours, setEnvoiRdvEnCours] = useState(false)
   const [compteRenduOuvert, setCompteRenduOuvert] = useState(null) // id du suivi_medical en cours de complétion
   const [compteRenduTexte, setCompteRenduTexte] = useState('')
+  const [correction, setCorrection] = useState(null) // { id, declaration_id, zone_corps, gravite, type_blessure } : blessure en cours de correction
+  const [suppressionId, setSuppressionId] = useState(null) // blessure en attente de confirmation de suppression
+  const [actionEnCours, setActionEnCours] = useState(false)
   const [dateRetourEdit, setDateRetourEdit] = useState({}) // { [blessure_id]: { inconnue, date } } — brouillon local avant sauvegarde
 
   const STATUT_META = {
@@ -118,7 +69,16 @@ export default function SanteJoueur({ userId, estAffilie = true, isMobile = fals
 
   const chargerBlessures = async () => {
     const { data } = await supabase.from('blessures').select('*').order('date_debut', { ascending: false })
-    setBlessures(data || [])
+    // Une même blessure déclarée existe en une copie par équipe : on n'en
+    // montre qu'une, et on garde les identifiants des copies pour le suivi.
+    const parDeclaration = new Map()
+    ;(data || []).forEach(b => {
+      const cle = b.declaration_id || b.id
+      const deja = parDeclaration.get(cle)
+      if (deja) deja.copies_ids.push(b.id)
+      else parDeclaration.set(cle, { ...b, copies_ids: [b.id] })
+    })
+    setBlessures([...parDeclaration.values()])
   }
 
   useEffect(() => {
@@ -128,38 +88,61 @@ export default function SanteJoueur({ userId, estAffilie = true, isMobile = fals
     })()
   }, [])
 
-  // L'affiliation acceptée du joueur porte déjà equipe_joueur_id et
-  // educateur_id (cf. RLS blessures/joueur_declare_blessure) — même source
-  // que toutes les autres écritures par joueur de ce projet.
+  // Passe par declarer_blessure (SQL) : une copie de la blessure est créée
+  // dans chacune des équipes du joueur, sans doublon.
   const declarerBlessureJoueur = async () => {
     if (!form.type_blessure.trim()) { alert('Merci de renseigner le type de blessure.'); return }
     if (!form.date_debut) { alert('Merci de renseigner la date d\'apparition.'); return }
     setEnvoiEnCours(true)
-    const { data: affiliation } = await supabase.from('affiliations').select('equipe_joueur_id, educateur_id').eq('joueur_id', userId).eq('statut', 'accepte').maybeSingle()
-    if (!affiliation) {
-      setEnvoiEnCours(false)
-      alert("Tu n'es affilié à aucun éducateur pour l'instant.")
-      return
-    }
-    const { error } = await supabase.from('blessures').insert({
-      equipe_joueur_id: affiliation.equipe_joueur_id,
-      educateur_id: affiliation.educateur_id,
-      type_blessure: form.type_blessure,
-      zone_corps: form.zone_corps || null,
-      gravite: form.gravite,
-      date_debut: form.date_debut,
-      notes: form.notes || null,
-      saison: saisonActuelle(),
+    const { data, error } = await supabase.rpc('declarer_blessure', {
+      p_zone: form.zone_corps || null,
+      p_gravite: form.gravite,
+      p_origine: 'joueur',
+      p_type: form.type_blessure.trim(),
+      p_date_debut: form.date_debut,
+      p_notes: form.notes || null,
     })
     setEnvoiEnCours(false)
     if (error) { console.error('declarerBlessureJoueur error:', error); alert('Erreur : ' + error.message); return }
+    if (!data?.equipes_total) { alert("Tu n'es affilié à aucun éducateur pour l'instant."); return }
+    if (!data.copies_creees) { alert('Cette blessure est déjà signalée.'); return }
     setShowFormBlessure(false)
     setForm(FORM_VIDE)
     chargerBlessures()
   }
 
+  const ouvrirCorrection = (b) => {
+    setSuppressionId(null)
+    setCorrection({ id: b.id, declaration_id: b.declaration_id, zone_corps: b.zone_corps || '', gravite: b.gravite || 'legere', type_blessure: b.type_blessure || '' })
+  }
+
+  const enregistrerCorrection = async () => {
+    if (!correction.type_blessure.trim()) { alert('Merci de renseigner le type de blessure.'); return }
+    setActionEnCours(true)
+    const { error } = await supabase.rpc('modifier_blessure', {
+      p_declaration_id: correction.declaration_id,
+      p_champs: { zone_corps: correction.zone_corps, gravite: correction.gravite, type_blessure: correction.type_blessure.trim() },
+    })
+    setActionEnCours(false)
+    if (error) { console.error('modifier_blessure error:', error); alert('Erreur : ' + error.message); return }
+    setCorrection(null)
+    chargerBlessures()
+  }
+
+  const supprimerDeclaration = async (b) => {
+    setActionEnCours(true)
+    const { error } = await supabase.rpc('supprimer_blessure', { p_declaration_id: b.declaration_id })
+    setActionEnCours(false)
+    if (error) { console.error('supprimer_blessure error:', error); alert(error.message); return }
+    setSuppressionId(null)
+    setOuverte(null)
+    chargerBlessures()
+  }
+
+  const idsDe = (blessureId) => blessures.find(x => x.id === blessureId)?.copies_ids || [blessureId]
+
   const chargerSuivis = async (blessureId) => {
-    const { data } = await supabase.from('suivi_medical').select('*').eq('blessure_id', blessureId).order('date_consultation', { ascending: false })
+    const { data } = await supabase.from('suivi_medical').select('*').in('blessure_id', idsDe(blessureId)).order('date_consultation', { ascending: false })
     setSuivisParBlessure(prev => ({ ...prev, [blessureId]: data || [] }))
   }
 
@@ -169,7 +152,7 @@ export default function SanteJoueur({ userId, estAffilie = true, isMobile = fals
     setDateRetourEdit(prev => ({ ...prev, [b.id]: prev[b.id] || { inconnue: !b.date_retour_estimee, date: b.date_retour_estimee || '' } }))
     if (!suivisParBlessure[b.id]) await chargerSuivis(b.id)
     if (!etapesParBlessure[b.id]) {
-      const { data } = await supabase.from('reeducation_etapes').select('*').eq('blessure_id', b.id).order('ordre')
+      const { data } = await supabase.from('reeducation_etapes').select('*').in('blessure_id', b.copies_ids || [b.id]).order('ordre')
       setEtapesParBlessure(prev => ({ ...prev, [b.id]: data || [] }))
     }
   }
@@ -373,6 +356,55 @@ export default function SanteJoueur({ userId, estAffilie = true, isMobile = fals
               <div style={{ borderTop: `1px solid ${colors.border.subtle}`, marginTop: spacing.xl, paddingTop: spacing.xl }}>
                 {b.notes && (
                   <p style={{ color: colors.text.secondary, fontSize: fontSize.lg, margin: `0 0 ${spacing.xl}`, lineHeight: 1.5 }}>{b.notes}</p>
+                )}
+
+                {/* Erreur de clic : le joueur corrige ou supprime seulement ce qu'il a
+                    déclaré lui-même (sondage ou Santé), l'effet vaut pour toutes ses équipes. */}
+                {b.declaration_id && (b.origine === 'joueur' || b.origine === 'sondage') && (
+                  <div style={{ marginBottom: spacing['2xl'] }}>
+                    <p style={{ margin: `0 0 ${spacing.md}`, color: colors.text.faint, fontSize: fontSize.md }}>Erreur de clic ? Corrige ou supprime ici.</p>
+                    {correction?.id === b.id ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.base }}>
+                        <div>
+                          <label style={s.label}>Zone du corps</label>
+                          <select style={s.input} value={correction.zone_corps} onChange={e => setCorrection(p => ({ ...p, zone_corps: e.target.value }))}>
+                            <option value="">Choisir…</option>
+                            {ZONES_CORPS.map(z => <option key={z} value={z}>{z}</option>)}
+                            {correction.zone_corps && !ZONES_CORPS.includes(correction.zone_corps) && <option value={correction.zone_corps}>{correction.zone_corps}</option>}
+                          </select>
+                        </div>
+                        <div>
+                          <label style={s.label}>Type de blessure</label>
+                          <input style={s.input} value={correction.type_blessure} onChange={e => setCorrection(p => ({ ...p, type_blessure: e.target.value }))} />
+                        </div>
+                        <div>
+                          <label style={s.label}>Gravité</label>
+                          <select style={s.input} value={correction.gravite} onChange={e => setCorrection(p => ({ ...p, gravite: e.target.value }))}>
+                            <option value="legere">Légère</option>
+                            <option value="moderee">Modérée</option>
+                            <option value="grave">Grave</option>
+                          </select>
+                        </div>
+                        <div style={{ display: 'flex', gap: spacing.md }}>
+                          <button style={{ ...s.btn, opacity: actionEnCours ? 0.6 : 1 }} disabled={actionEnCours} onClick={enregistrerCorrection}>Enregistrer</button>
+                          <button style={s.btnGhost} disabled={actionEnCours} onClick={() => setCorrection(null)}>Annuler</button>
+                        </div>
+                      </div>
+                    ) : suppressionId === b.id ? (
+                      <div>
+                        <p style={{ margin: `0 0 ${spacing.md}`, color: colors.text.primary, fontSize: fontSize.lg }}>Supprimer cette blessure chez tous tes éducateurs ?</p>
+                        <div style={{ display: 'flex', gap: spacing.md }}>
+                          <button style={{ ...s.btn, background: colors.accent.red, opacity: actionEnCours ? 0.6 : 1 }} disabled={actionEnCours} onClick={() => supprimerDeclaration(b)}>Oui, supprimer</button>
+                          <button style={s.btnGhost} disabled={actionEnCours} onClick={() => setSuppressionId(null)}>Non</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: spacing.md }}>
+                        <button style={s.btnGhost} onClick={() => ouvrirCorrection(b)}>Corriger</button>
+                        <button style={s.btnGhost} onClick={() => { setCorrection(null); setSuppressionId(b.id) }}>Supprimer</button>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {/* Date de reprise — "Inconnue" laisse date_retour_estimee à
