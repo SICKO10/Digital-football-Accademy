@@ -280,22 +280,22 @@ export default function StageInscription() {
 
       {erreur && <p style={{ color: '#f87171', fontSize: 14, margin: '14px 0 0' }}>{erreur}</p>}
       <div style={{ display: 'flex', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
-        {etape > 0 && <button onClick={() => { setEtape(etape - 1); setErreur('') }} style={st.boutonDiscret}>Retour</button>}
         <button onClick={suivant} disabled={envoi} style={{ ...st.boutonPlein, opacity: envoi ? 0.6 : 1 }}>
           {etape < 2 ? 'Continuer' : envoi ? 'Envoi…' : 'Valider l\'inscription'}
         </button>
+        {etape > 0
+          ? <button onClick={() => { setEtape(etape - 1); setErreur('') }} style={st.boutonDiscret}>← Retour</button>
+          : <Link to={`/stage/${lien}`} style={{ ...st.boutonDiscret, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>← Retour au stage</Link>}
       </div>
     </Cadre>
   )
 }
 
 function Cadre({ accent, stage, children }) {
-  const { lien } = useParams()
   return (
     <div style={{ background: '#0a0a0a', minHeight: '100vh', color: '#fff', fontFamily: 'Barlow, sans-serif' }}>
       <style>{CSS_STAGE_PUBLIC}</style>
       <div className="sp-page">
-        <Link to={`/stage/${lien}`} style={{ color: '#888', fontSize: 13, textDecoration: 'none' }}>← {stage.nom}</Link>
         <h1 className="sp-titre" style={{ fontWeight: 900, lineHeight: 1.15, margin: '10px 0 4px' }}>Inscription</h1>
         <p style={{ margin: 0, color: '#999', fontSize: 14 }}>{stage.club_nom}{stage.date_debut ? ` · ${formatDate(stage.date_debut, { day: 'numeric', month: 'long' })} au ${formatDate(stage.date_fin, { day: 'numeric', month: 'long' })}` : ''}</p>
         <div style={{ height: 3, width: 48, background: accent, borderRadius: 2, marginTop: 14 }} />
