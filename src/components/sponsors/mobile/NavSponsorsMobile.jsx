@@ -12,9 +12,18 @@ export function NavSponsorsMobile({ vue, onChoisir, saison, saisons, onSaison, n
   const colors = useColors()
   const active = entreeActive(vue)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '1rem' }}>
+      <label style={{ position: 'relative', alignSelf: 'flex-end' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: '38px', padding: '0 10px', borderRadius: '999px', border: `1px solid ${colors.border.default}`, color: colors.text.primary, fontSize: '12px', fontWeight: 600, background: colors.background.surface }}>
+          {saisonCourte(saison)} ⌄
+        </span>
+        <select aria-label="Saison" value={saison} onChange={e => onSaison(e.target.value)}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', fontSize: '16px' }}>
+          {saisons.map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </label>
       <div role="tablist" aria-label="Rubriques sponsors"
-        style={{ flex: 1, display: 'flex', background: colors.background.raised, border: `1px solid ${colors.border.subtle}`, borderRadius: '10px', padding: '3px', gap: '2px', minWidth: 0 }}>
+        style={{ display: 'flex', background: colors.background.raised, border: `1px solid ${colors.border.subtle}`, borderRadius: '10px', padding: '3px', gap: '2px' }}>
         {ENTREES.map(e => {
           const actif = active === e.id
           return (
@@ -30,15 +39,6 @@ export function NavSponsorsMobile({ vue, onChoisir, saison, saisons, onSaison, n
           )
         })}
       </div>
-      <label style={{ position: 'relative', flexShrink: 0 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', minHeight: '38px', padding: '0 10px', borderRadius: '999px', border: `1px solid ${colors.border.default}`, color: colors.text.primary, fontSize: '12px', fontWeight: 600, background: colors.background.surface }}>
-          {saisonCourte(saison)} ⌄
-        </span>
-        <select aria-label="Saison" value={saison} onChange={e => onSaison(e.target.value)}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', fontSize: '16px' }}>
-          {saisons.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-      </label>
     </div>
   )
 }
