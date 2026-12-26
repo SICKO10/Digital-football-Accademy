@@ -239,8 +239,15 @@ Rappel : `/clear` et une session neuve par bloc.
   - 2026-12-26 · Sonnet 5.5 · effort high (lancé en medium prévu). Bloc 5 trouvé « à faire » dans le plan alors que le code était fait : statut corrigé. Vérifications : build sans erreur ; 13/13 contrôles SQL du bloc 1 toujours au vert en production ; règles de lecture de `blessures` = 4 seulement (éducateur propriétaire, joueur lui-même, parent), aucune pour un autre joueur, le club ou un sponsor ; aucune vue ne lit `blessures` ; les 9 fonctions qui y touchent contrôlées (celles d'écriture fermées aux visiteurs anonymes) ; aucun emoji, tiret long, « à compléter » ni console.log dans les fichiers du chantier ; liste de zones unique (`zonesCorps.js`). Commit local des seuls fichiers du chantier (les fichiers scan-*, PLAN-dashboards-avantages.md, PLAN-page-stages.md, backups/, deno.lock, modele-affiche.jpg, supabase_avantages_allumage.sql ne sont pas inclus). Poussé sur main après le « ok » de Kevin (déploiement Vercel).
 
 ### Bloc optionnel A : corps vu de dos
-- Statut : à faire (optionnel)
+- Statut : fait (code, 2026-12-26) ; test visuel et téléphone à faire par Kevin, pas encore commité ni poussé
 - Objectif : [IDÉE] bouton « Face / Dos » sur le dessin pour toucher ischio-jambiers, fessier, dos, mollets arrière. Les blessures musculaires les plus fréquentes au football sont à l'arrière de la cuisse : les rendre cliquables évite les zones « Autre ».
 - Modèle : sonnet · Effort : medium · Coût estimé : moyen
 - Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc A PLAN-blessure-sondage.md`
 - Dépend de : bloc 2
+- Reste à finir :
+  - Test par Kevin : Santé joueur et fenêtre « Où as-tu mal ? », bouton Dos, toucher ischio-jambiers, fessier, dos, mollets ; la zone choisie reste sélectionnée en changeant de vue ; une blessure existante s'affiche en orange sur la bonne vue.
+  - Les zones d'une même valeur (Coude, Poignet et main) sont dessinées des deux côtés, comme de face. Côté gauche = gauche du dessin, dans les deux vues (cohérent avec la vue de face existante).
+  - Une zone sélectionnée sur l'autre vue n'est pas visible tant qu'on n'y revient pas (la liste déroulante la montre).
+  - Push = production : à ne faire qu'après ton « ok ».
+- Journal :
+  - 2026-12-26 · Sonnet 5.5 · effort medium. `zonesCorps.js` : ajout de `BODY_ZONES_DOS` (19 zones, mêmes valeurs que la liste, aucune nouvelle valeur). `CorpsHumain.jsx` : boutons Face / Dos au-dessus du dessin (état interne, aucun changement pour les 3 usages). `npm run build` et eslint sans erreur. Non testé à l'écran.
