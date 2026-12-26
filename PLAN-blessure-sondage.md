@@ -215,7 +215,7 @@ Rappel : `/clear` et une session neuve par bloc.
   - 2026-12-26 · Sonnet 5.5 · effort high. Créé `src/lib/reprisesBlessures.js` (`chargerReprisesPossibles`, croise blessures non guéries et réponses « Présent » des deux sondages, une alerte par déclaration). `SanteEquipe.jsx` : encart « Reprise possible ? » (nom, zone, date de la réponse, date de retour modifiable, boutons « Clôturer la blessure » via `cloturer_blessure` et « Pas encore » via `reprise_vue_le`). `DashboardEducateur.jsx` : pastille sur « Mon équipe » et sur l'onglet Santé, mise à jour après chaque action. Règle testée en local sur données simulées (3 cas : réponse avant blessure, réponse avant « Pas encore », doublon entre copies, ordre) ; `npm run build` sans erreur. Aucun SQL nécessaire (colonne et fonction du bloc 1). Non testé en conditions réelles. Pas de commit.
 
 ### Bloc 7 : vérification finale et mise en production
-- Statut : en cours (2026-12-26)
+- Statut : fait côté Claude (2026-12-26) ; commit local 852617d, PUSH en attente du « ok » de Kevin après son parcours téléphone
 - Objectif : parcours complet vérifié, nettoyage, commit et push après ton « ok ».
 - Résultat testable : parcours de bout en bout sur téléphone, `npm run build` sans erreur, commit poussé.
 - Modèle : sonnet · Effort : medium · Coût estimé : faible
@@ -230,7 +230,13 @@ Rappel : `/clear` et une session neuve par bloc.
   - Me prévenir avant le push (push sur main = production), commit en français.
 - Ce que je teste pour valider : le parcours sur téléphone, puis la même chose en production après le push.
 - Reste à finir :
+  - Parcours complet sur téléphone par Kevin (Blessé semaine, Blessé catégorie même zone = « déjà signalée », correction joueur, type complété par testfinal, Présent, alerte, clôture), puis « ok » pour le push.
+  - Après le push : refaire le même parcours en production.
+  - Lint : 3 erreurs « setState dans un effet » (SanteEquipe x2, SondageSemaine x1), même motif que le reste de l'appli, non traitées.
+  - Pas de pastille d'alerte pour un dirigeant délégué ; zone du sondage affichée seulement dans la modale « Sondage dispo » d'un match.
+  - Hors périmètre, à décider un jour : `bilan_medical_resume` est lisible par tout éducateur ou club dont le joueur a activé « partage du bilan médical » (choix du joueur, antérieur à ce chantier, ne montre que des totaux).
 - Journal :
+  - 2026-12-26 · Sonnet 5.5 · effort high (lancé en medium prévu). Bloc 5 trouvé « à faire » dans le plan alors que le code était fait : statut corrigé. Vérifications : build sans erreur ; 13/13 contrôles SQL du bloc 1 toujours au vert en production ; règles de lecture de `blessures` = 4 seulement (éducateur propriétaire, joueur lui-même, parent), aucune pour un autre joueur, le club ou un sponsor ; aucune vue ne lit `blessures` ; les 9 fonctions qui y touchent contrôlées (celles d'écriture fermées aux visiteurs anonymes) ; aucun emoji, tiret long, « à compléter » ni console.log dans les fichiers du chantier ; liste de zones unique (`zonesCorps.js`). Commit local des seuls fichiers du chantier (les fichiers scan-*, PLAN-dashboards-avantages.md, PLAN-page-stages.md, backups/, deno.lock, modele-affiche.jpg, supabase_avantages_allumage.sql ne sont pas inclus). Pas de push.
 
 ### Bloc optionnel A : corps vu de dos
 - Statut : à faire (optionnel)
