@@ -285,7 +285,7 @@ export default function StageInscription() {
         </button>
         {etape > 0
           ? <button onClick={() => { setEtape(etape - 1); setErreur('') }} style={st.boutonDiscret}>← Retour</button>
-          : <Link to={`/stage/${lien}`} style={{ ...st.boutonDiscret, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>← Retour au stage</Link>}
+          : <Link to={`/stage/${lien}`} replace style={{ ...st.boutonDiscret, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>← Retour au stage</Link>}
       </div>
     </Cadre>
   )
