@@ -145,7 +145,7 @@ const SectionLoader = () => (
   </div>
 )
 
-// "Générer une séance avec l'IA" pas encore assez fiable pour être proposée à
+// "Générer une fiche avec l'IA" pas encore assez fiable pour être proposée à
 // tous les éducateurs — visible seulement pour ce compte le temps de l'affiner
 // en conditions réelles, à retirer de cette liste (ou vider) une fois prête.
 const SEANCE_IA_BETA_EMAILS = ['clubtest@gmail.com']
@@ -188,8 +188,8 @@ const getEducateurOnboardingSteps = (email) => [
   },
   {
     id: 5,
-    title: "Mes séances",
-    message: "Dans Création entraînement, rédige tes fiches de séance, scanne-les si tu les as sur papier, et archive-les pour les réutiliser.",
+    title: "Fiches",
+    message: "Dans Entraînements, onglet Fiches, rédige tes fiches de séance, scanne-les si tu les as sur papier, et archive-les pour les réutiliser.",
     targetId: "nav-entrainements",
     position: "bottom",
   },
@@ -267,7 +267,7 @@ const EDUCATEUR_FAQ = [
   },
   {
     q: "Comment créer une fiche de séance ?",
-    a: "Dans Mes séances, rédige-la directement ou scanne une fiche papier — l'IA remplit les champs automatiquement, tu n'as plus qu'à vérifier.",
+    a: "Dans Entraînements, onglet Fiches, rédige-la directement ou scanne une fiche papier — l'IA remplit les champs automatiquement, tu n'as plus qu'à vérifier.",
   },
 ]
 
@@ -1000,9 +1000,9 @@ function ExplicationPtsSeance() {
   const [slide, setSlide] = useState(0)
 
   const slides = [
-    { titre: 'Étape 1 — Ouvrir le Planning', texte: "Dans le menu, va dans Création entraînement → Planning.", Icone: CalendarDays },
-    { titre: 'Étape 2 — Aller sur Mes séances', texte: "Dans le sous-onglet \"Mes séances\", retrouve la séance concernée.", Icone: ClipboardList },
-    { titre: 'Étape 3 — Ouvrir la séance', texte: "Clique sur la carte de la séance pour ouvrir le détail des présences.", Icone: ArrowRight },
+    { titre: 'Étape 1 — Ouvrir Entraînements', texte: "Dans le menu, va dans Entraînements → Calendrier.", Icone: CalendarDays },
+    { titre: 'Étape 2 — Trouver la séance', texte: "Dans l'onglet Calendrier, retrouve la séance concernée (ou clique sur « Faire l'appel » dans la carte Prochaine séance).", Icone: ClipboardList },
+    { titre: 'Étape 3 — Ouvrir la séance', texte: "Clique sur la ligne de la séance pour ouvrir l'appel et le détail des présences.", Icone: ArrowRight },
     { titre: 'Étape 4 — Attribuer le point séance', texte: "Clique sur l'étoile à côté du ou des joueurs qui ont gagné le point séance.", Icone: Star },
   ]
   const IconeSlide = slides[slide].Icone
@@ -2088,6 +2088,11 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [savingCloture, setSavingCloture] = useState(false)
   const [savingHeureSeance, setSavingHeureSeance] = useState(false)
   const [showPlanificateur, setShowPlanificateur] = useState(false)
+  const [menuPlanifier, setMenuPlanifier] = useState(false)
+  const [ficheAAttacher, setFicheAAttacher] = useState(null) // fiche choisie dans l'onglet Fiches, à attacher à une séance
+  const [detailReponsesOuvert, setDetailReponsesOuvert] = useState(false)
+  const [menuSeanceId, setMenuSeanceId] = useState(null) // menu « ··· » ouvert sur une séance du calendrier
+  const [moisCalendrier, setMoisCalendrier] = useState(() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}` })
   const [planSaison, setPlanSaison] = useState({ joursActifs: [], dateDebut: '', dateFin: '', heuresParJour: {}, theme: '' })
   const [generatingPlan, setGeneratingPlan] = useState(false)
   const [planProgress, setPlanProgress] = useState({ done: 0, total: 0 })
@@ -6383,6 +6388,65 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     }
   }
 
+  // Appel d'une séance (légende, import du sondage, grille des joueurs) : partagé par le Calendrier et l'onglet Présences.
+  const rendreAppelSeance = (e) => (
+    <>
+{/* Légende */}
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px', alignItems: 'center' }}>
+                              {Object.entries(STATUT_CONFIG).map(([key, s]) => (
+                                <EtiquetteStatut key={key} couleur={s.color}><Icone icone={s.icone} taille={14} /> {s.label}</EtiquetteStatut>
+                              ))}
+                              <span style={{ fontSize: '12px', color: colors.text.dim }}>· {t('ent_clique_statut', lang)}</span>
+                            </div>
+                            {canEdit('entrainements') && (
+                              <button type="button" onClick={() => importerReponsesSondage(e.id)} className={CLASSE_BOUTON_SECONDAIRE}
+                                style={{ ...styleBoutonPetit(colors), marginBottom: '12px' }}>
+                                <Icone icone={Download} taille={16} /> Importer les réponses au sondage
+                              </button>
+                            )}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '7px' }}>
+                              {joueurs.map(j => {
+                                const p = (e.presences_entrainement || []).find(p => p.joueur_id === j.id)
+                                const nonSaisi = !p || (!p.statut && !p.present)
+                                const statut = p?.statut || (p?.present ? 'present' : 'absent')
+                                // Dispo auto-déclarée par le joueur lui-même — seulement affichée si l'éducateur n'a pas encore saisi de présence
+                                // (j.joueur_id est renseigné à l'acceptation de l'invitation, cf. AcceptInvite.jsx)
+                                const dispoAuto = nonSaisi && j.joueur_id ? dispoJoueurs[e.id]?.[j.joueur_id] : null
+                                const cfg = nonSaisi
+                                  ? (dispoAuto
+                                      ? { ...(STATUT_CONFIG[dispoAuto] || STATUT_CONFIG.absent) }
+                                      : { icone: Square, label: t('ent_non_saisi', lang), bg: 'transparent', border: colors.border.default, color: colors.text.dim })
+                                  : (STATUT_CONFIG[statut] || STATUT_CONFIG.absent)
+                                const hasPoint = !!p?.point_seance
+                                return (
+                                  <div key={j.id}
+                                    style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', background: colors.background.surface, border: `1px solid ${hasPoint ? colors.accent.amber : colors.border.subtle}`, boxShadow: `inset ${forme.lisere} 0 0 ${cfg.color}`, paddingLeft: '13px', borderRadius: forme.rayonCarte, position: 'relative' }}>
+                                    <span onClick={() => canEdit('entrainements') && cyclerPresence(e.id, j.id, nonSaisi ? 'non_saisi' : statut)} style={{ flexShrink: 0, display: 'flex', color: cfg.color, cursor: canEdit('entrainements') ? 'pointer' : 'default' }}><Icone icone={cfg.icone} taille={18} /></span>
+                                    <div onClick={() => canEdit('entrainements') && cyclerPresence(e.id, j.id, nonSaisi ? 'non_saisi' : statut)} style={{ flex: 1, minWidth: 0, cursor: canEdit('entrainements') ? 'pointer' : 'default' }}>
+                                      <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.prenom} {j?.nom || ''}</p>
+                                      <p style={{ ...styleEtiquette(colors), fontSize: '11px', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        {cfg.label}
+                                        {dispoAuto && <span style={styleEtiquetteNeutre(colors)}>{t('ent_dispo_auto', lang)}</span>}
+                                      </p>
+                                    </div>
+                                    {(canEdit('entrainements') || hasPoint) && (
+                                      <button type="button"
+                                        title={hasPoint ? 'Retirer le point séance' : 'Attribuer un point séance'}
+                                        aria-label={hasPoint ? 'Retirer le point séance' : 'Attribuer un point séance'}
+                                        aria-pressed={hasPoint}
+                                        disabled={!canEdit('entrainements')}
+                                        onClick={ev => { ev.stopPropagation(); canEdit('entrainements') && togglePointSeance(e.id, j.id, p) }}
+                                        style={{ background: 'none', border: 'none', padding: '4px', display: 'flex', color: hasPoint ? colors.accent.amber : colors.text.dim, opacity: hasPoint ? 1 : 0.5, cursor: canEdit('entrainements') ? 'pointer' : 'default', flexShrink: 0 }}>
+                                        <Icone icone={Star} taille={18} style={hasPoint ? { fill: 'currentColor' } : undefined} />
+                                      </button>
+                                    )}
+                                  </div>
+                                )
+                              })}
+                            </div>
+    </>
+  )
+
   const tauxPresence = (joueurId) => {
     // On prend en compte à la fois les saisies manuelles (presences_entrainement)
     // ET les réponses auto au sondage (dispoJoueurs) pour les joueurs non encore saisis.
@@ -6492,7 +6556,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       ...(clubAffilieAccepte && !permissions ? [{ key: 'stages', label: 'Stages', icon: <IcoCalendar /> }] : []),
     ] },
     { titre: 'ENTRAÎNEMENT', items: [
-      { key: 'entrainements', label: 'Création entraînement', icon: <IcoRun />, subKeys: ['entrainements', 'mes_seances'] },
+      { key: 'entrainements', label: t('ent_titre', lang), icon: <IcoRun />, subKeys: ['entrainements', 'mes_seances'] },
       { key: 'prep_physique', label: t('nav_prep_physique', lang), icon: <IcoDumbbell /> },
       { key: 'tactipad', label: t('nav_tacticboard', lang), icon: <IcoLayout /> },
       { key: 'bibliotheque', label: t('nav_bibliotheque', lang), icon: <IcoBook /> },
@@ -10170,63 +10234,174 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
           )
         })()}
 
-        {['entrainements', 'mes_seances'].includes(activeSection) && (
-          <SousOngletsBar
-            items={[
-              { key: 'entrainements', label: t('nav_planning', lang), description: t('nav_planning_desc', lang), icon: <IcoCalendarLg /> },
-              { key: 'mes_seances', label: t('nav_seances', lang), description: t('nav_seances_desc', lang), icon: <IcoFileTextLg /> },
-            ].filter(it => canView(it.key))}
-            activeSection={activeSection} setActiveSection={setActiveSection}
-          />
-        )}
+        {/* ===== ENTRAÎNEMENTS : en-tête, onglets et carte « Prochaine séance » (communs aux 3 onglets) ===== */}
+        {['entrainements', 'mes_seances'].includes(activeSection) && (() => {
+          const ongletEnt = activeSection === 'mes_seances' ? 'fiches' : (sousOngletEnt === 'prochaine' ? 'presences' : 'calendrier')
+          const aujourdHui = new Date().toISOString().split('T')[0]
+          const prochaineSeance = [...entrainements].filter(e => e.date >= aujourdHui).sort((a, b) => new Date(a.date) - new Date(b.date))[0] || null
+          const allTx = joueurs.map(j => tauxPresence(j.id)).filter(Boolean)
+          const totalSaisies = allTx.reduce((s, x) => s + x.total, 0)
+          const totalPresents = allTx.reduce((s, x) => s + x.presents + x.convoque, 0)
+          const presenceMoyenne = totalSaisies > 0 ? Math.round((totalPresents / totalSaisies) * 100) : null
+          const nbSeances = entrainements.length
+          const sousTitre = [
+            equipeActive?.nom,
+            t(nbSeances > 1 ? 'ent2_saison_plusieurs' : 'ent2_saison_un', lang).replace('{n}', nbSeances),
+            presenceMoyenne != null ? t('ent2_presence_moyenne', lang).replace('{n}', presenceMoyenne) : null,
+          ].filter(Boolean).join(' · ')
+          const peutEditer = canEdit('entrainements')
+          const ouvrirFormulaire = (quoi) => {
+            setMenuPlanifier(false)
+            setActiveSection('entrainements'); setSousOngletEnt('liste')
+            setShowPlanificateur(quoi === 'saison'); setShowAddEntrainement(quoi === 'seance')
+            setTimeout(() => document.getElementById(quoi === 'saison' ? 'ent-form-planificateur' : 'ent-form-seance')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
+          }
+          const onglets = [
+            { id: 'calendrier', label: t('ent2_calendrier', lang), go: () => { setActiveSection('entrainements'); setSousOngletEnt('liste') } },
+            { id: 'presences', label: t('ent2_presences', lang), go: () => { setActiveSection('entrainements'); setSousOngletEnt('prochaine') } },
+            ...(canView('mes_seances') ? [{ id: 'fiches', label: t('ent2_fiches', lang), go: () => setActiveSection('mes_seances') }] : []),
+          ]
+
+          const carteProchaine = (() => {
+            if (!prochaineSeance) {
+              return (
+                <div style={{ ...styleCarte(colors), margin: '0 0 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                  <p style={{ margin: 0, color: colors.text.secondary }}>{t('ent2_aucune_seance_prevue', lang)}</p>
+                  {peutEditer && (
+                    <button type="button" className={CLASSE_BOUTON} style={styleBoutonPrincipal(colors)} onClick={() => setMenuPlanifier(true)}>{t('ent2_planifier', lang)}</button>
+                  )}
+                </div>
+              )
+            }
+            const dateSeance = new Date(prochaineSeance.date + 'T12:00:00')
+            const midi = new Date(); midi.setHours(12, 0, 0, 0)
+            const joursAvant = Math.round((dateSeance - midi) / 86400000)
+            const quand = joursAvant <= 0 ? t('ent2_aujourdhui', lang) : joursAvant === 1 ? t('ent2_demain', lang) : dateSeance.toLocaleDateString(localeOf(lang), { weekday: 'long', day: 'numeric', month: 'long' })
+            const quandComplet = `${quand}${prochaineSeance.heure ? ` ${t('ent2_a', lang)} ${String(prochaineSeance.heure).slice(0, 5).replace(':', 'h')}` : ''}`
+            const fiche = prochaineSeance.fiche_id ? mesSeancesOuvertes.find(s => s.id === prochaineSeance.fiche_id) : null
+            let oui = 0, non = 0, sans = 0
+            joueurs.forEach(j => {
+              const s = j.joueur_id ? dispoJoueurs[prochaineSeance.id]?.[j.joueur_id] : null
+              if (!s) sans++
+              else if (s === 'present' || s === 'convoque') oui++
+              else non++
+            })
+            const clos = sondageEstClos(prochaineSeance)
+            const faireAppel = () => {
+              const d = new Date(prochaineSeance.date + 'T12:00:00')
+              const cle = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+              setActiveSection('entrainements'); setSousOngletEnt('liste')
+              setMoisOuverts(prev => new Set(prev).add(cle)); setMoisCalendrier(cle)
+              setEntrainementActif(prochaineSeance.id)
+              setTimeout(() => document.getElementById(`ent-ligne-${prochaineSeance.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)
+            }
+            return (
+              <div style={{ ...styleCarteLiseree(colors), margin: '0 0 20px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px', flexWrap: 'wrap' }}>
+                  <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+                    <p style={{ ...styleEtiquette(colors), margin: 0 }}>{t('ent_sous_onglet_prochaine', lang)}</p>
+                    <p style={{ margin: '4px 0 2px', fontFamily: police.titre, fontWeight: 700, fontSize: isMobile ? '20px' : '24px', lineHeight: 1.15, textTransform: 'capitalize' }}>{quandComplet}</p>
+                    <p style={{ margin: '0 0 6px', fontSize: '14px', color: colors.text.secondary }}>
+                      {fiche || prochaineSeance.fiche_id ? (
+                        <>{fiche ? titreSeance(fiche) : t('ent2_fiche_jointe', lang)}</>
+                      ) : peutEditer ? (
+                        <button type="button" onClick={() => setModalImportFicheEntrainement(prochaineSeance.id)} className={CLASSE_CLIQUABLE}
+                          style={{ background: 'none', border: 'none', padding: 0, color: couleurClub(colors), font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}>{t('ent2_attacher_fiche', lang)}</button>
+                      ) : t('ent2_aucune_fiche', lang)}
+                      {prochaineSeance.lieu ? ` · ${prochaineSeance.lieu}` : ''}
+                    </p>
+                    <p style={{ margin: 0, fontSize: '13px', color: colors.text.dim }}>
+                      {t('ent2_sondage_resume', lang).replace('{o}', oui).replace('{n}', non).replace('{s}', sans)}{clos ? ` · ${t('ent2_clos', lang)}` : ''}
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', width: isMobile ? '100%' : 'auto' }}>
+                    {prochaineSeance.fiche_id && (
+                      <button type="button" className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonSecondaire(colors)} onClick={() => ouvrirFicheParId(prochaineSeance.fiche_id)}>{t('ent_voir_fiche', lang)}</button>
+                    )}
+                    <button type="button" className={CLASSE_BOUTON} style={styleBoutonPrincipal(colors)} onClick={faireAppel}>{t('ent2_faire_appel', lang)}</button>
+                  </div>
+                </div>
+              </div>
+            )
+          })()
+
+          return (
+            <>
+              <TitreEcran
+                titre={t('ent_titre', lang)}
+                sousTitre={sousTitre}
+                actions={<>
+                  <BoutonTutoriel onClick={() => setTutoOuvert('planning')} />
+                  {peutEditer && (
+                    <div style={{ position: 'relative' }}>
+                      <button type="button" className={CLASSE_BOUTON} style={styleBoutonPrincipal(colors)} aria-haspopup="menu" aria-expanded={menuPlanifier} onClick={() => setMenuPlanifier(v => !v)}>
+                        {t('ent2_planifier', lang)} <Icone icone={ChevronDown} taille={16} />
+                      </button>
+                      {menuPlanifier && (
+                        <>
+                          <div onClick={() => setMenuPlanifier(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
+                          <div role="menu" style={{ ...styleCarte(colors), position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 41, padding: '6px', minWidth: '210px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            {[['seance', t('ent2_une_seance', lang)], ['saison', t('ent2_toute_saison', lang)]].map(([k, l]) => (
+                              <button key={k} type="button" role="menuitem" className={CLASSE_CLIQUABLE} onClick={() => ouvrirFormulaire(k)}
+                                style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 12px', borderRadius: forme.rayonPastille, cursor: 'pointer', color: colors.text.primary, font: 'inherit', fontWeight: 600 }}>{l}</button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </>}
+              />
+
+              {onglets.length > 1 && (
+                <div className="df-onglets" role="tablist" aria-label="Entraînements" style={{ ...coqueVars(colors), marginBottom: '20px' }}>
+                  {onglets.map(tab => (
+                    <button key={tab.id} type="button" role="tab" aria-selected={ongletEnt === tab.id} className="df-onglet" onClick={tab.go}>{tab.label}</button>
+                  ))}
+                </div>
+              )}
+
+              {ongletEnt !== 'fiches' && carteProchaine}
+            </>
+          )
+        })()}
 
         {/* ===== ENTRAÎNEMENTS ===== */}
         {activeSection === 'entrainements' && (
           <>
-            <TitreEcran
-              titre={t('ent_titre', lang)}
-              sousTitre={`${entrainements.length} ${t('ent_seances_count', lang)} · ${t('ent_sous_titre', lang)}`}
-              actions={<>
-                <BoutonTutoriel onClick={() => setTutoOuvert('planning')} />
-                {canEdit('entrainements') && (
-                  <>
-                    {/* Les deux formulaires vivent dans le sous-onglet "Mes séances" :
-                        on y bascule puis on défile jusqu'au formulaire ouvert, sinon
-                        le clic depuis "Prochaine séance" semblait sans effet. */}
-                    <button type="button" className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonSecondaire(colors)} onClick={() => { setSousOngletEnt('liste'); setShowPlanificateur(true); setShowAddEntrainement(false); setTimeout(() => document.getElementById('ent-form-planificateur')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }}><Icone icone={CalendarDays} /> {t('ent_planifier_saison', lang)}</button>
-                    <button type="button" className={CLASSE_BOUTON} style={styleBoutonPrincipal(colors)} onClick={() => { setSousOngletEnt('liste'); setShowAddEntrainement(true); setShowPlanificateur(false); setTimeout(() => document.getElementById('ent-form-seance')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }}><Icone icone={Plus} /> {t('ent_bouton_seance', lang)}</button>
-                  </>
-                )}
-              </>}
-            />
 
-            {/* ── Sous-onglets ── */}
-            <div className="df-onglets" role="tablist" aria-label="Entraînements" style={{ ...coqueVars(colors), marginBottom: '20px' }}>
-              {[
-                { id: 'prochaine', label: t('ent_sous_onglet_prochaine', lang) },
-                { id: 'liste', label: t('ent_sous_onglet_liste', lang) },
-              ].map(tab => (
-                <button key={tab.id} type="button" role="tab" aria-selected={sousOngletEnt === tab.id} className="df-onglet" onClick={() => setSousOngletEnt(tab.id)}>
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
+            {sousOngletEnt === 'prochaine' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <Suspense fallback={<SectionLoader />}>
             <SondageSemaine mode="educateur" userId={userId} equipeCategorieId={equipeActive?.id} accentColor={colors.accent.blue}
               onVoirFiche={ficheId => ouvrirFicheParId(ficheId)} />
             </Suspense>
 
-            {sousOngletEnt === 'prochaine' && (() => {
+            {/* Appel de la prochaine séance (ou de celle du jour) */}
+            {(() => {
+              const auj = dateParisAujourdhui()
+              const seanceAppel = [...entrainements].filter(e => e.date >= auj).sort((a, b) => `${a.date}${a.heure || ''}`.localeCompare(`${b.date}${b.heure || ''}`))[0] || null
+              if (!seanceAppel) return null
+              const d = new Date(seanceAppel.date + 'T12:00:00')
+              return (
+                <div style={{ ...styleCarte(colors), margin: 0 }}>
+                  <p style={{ ...styleEtiquette(colors), margin: '0 0 4px' }}>{t('ent2_appel', lang)}</p>
+                  <p style={{ margin: '0 0 14px', fontFamily: police.titre, fontWeight: 700, fontSize: '18px', textTransform: 'capitalize' }}>
+                    {d.toLocaleDateString(localeOf(lang), { weekday: 'long', day: 'numeric', month: 'long' })}{seanceAppel.heure ? ` · ${String(seanceAppel.heure).slice(0, 5)}` : ''}
+                  </p>
+                  {joueurs.length === 0
+                    ? <p style={{ color: colors.text.dim, fontSize: '13px', margin: 0 }}>{t('ent_ajoute_joueurs', lang)}</p>
+                    : rendreAppelSeance(seanceAppel)}
+                </div>
+              )
+            })()}
+
+            {(() => {
               const aujourdHui = new Date().toISOString().split('T')[0]
               const prochaineSeance = [...entrainements].filter(e => e.date >= aujourdHui).sort((a, b) => new Date(a.date) - new Date(b.date))[0] || null
 
               if (!prochaineSeance) {
-                return (
-                  <div style={{ ...styleCarte(colors), textAlign: 'center', padding: '3rem' }}>
-                    <p style={{ color: colors.text.secondary, margin: '0 0 8px' }}>{t('ent_aucune_prochaine_seance', lang)}</p>
-                  </div>
-                )
+                return null
               }
 
               const reponses = joueurs.map(j => ({ ...j, statut: j.joueur_id ? dispoJoueurs[prochaineSeance.id]?.[j.joueur_id] || null : null }))
@@ -10310,43 +10485,6 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  {/* En-tête séance */}
-                  <div style={{ ...styleCarteLiseree(colors), margin: 0 }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'auto minmax(0,1fr)' : 'auto minmax(0,1fr) auto', alignItems: 'center', gap: isMobile ? '14px' : '20px' }}>
-                      <div style={{ width: isMobile ? '58px' : '68px', textAlign: 'center', border: `1px solid ${couleurCraie(colors)}`, borderRadius: forme.rayonPastille, overflow: 'hidden' }}>
-                        <p style={{ ...styleEtiquette(colors), margin: 0, padding: '3px 0', fontSize: '11px', color: texteSur(couleurClub(colors)), background: couleurClub(colors) }}>
-                          {dateSeance.toLocaleDateString(localeOf(lang), { weekday: 'short' }).replace('.', '')}
-                        </p>
-                        <p style={{ ...styleChiffreHeros(colors, isMobile ? 28 : 34), margin: 0, padding: '5px 0 0' }}>{dateSeance.getDate()}</p>
-                        <p style={{ ...styleEtiquette(colors), margin: 0, padding: '2px 0 4px', fontSize: '11px' }}>{dateSeance.toLocaleDateString(localeOf(lang), { month: 'short' }).replace('.', '')}</p>
-                        {prochaineSeance.heure && <p style={{ margin: 0, padding: '3px 0', fontFamily: police.titre, fontSize: '14px', fontWeight: 700, borderTop: `1px solid ${couleurCraie(colors)}`, fontVariantNumeric: 'tabular-nums' }}>{prochaineSeance.heure.slice(0, 5)}</p>}
-                      </div>
-                      <div style={{ minWidth: 0 }}>
-                        <p style={eyebrowEnt}>{t('ent_sous_onglet_prochaine', lang)}</p>
-                        <h2 style={{ margin: '4px 0 8px', fontFamily: police.titre, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.01em', fontSize: isMobile ? '22px' : '28px', lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{prochaineSeance.description || t('ent_seance_generique', lang)}</h2>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          <EtiquetteStatut couleur={couleurClub(colors)}>{echeance}</EtiquetteStatut>
-                          <EtiquetteStatut couleur={clos ? colors.accent.red : colors.accent.success}>
-                            {clos && <Icone icone={Lock} taille={14} />}
-                            {clos ? t('ent_sondage_clos', lang) : t('ent_sondage_ouvert', lang)}
-                          </EtiquetteStatut>
-                          {prochaineSeance.lieu && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: colors.text.dim }}><IcoPin />{prochaineSeance.lieu}</span>}
-                        </div>
-                      </div>
-                      <div style={{ gridColumn: isMobile ? '1 / -1' : 'auto' }}>
-                        {prochaineSeance.fiche_id ? (
-                          <button type="button" onClick={() => ouvrirFicheParId(prochaineSeance.fiche_id)} className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonSecondaire(colors)}>
-                            <IcoFileText /> Voir la fiche
-                          </button>
-                        ) : canEdit('entrainements') && (
-                          <button type="button" onClick={() => setModalImportFicheEntrainement(prochaineSeance.id)} className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonSecondaire(colors)}>
-                            <IcoLink /> Attacher une fiche
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
                   {/* Synthèse des réponses */}
                   <div style={{ ...styleCarte(colors), margin: 0 }}>
                     <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'auto minmax(0,1fr)', gap: isMobile ? '14px' : '28px', alignItems: 'center' }}>
@@ -10364,8 +10502,12 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
                   {/* Réponses individuelles, regroupées par statut */}
                   <div style={{ ...styleCarte(colors), margin: 0 }}>
-                    <p style={{ ...eyebrowEnt, marginBottom: '16px' }}>{t('ent_reponses_individuelles', lang)}</p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                    <button type="button" className={CLASSE_CLIQUABLE} aria-expanded={detailReponsesOuvert} onClick={() => setDetailReponsesOuvert(v => !v)}
+                      style={{ background: 'none', border: 'none', padding: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', color: 'inherit' }}>
+                      <span style={{ ...eyebrowEnt }}>{t('ent_reponses_individuelles', lang)}</span>
+                      <IcoChevronBas ouvert={detailReponsesOuvert} />
+                    </button>
+                    {detailReponsesOuvert && <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', marginTop: '16px' }}>
                       {groupesReponses.map(g => {
                         const c = g.key === 'sans_reponse' ? colors.border.strong : g.color
                         return (
@@ -10389,7 +10531,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                           </div>
                         )
                       })}
-                    </div>
+                    </div>}
                   </div>
 
                   {/* Paramètres clôture */}
@@ -10445,6 +10587,31 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                 </div>
               )
             })()}
+
+            {/* Taux de présence par joueur sur la saison (même calcul que les statistiques) */}
+            {(() => {
+              const lignes = joueurs.map(j => ({ j, tx: tauxPresence(j.id) }))
+                .sort((a, b) => (b.tx?.taux ?? -1) - (a.tx?.taux ?? -1) || `${a.j.nom || ''}`.localeCompare(`${b.j.nom || ''}`))
+              if (!lignes.length) return null
+              return (
+                <div style={{ ...styleCarte(colors), margin: 0 }}>
+                  <p style={{ ...styleEtiquette(colors), margin: '0 0 12px' }}>{t('ent2_taux_saison', lang)}</p>
+                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(300px, 1fr))', gap: '8px 24px' }}>
+                    {lignes.map(({ j, tx }) => (
+                      <div key={j.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.2fr) minmax(60px,1fr) 52px', alignItems: 'center', gap: '10px' }}>
+                        <span style={{ fontSize: '14px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.prenom} {j.nom || ''}</span>
+                        <span aria-hidden="true" style={{ height: '6px', borderRadius: '3px', background: colors.border.subtle, overflow: 'hidden' }}>
+                          <span style={{ display: 'block', height: '100%', width: `${tx ? tx.taux : 0}%`, background: tx && tx.taux >= 80 ? colors.accent.success : colors.accent.amber }} />
+                        </span>
+                        <span title={tx ? `${tx.presents + tx.convoque} présences sur ${tx.total} séances` : 'Aucune séance comptée'} style={{ textAlign: 'right', fontSize: '13px', fontVariantNumeric: 'tabular-nums', color: tx ? colors.text.primary : colors.text.dim }}>{tx ? `${tx.taux} %` : '—'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })()}
+            </div>
+            )}
 
             {sousOngletEnt === 'liste' && (
             <>
@@ -10570,292 +10737,199 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               </div>
             )}
 
-            {/* ── Liste des séances (groupées par mois) ── */}
-            {/* V3 : mois en 3 groupes — ce mois-ci (ouvert par défaut), mois à
-                venir (chronologique), mois passés (du plus récent) — au lieu
-                d'un tri du plus lointain au plus proche. Taux de présence du
-                mois (séances passées) dans l'en-tête. */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+            {/* ── Calendrier : un mois à la fois (navigation précédent / suivant) ── */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {(() => {
-                const maintenant = new Date()
-                const moisCourantCle = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, '0')}`
-                const groupes = grouperParMois(entrainements)
-                const sections = [
-                  ['Ce mois-ci', groupes.filter(([k]) => k === moisCourantCle), 'asc'],
-                  ['Mois à venir', groupes.filter(([k]) => k > moisCourantCle).sort((a, b) => a[0].localeCompare(b[0])), 'asc'],
-                  ['Mois passés', groupes.filter(([k]) => k < moisCourantCle), 'desc'],
-                ]
-                const statutSeance = (e, j) => {
-                  const p = (e.presences_entrainement || []).find(pr => pr.joueur_id === j.id)
-                  if (p && (p.statut || p.present)) return p.statut || (p.present ? 'present' : 'absent')
-                  return j.joueur_id ? (dispoJoueurs[e.id]?.[j.joueur_id] || null) : null
+                const aujourdHuiParis = dateParisAujourdhui()
+                const peutEditer = canEdit('entrainements')
+                const [anMois, numMois] = moisCalendrier.split('-').map(Number)
+                const libelleMois = new Date(anMois, numMois - 1, 1).toLocaleDateString(localeOf(lang), { month: 'long', year: 'numeric' })
+                const changerMois = (delta) => {
+                  const x = new Date(anMois, numMois - 1 + delta, 1)
+                  setMoisCalendrier(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`)
+                  setEntrainementActif(null); setMenuSeanceId(null)
                 }
-                const tauxMois = (items) => {
-                  let presents = 0, saisis = 0
-                  items.filter(e => new Date(e.date + 'T12:00:00') <= maintenant).forEach(e => joueurs.forEach(j => {
-                    const st2 = statutSeance(e, j)
-                    if (!st2) return
-                    saisis++
-                    if (st2 === 'present' || st2 === 'convoque') presents++
-                  }))
-                  return saisis ? Math.round((presents / saisis) * 100) : null
-                }
-                return sections.filter(([, g]) => g.length).map(([titreSection, g, ordre]) => (
-                  <div key={titreSection}>
-                    <p style={{ ...styleEtiquette(colors), margin: '0 0 10px' }}>{titreSection}</p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {g.map(([moisKey, { label, items }]) => {
-                const moisOuvert = moisOuverts.has(moisKey)
-                const taux = tauxMois(items)
-                return (
-                  <div key={moisKey}>
-                    <button type="button" aria-expanded={moisOuvert} className={CLASSE_CLIQUABLE}
-                      onClick={() => setMoisOuverts(prev => { const next = new Set(prev); next.has(moisKey) ? next.delete(moisKey) : next.add(moisKey); return next })}
-                      style={{ ...styleCarte(colors), width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '12px 16px', borderRadius: moisOuvert ? `${forme.rayonCarte} ${forme.rayonCarte} 0 0` : forme.rayonCarte, cursor: 'pointer', textAlign: 'left', fontFamily: police.texte, color: colors.text.primary }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flexWrap: 'wrap' }}>
-                        <span style={{ color: colors.text.dim, display: 'inline-flex' }}><Icone icone={CalendarDays} /></span>
-                        <span style={{ fontFamily: police.titre, fontWeight: 700, fontSize: '18px', textTransform: 'capitalize' }}>{label}</span>
-                        <span style={styleEtiquetteNeutre(colors)}>
-                          {items.length} {items.length > 1 ? t('stats_seances_plural', lang) : t('stats_seance_singular', lang)}
-                        </span>
-                        {taux != null && (
-                          <span style={{ ...styleEtiquette(colors), fontSize: '11px' }}>Présence <span style={{ ...styleChiffreHeros(colors, 16), color: colors.text.primary }}>{taux}&nbsp;%</span></span>
-                        )}
-                      </span>
-                      <span style={{ color: colors.text.dim, display: 'inline-flex' }}><IcoChevronBas ouvert={moisOuvert} /></span>
-                    </button>
-                    {moisOuvert && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', border: `1px solid ${couleurCraie(colors)}`, borderTop: 'none', borderRadius: `0 0 ${forme.rayonCarte} ${forme.rayonCarte}`, padding: '10px' }}>
-                        {[...items].sort((a, b) => ordre === 'asc' ? new Date(a.date) - new Date(b.date) : new Date(b.date) - new Date(a.date)).map(e => {
-                const ouvert = entrainementActif === e.id
-                const getStatutJoueur = (j) => {
+                const items = entrainements.filter(e => (e.date || '').slice(0, 7) === moisCalendrier)
+                  .sort((a, b) => `${a.date}${a.heure || ''}`.localeCompare(`${b.date}${b.heure || ''}`))
+                const statutEff = (e, j) => {
                   const p = (e.presences_entrainement || []).find(pr => pr.joueur_id === j.id)
                   const nonSaisi = !p || (!p.statut && !p.present)
                   if (!nonSaisi) return p.statut || (p.present ? 'present' : 'absent')
                   return j.joueur_id ? (dispoJoueurs[e.id]?.[j.joueur_id] || null) : null
                 }
-                const nbPresents  = joueurs.filter(j => { const s = getStatutJoueur(j); return s === 'present' || s === 'convoque' }).length
-                const nbBlesses   = joueurs.filter(j => getStatutJoueur(j) === 'blesse').length
-                const nbMalades   = joueurs.filter(j => getStatutJoueur(j) === 'malade').length
-                const nbConvoques = joueurs.filter(j => getStatutJoueur(j) === 'convoque').length
-                const nbAbsents   = joueurs.filter(j => getStatutJoueur(j) === 'absent').length
-                const total = joueurs.length
-                const dateObj = new Date(e.date + 'T12:00:00')
-                const estFuture = dateObj > new Date()
+                // Présence du mois : séances passées ou du jour seulement.
+                let presentsMois = 0, saisisMois = 0
+                items.filter(e => e.date <= aujourdHuiParis).forEach(e => joueurs.forEach(j => {
+                  const st2 = statutEff(e, j)
+                  if (!st2) return
+                  saisisMois++
+                  if (st2 === 'present' || st2 === 'convoque') presentsMois++
+                }))
+                const tauxMois = saisisMois ? Math.round((presentsMois / saisisMois) * 100) : null
+                const btnNav = { background: 'transparent', border: `1px solid ${colors.border.strong}`, color: colors.text.secondary, width: '40px', height: '40px', borderRadius: forme.rayonCarte, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, flexShrink: 0 }
+
                 return (
-                  <div key={e.id} style={{ ...(estFuture ? styleCarteLiseree(colors) : styleCarte(colors)), padding: isMobile ? '12px' : '12px 16px', paddingLeft: estFuture ? '19px' : (isMobile ? '12px' : '16px') }}>
-                    {/* V3 : pavé date, titre, heure/lieu, fiche, présences en barre
-                        segmentée + légende, actions en icônes au trait. Mêmes actions. */}
-                    {(() => {
-                      const titre = e.description || mesSeancesOuvertes.find(s2 => s2.id === e.fiche_id)?.theme || 'Entraînement'
-                      const joursRestants = Math.round((dateObj - new Date(new Date().toDateString())) / 86400000)
-                      const taux = total > 0 ? nbPresents / total : 0
-                      const nbConvoquesSeuls = nbConvoques
-                      const nbPresentsSeuls = nbPresents - nbConvoques
+                  <>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                      <button type="button" className={CLASSE_CLIQUABLE} style={btnNav} onClick={() => changerMois(-1)} aria-label={t('ent2_mois_prec', lang)}><Icone icone={ChevronLeft} /></button>
+                      <div style={{ textAlign: 'center', minWidth: 0 }}>
+                        <p style={{ margin: 0, fontFamily: police.titre, fontWeight: 700, fontSize: '20px', textTransform: 'capitalize' }}>{libelleMois}</p>
+                        <p style={{ margin: '2px 0 0', fontSize: '13px', color: colors.text.dim }}>
+                          {t(items.length > 1 ? 'ent2_mois_plusieurs' : 'ent2_mois_un', lang).replace('{n}', items.length)}{tauxMois != null ? t('ent2_presence_mois', lang).replace('{n}', tauxMois) : ''}
+                        </p>
+                      </div>
+                      <button type="button" className={CLASSE_CLIQUABLE} style={btnNav} onClick={() => changerMois(1)} aria-label={t('ent2_mois_suiv', lang)}><Icone icone={ChevronRight} /></button>
+                    </div>
+
+                    {items.length === 0 && entrainements.length > 0 && (
+                      <div style={{ ...styleCarte(colors), textAlign: 'center', padding: '1.5rem' }}>
+                        <p style={{ color: colors.text.dim, fontSize: '14px', margin: 0 }}>{t('ent2_aucune_seance_mois', lang)}</p>
+                      </div>
+                    )}
+
+                    {items.map(e => {
+                      const ouvert = entrainementActif === e.id
+                      const total = joueurs.length
+                      const nbPresents = joueurs.filter(j => { const s2 = statutEff(e, j); return s2 === 'present' || s2 === 'convoque' }).length
+                      const nbConvoques = joueurs.filter(j => statutEff(e, j) === 'convoque').length
+                      const nbAbsents = joueurs.filter(j => statutEff(e, j) === 'absent').length
+                      const nbBlesses = joueurs.filter(j => statutEff(e, j) === 'blesse').length
+                      const nbMalades = joueurs.filter(j => statutEff(e, j) === 'malade').length
+                      const dateObj = new Date(e.date + 'T12:00:00')
+                      const estFuture = e.date > aujourdHuiParis
+                      const appelFait = (e.presences_entrainement || []).some(pr => (pr.statut && pr.statut !== 'non_saisi') || (!pr.statut && pr.present))
+                      const fiche = e.fiche_id ? mesSeancesOuvertes.find(s2 => s2.id === e.fiche_id) : null
+                      const titre = (fiche ? titreSeance(fiche) : '') || e.description || t('aff_entrainement_titre', lang)
                       const segments = [
-                        [nbPresentsSeuls, colors.accent.success, 'présent', 'présents'],
-                        [nbConvoquesSeuls, colors.accent.info, 'convoqué', 'convoqués'],
+                        [nbPresents - nbConvoques, colors.accent.success, 'présent', 'présents'],
+                        [nbConvoques, colors.accent.info, 'convoqué', 'convoqués'],
                         [nbAbsents, colors.accent.red, 'absent', 'absents'],
                         [nbBlesses, colors.accent.orange, 'blessé', 'blessés'],
                         [nbMalades, colors.accent.purple, 'malade', 'malades'],
                       ]
                       const sansReponse = Math.max(0, total - segments.reduce((x, [n]) => x + n, 0))
-                      const btnIcone = () => ({ background: 'transparent', border: `1px solid ${colors.border.strong}`, color: colors.text.secondary, width: '36px', height: '36px', borderRadius: forme.rayonCarte, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, padding: 0 })
-                      const actions = (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }} onClick={ev => ev.stopPropagation()}>
-                          {!estFuture && total > 0 && (
-                            <EtiquetteStatut couleur={taux >= 0.8 ? colors.accent.success : colors.accent.amber} style={{ fontFamily: police.titre, fontSize: '14px', fontVariantNumeric: 'tabular-nums' }}>
-                              {nbPresents}/{total}
-                            </EtiquetteStatut>
-                          )}
-                          {canEdit('entrainements') && (
-                            demandesNote[e.id] ? (
-                              <button type="button" onClick={() => fermerDemandeNote(demandesNote[e.id].id, e.id)}
-                                title={demandesNote[e.id].statut === 'ouverte' ? 'Ressenti RPE demandé : clique pour annuler' : 'Ressenti RPE fermé : clique pour rouvrir'}
-                                className={CLASSE_CLIQUABLE}
-                                style={{ ...styleEtiquetteNeutre(colors), gap: '6px', cursor: 'pointer', color: demandesNote[e.id].statut === 'ouverte' ? colors.text.primary : colors.text.dim, boxShadow: demandesNote[e.id].statut === 'ouverte' ? `inset ${forme.lisere} 0 0 ${colors.accent.amber}` : 'none' }}>
-                                <IcoEtoileTrait /> {demandesNote[e.id].statut === 'ouverte' ? 'RPE en cours' : 'RPE fermé'}
-                              </button>
-                            ) : (
-                              <button onClick={() => outils.outilActif('suivi_joueurs') ? demanderNoteSeance(e) : setOutilPayantOuvert({ outilId: 'suivi_joueurs', detail: 'Le ressenti RPE de tes joueurs fait partie de l\'outil Suivi des joueurs.' })} disabled={demandeNoteEnCours === e.id}
-                                title="Demander le ressenti RPE aux joueurs présents à cette séance" aria-label="Demander le ressenti RPE"
-                                style={btnIcone()}>
-                                {demandeNoteEnCours === e.id ? '…' : <IcoEtoileTrait />}
-                              </button>
-                            )
-                          )}
-                          {canEdit('entrainements') && !e.fiche_id && (
-                            <button onClick={() => setModalImportFicheEntrainement(e.id)} title={t('ent_importer_fiche', lang)} aria-label={t('ent_importer_fiche', lang)} style={btnIcone()}>
-                              <IcoLink />
-                            </button>
-                          )}
-                          {canEdit('entrainements') && (
-                            <button onClick={() => setEntrainementEnEdition({ id: e.id, date: e.date || '', heure: e.heure || '', description: e.description || '', lieu: e.lieu || '' })} title="Modifier la séance" aria-label="Modifier la séance" style={btnIcone()}>
-                              <IcoCrayon />
-                            </button>
-                          )}
-                          {canEdit('entrainements') && (
-                            <button onClick={() => supprimerEntrainement(e.id)} title="Supprimer la séance" aria-label="Supprimer la séance" style={btnIcone()}>
-                              <IcoCorbeille />
-                            </button>
-                          )}
-                          <button onClick={() => setEntrainementActif(ouvert ? null : e.id)} title={ouvert ? 'Replier' : 'Saisir les présences'} aria-label={ouvert ? 'Replier' : 'Saisir les présences'} aria-expanded={ouvert} style={{ ...btnIcone(), border: 'none' }}>
-                            <IcoChevronBas ouvert={ouvert} />
-                          </button>
-                        </div>
-                      )
+                      const tauxE = total > 0 ? nbPresents / total : 0
+                      const publiable = peutEditer && e.date >= aujourdHuiParis && (e.fiche_id || publicationsSeance[e.id])
+                      const detacherFiche = async () => {
+                        if (!confirm('Détacher cette fiche de la séance ?')) return
+                        // Optimiste : la fiche reste dans ses fiches sauvegardées, seul le lien avec la séance est retiré.
+                        setEntrainements(prev => prev.map(x => (x.id === e.id ? { ...x, fiche_id: null } : x)))
+                        const { error } = await supabase.from('entrainements').update({ fiche_id: null }).eq('id', e.id)
+                        if (error) {
+                          setEntrainements(prev => prev.map(x => (x.id === e.id ? { ...x, fiche_id: e.fiche_id } : x)))
+                          alert('Erreur : ' + error.message)
+                        }
+                      }
+                      const rpeEnCours = demandesNote[e.id]
+                      const actionsMenu = [
+                        peutEditer && (rpeEnCours
+                          ? { cle: 'rpe', label: rpeEnCours.statut === 'ouverte' ? t('ent2_rpe_annuler', lang) : t('ent2_rpe_rouvrir', lang), run: () => fermerDemandeNote(rpeEnCours.id, e.id) }
+                          : { cle: 'rpe', label: demandeNoteEnCours === e.id ? t('ent2_rpe_envoi', lang) : t('ent2_rpe_demander', lang), run: () => demandeNoteEnCours === e.id ? null : (outils.outilActif('suivi_joueurs') ? demanderNoteSeance(e) : setOutilPayantOuvert({ outilId: 'suivi_joueurs', detail: 'Le ressenti RPE de tes joueurs fait partie de l\'outil Suivi des joueurs.' })) }),
+                        peutEditer && { cle: 'edit', label: t('ent_modifier_seance', lang), run: () => setEntrainementEnEdition({ id: e.id, date: e.date || '', heure: e.heure || '', description: e.description || '', lieu: e.lieu || '' }) },
+                        publiable && { cle: 'pub', label: publicationsSeance[e.id]
+                          ? (ficheModifieeDepuisPublication(publicationsSeance[e.id], fiche) ? t('ent2_pub_maj', lang) : t('ent2_pub_voir', lang).replace('{n}', publicationsSeance[e.id].destinataires.length))
+                          : t('ent2_pub_publier', lang), run: () => setEntrainementAPublier(e) },
+                        peutEditer && e.fiche_id && { cle: 'det', label: t('ent2_detacher', lang), run: detacherFiche },
+                        peutEditer && { cle: 'del', label: t('ent2_supprimer_seance', lang), danger: true, run: () => supprimerEntrainement(e.id) },
+                      ].filter(Boolean)
+                      const menuOuvert = menuSeanceId === e.id
+                      const ouvrir = () => { setEntrainementActif(ouvert ? null : e.id); setMenuSeanceId(null) }
+
                       return (
-                        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'auto minmax(0,1fr)' : 'auto minmax(0,1fr) auto', alignItems: 'center', gap: isMobile ? '12px' : '16px' }}>
-                          {/* Pavé date */}
-                          <div onClick={() => setEntrainementActif(ouvert ? null : e.id)} style={{ width: '54px', textAlign: 'center', border: `1px solid ${couleurCraie(colors)}`, borderRadius: forme.rayonPastille, overflow: 'hidden', cursor: 'pointer', alignSelf: 'start' }}>
-                            <p style={{ ...styleEtiquette(colors), margin: 0, padding: '3px 0', fontSize: '10px', color: estFuture ? texteSur(couleurClub(colors)) : colors.text.dim, background: estFuture ? couleurClub(colors) : colors.background.raised }}>{dateObj.toLocaleDateString(localeOf(lang), { weekday: 'short' }).replace('.', '')}</p>
-                            <p style={{ ...styleChiffreHeros(colors, 24), margin: 0, padding: '5px 0 0' }}>{dateObj.getDate()}</p>
-                            <p style={{ ...styleEtiquette(colors), margin: 0, padding: '2px 0 4px', fontSize: '10px' }}>{dateObj.toLocaleDateString(localeOf(lang), { month: 'short' }).replace('.', '')}</p>
+                        <div key={e.id} id={`ent-ligne-${e.id}`} style={{ ...(estFuture ? styleCarteLiseree(colors) : styleCarte(colors)), padding: isMobile ? '12px' : '12px 16px', paddingLeft: estFuture ? '19px' : (isMobile ? '12px' : '16px') }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr) auto', alignItems: 'center', gap: isMobile ? '10px' : '16px' }}>
+                            {/* Date */}
+                            <div onClick={ouvrir} style={{ width: isMobile ? '46px' : '54px', textAlign: 'center', border: `1px solid ${couleurCraie(colors)}`, borderRadius: forme.rayonPastille, overflow: 'hidden', cursor: 'pointer' }}>
+                              <p style={{ ...styleEtiquette(colors), margin: 0, padding: '3px 0', fontSize: '10px', color: estFuture ? texteSur(couleurClub(colors)) : colors.text.dim, background: estFuture ? couleurClub(colors) : colors.background.raised }}>{dateObj.toLocaleDateString(localeOf(lang), { weekday: 'short' }).replace('.', '')}</p>
+                              <p style={{ ...styleChiffreHeros(colors, 24), margin: 0, padding: '5px 0 6px' }}>{dateObj.getDate()}</p>
+                            </div>
+
+                            {/* Titre · heure, fiche */}
+                            <div style={{ minWidth: 0, cursor: 'pointer' }} onClick={ouvrir}>
+                              <p style={{ margin: 0, fontFamily: police.titre, fontWeight: 700, fontSize: '18px', lineHeight: 1.2, color: colors.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {titre}{e.heure ? <span style={{ fontWeight: 600, color: colors.text.secondary, fontVariantNumeric: 'tabular-nums' }}> · {String(e.heure).slice(0, 5)}</span> : null}
+                              </p>
+                              <p style={{ margin: '3px 0 0', fontSize: '13px', color: colors.text.dim }}>
+                                {e.fiche_id ? t('ent2_fiche_jointe', lang) : t('ent2_aucune_fiche', lang)}
+                                {!e.fiche_id && peutEditer && (
+                                  <> · <button type="button" onClick={ev => { ev.stopPropagation(); setModalImportFicheEntrainement(e.id) }} className={CLASSE_CLIQUABLE}
+                                    style={{ background: 'none', border: 'none', padding: 0, color: couleurClub(colors), font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}>{t('ent2_attacher_fiche', lang)}</button></>
+                                )}
+                              </p>
+                            </div>
+
+                            {/* Pastille + menu */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', position: 'relative' }} onClick={ev => ev.stopPropagation()}>
+                              {appelFait && total > 0 ? (
+                                <EtiquetteStatut couleur={tauxE >= 0.8 ? colors.accent.success : colors.accent.amber} style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{t('ent2_x_presents', lang).replace('{p}', nbPresents).replace('{t}', total)}</EtiquetteStatut>
+                              ) : !estFuture ? (
+                                <EtiquetteStatut couleur={colors.accent.amber} style={{ whiteSpace: 'nowrap' }}>{t('ent2_appel_a_faire', lang)}</EtiquetteStatut>
+                              ) : null}
+                              {actionsMenu.length > 0 && (
+                                <>
+                                  <button type="button" className={CLASSE_CLIQUABLE} aria-haspopup="menu" aria-expanded={menuOuvert} aria-label={t('ent2_autres_actions', lang)} title={t('ent2_autres_actions', lang)}
+                                    onClick={() => setMenuSeanceId(menuOuvert ? null : e.id)}
+                                    style={{ background: 'transparent', border: `1px solid ${colors.border.strong}`, color: colors.text.secondary, width: '36px', height: '36px', borderRadius: forme.rayonCarte, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, flexShrink: 0 }}>
+                                    <Icone icone={Ellipsis} />
+                                  </button>
+                                  {menuOuvert && (
+                                    <>
+                                      <div onClick={() => setMenuSeanceId(null)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
+                                      <div role="menu" style={{ ...styleCarte(colors), position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 41, padding: '6px', minWidth: '240px', maxWidth: '86vw', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                        {actionsMenu.map(a => (
+                                          <button key={a.cle} type="button" role="menuitem" className={CLASSE_CLIQUABLE} onClick={() => { setMenuSeanceId(null); a.run() }}
+                                            style={{ background: 'none', border: 'none', textAlign: 'left', padding: '10px 12px', borderRadius: forme.rayonPastille, cursor: 'pointer', color: a.danger ? colors.accent.red : colors.text.primary, font: 'inherit', fontSize: '14px', fontWeight: 600 }}>{a.label}</button>
+                                        ))}
+                                      </div>
+                                    </>
+                                  )}
+                                </>
+                              )}
+                            </div>
                           </div>
 
-                          {/* Titre, infos, présences */}
-                          <div style={{ minWidth: 0, cursor: 'pointer' }} onClick={() => setEntrainementActif(ouvert ? null : e.id)}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                              <p style={{ margin: 0, fontFamily: police.titre, fontWeight: 700, fontSize: '19px', lineHeight: 1.15, color: colors.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{titre}</p>
-                              {estFuture && (
-                                <EtiquetteStatut couleur={couleurClub(colors)}>
-                                  {joursRestants <= 0 ? "Aujourd'hui" : joursRestants === 1 ? 'Demain' : `Dans ${joursRestants} j`}
-                                </EtiquetteStatut>
-                              )}
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap', fontSize: '13px', color: colors.text.dim }}>
-                              {e.heure && <span style={{ fontWeight: 700, color: colors.text.secondary, fontVariantNumeric: 'tabular-nums' }}>{String(e.heure).slice(0, 5)}</span>}
-                              {e.lieu && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><IcoPin /> {e.lieu}</span>}
-                              {e.fiche_id && (
-                                <span style={{ display: 'inline-flex', alignItems: 'center' }} onClick={ev => ev.stopPropagation()}>
-                                  <button type="button"
-                                    onClick={() => ouvrirFicheParId(e.fiche_id)}
-                                    className={CLASSE_CLIQUABLE}
-                                    style={{ ...styleEtiquetteNeutre(colors), gap: '6px', color: colors.text.primary, borderRadius: `${forme.rayonPastille} 0 0 ${forme.rayonPastille}`, cursor: 'pointer' }}>
-                                    <IcoFileText /> {t('ent_voir_fiche', lang)}
-                                  </button>
-                                  <button type="button"
-                                    onClick={async () => {
-                                      if (!confirm('Détacher cette fiche de la séance ?')) return
-                                      // Optimiste : la fiche reste dans "Mes séances sauvegardées",
-                                      // seul le lien avec cet entraînement est retiré.
-                                      setEntrainements(prev => prev.map(x => (x.id === e.id ? { ...x, fiche_id: null } : x)))
-                                      const { error } = await supabase.from('entrainements').update({ fiche_id: null }).eq('id', e.id)
-                                      if (error) {
-                                        setEntrainements(prev => prev.map(x => (x.id === e.id ? { ...x, fiche_id: e.fiche_id } : x)))
-                                        alert('Erreur : ' + error.message)
-                                      }
-                                    }}
-                                    title="Détacher cette fiche" aria-label="Détacher cette fiche"
-                                    className={CLASSE_CLIQUABLE}
-                                    style={{ ...styleEtiquetteNeutre(colors), color: colors.text.primary, borderLeft: 'none', borderRadius: `0 ${forme.rayonPastille} ${forme.rayonPastille} 0`, padding: '2px 6px', cursor: 'pointer' }}>
-                                    <Icone icone={X} taille={14} />
-                                  </button>
-                                </span>
-                              )}
-                              {canEdit('entrainements') && e.date >= dateParisAujourdhui() && (e.fiche_id || publicationsSeance[e.id]) && (
-                                <button type="button"
-                                  onClick={ev => { ev.stopPropagation(); setEntrainementAPublier(e) }}
-                                  title={publicationsSeance[e.id] ? 'Voir, modifier ou retirer la séance publiée aux joueurs' : 'Choisir les procédés visibles par les joueurs'}
-                                  className={CLASSE_CLIQUABLE}
-                                  style={{ ...styleEtiquetteNeutre(colors), gap: '6px', cursor: 'pointer', color: colors.text.primary, boxShadow: publicationsSeance[e.id] ? `inset ${forme.lisere} 0 0 ${colors.accent.success}` : 'none' }}>
-                                  {publicationsSeance[e.id]
-                                    ? (ficheModifieeDepuisPublication(publicationsSeance[e.id], mesSeancesOuvertes.find(s => s.id === e.fiche_id))
-                                      ? 'Publiée · fiche modifiée, à mettre à jour'
-                                      : `Publiée · ${publicationsSeance[e.id].destinataires.length} joueur${publicationsSeance[e.id].destinataires.length > 1 ? 's' : ''}`)
-                                    : 'Publier aux joueurs'}
-                                </button>
-                              )}
-                            </div>
-                            {!estFuture && total > 0 && (
-                              <div style={{ marginTop: '10px', maxWidth: '460px' }}>
-                                <Jauge hauteur={6} libelle={null}
-                                  segments={[...segments.filter(([n]) => n > 0).map(([n, c, un, plusieurs]) => ({ libelle: n > 1 ? plusieurs : un, valeur: n, couleur: c })),
-                                    ...(sansReponse > 0 ? [{ libelle: 'sans réponse', valeur: sansReponse, couleur: colors.border.strong }] : [])]} />
+                          {/* Séance ouverte : fiche d'un côté, appel de l'autre (l'un sous l'autre sur téléphone) */}
+                          {ouvert && (
+                            <div style={{ marginTop: '14px', borderTop: `1px solid ${couleurCraie(colors)}`, paddingTop: '14px', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(220px, 1fr) minmax(0, 2fr)', gap: isMobile ? '18px' : '24px', alignItems: 'start' }}>
+                              <div style={{ minWidth: 0 }}>
+                                <p style={{ ...styleEtiquette(colors), margin: '0 0 8px' }}>{t('ent2_fiche', lang)}</p>
+                                {e.fiche_id ? (
+                                  <>
+                                    <p style={{ margin: '0 0 10px', fontWeight: 600 }}>{fiche ? titreSeance(fiche) : t('ent2_fiche_jointe', lang)}</p>
+                                    <button type="button" onClick={() => ouvrirFicheParId(e.fiche_id)} className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonSecondaire(colors)}><IcoFileText /> {t('ent_voir_fiche', lang)}</button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <p style={{ margin: '0 0 10px', color: colors.text.dim, fontSize: '14px' }}>{t('ent2_aucune_fiche_seance', lang)}</p>
+                                    {peutEditer && (
+                                      <button type="button" onClick={() => setModalImportFicheEntrainement(e.id)} className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonSecondaire(colors)}><IcoLink /> {t('ent2_attacher_fiche', lang)}</button>
+                                    )}
+                                  </>
+                                )}
+                                {e.lieu && <p style={{ margin: '12px 0 0', fontSize: '13px', color: colors.text.dim, display: 'flex', alignItems: 'center', gap: '4px' }}><IcoPin /> {e.lieu}</p>}
+                                {total > 0 && (
+                                  <div style={{ marginTop: '14px' }}>
+                                    <Jauge hauteur={6} libelle={null}
+                                      segments={[...segments.filter(([n]) => n > 0).map(([n, c, un, plusieurs]) => ({ libelle: n > 1 ? plusieurs : un, valeur: n, couleur: c })),
+                                        ...(sansReponse > 0 ? [{ libelle: 'sans réponse', valeur: sansReponse, couleur: colors.border.strong }] : [])]} />
+                                  </div>
+                                )}
                               </div>
-                            )}
-                          </div>
-
-                          {/* Actions (desktop à droite, mobile en dessous) */}
-                          {isMobile ? <div style={{ gridColumn: '1 / -1' }}>{actions}</div> : actions}
+                              <div style={{ minWidth: 0 }}>
+                                <p style={{ ...styleEtiquette(colors), margin: '0 0 8px' }}>{t('ent2_appel', lang)}</p>
+                                {joueurs.length === 0 ? (
+                                  <p style={{ color: colors.text.dim, fontSize: '13px', margin: 0 }}>{t('ent_ajoute_joueurs', lang)}</p>
+                                ) : (
+                                  rendreAppelSeance(e)
+                                )}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )
-                    })()}
-
-                    {ouvert && (
-                      <div style={{ marginTop: '14px', borderTop: `1px solid ${couleurCraie(colors)}`, paddingTop: '14px' }}>
-                        {joueurs.length === 0 ? (
-                          <p style={{ color: colors.text.dim, fontSize: '13px', margin: 0 }}>{t('ent_ajoute_joueurs', lang)}</p>
-                        ) : (
-                          <>
-                            {/* Légende */}
-                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px', alignItems: 'center' }}>
-                              {Object.entries(STATUT_CONFIG).map(([key, s]) => (
-                                <EtiquetteStatut key={key} couleur={s.color}><Icone icone={s.icone} taille={14} /> {s.label}</EtiquetteStatut>
-                              ))}
-                              <span style={{ fontSize: '12px', color: colors.text.dim }}>· {t('ent_clique_statut', lang)}</span>
-                            </div>
-                            {canEdit('entrainements') && (
-                              <button type="button" onClick={() => importerReponsesSondage(e.id)} className={CLASSE_BOUTON_SECONDAIRE}
-                                style={{ ...styleBoutonPetit(colors), marginBottom: '12px' }}>
-                                <Icone icone={Download} taille={16} /> Importer les réponses au sondage
-                              </button>
-                            )}
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '7px' }}>
-                              {joueurs.map(j => {
-                                const p = (e.presences_entrainement || []).find(p => p.joueur_id === j.id)
-                                const nonSaisi = !p || (!p.statut && !p.present)
-                                const statut = p?.statut || (p?.present ? 'present' : 'absent')
-                                // Dispo auto-déclarée par le joueur lui-même — seulement affichée si l'éducateur n'a pas encore saisi de présence
-                                // (j.joueur_id est renseigné à l'acceptation de l'invitation, cf. AcceptInvite.jsx)
-                                const dispoAuto = nonSaisi && j.joueur_id ? dispoJoueurs[e.id]?.[j.joueur_id] : null
-                                const cfg = nonSaisi
-                                  ? (dispoAuto
-                                      ? { ...(STATUT_CONFIG[dispoAuto] || STATUT_CONFIG.absent) }
-                                      : { icone: Square, label: t('ent_non_saisi', lang), bg: 'transparent', border: colors.border.default, color: colors.text.dim })
-                                  : (STATUT_CONFIG[statut] || STATUT_CONFIG.absent)
-                                const hasPoint = !!p?.point_seance
-                                return (
-                                  <div key={j.id}
-                                    style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', background: colors.background.surface, border: `1px solid ${hasPoint ? colors.accent.amber : colors.border.subtle}`, boxShadow: `inset ${forme.lisere} 0 0 ${cfg.color}`, paddingLeft: '13px', borderRadius: forme.rayonCarte, position: 'relative' }}>
-                                    <span onClick={() => canEdit('entrainements') && cyclerPresence(e.id, j.id, nonSaisi ? 'non_saisi' : statut)} style={{ flexShrink: 0, display: 'flex', color: cfg.color, cursor: canEdit('entrainements') ? 'pointer' : 'default' }}><Icone icone={cfg.icone} taille={18} /></span>
-                                    <div onClick={() => canEdit('entrainements') && cyclerPresence(e.id, j.id, nonSaisi ? 'non_saisi' : statut)} style={{ flex: 1, minWidth: 0, cursor: canEdit('entrainements') ? 'pointer' : 'default' }}>
-                                      <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.prenom} {j?.nom || ''}</p>
-                                      <p style={{ ...styleEtiquette(colors), fontSize: '11px', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                        {cfg.label}
-                                        {dispoAuto && <span style={styleEtiquetteNeutre(colors)}>{t('ent_dispo_auto', lang)}</span>}
-                                      </p>
-                                    </div>
-                                    {(canEdit('entrainements') || hasPoint) && (
-                                      <button type="button"
-                                        title={hasPoint ? 'Retirer le point séance' : 'Attribuer un point séance'}
-                                        aria-label={hasPoint ? 'Retirer le point séance' : 'Attribuer un point séance'}
-                                        aria-pressed={hasPoint}
-                                        disabled={!canEdit('entrainements')}
-                                        onClick={ev => { ev.stopPropagation(); canEdit('entrainements') && togglePointSeance(e.id, j.id, p) }}
-                                        style={{ background: 'none', border: 'none', padding: '4px', display: 'flex', color: hasPoint ? colors.accent.amber : colors.text.dim, opacity: hasPoint ? 1 : 0.5, cursor: canEdit('entrainements') ? 'pointer' : 'default', flexShrink: 0 }}>
-                                        <Icone icone={Star} taille={18} style={hasPoint ? { fill: 'currentColor' } : undefined} />
-                                      </button>
-                                    )}
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                    })}
+                  </>
                 )
-              })}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-                    </div>
-                  </div>
-                ))
               })()}
               {entrainements.length === 0 && (
                 <div style={{ ...styleCarte(colors), textAlign: 'center', padding: '3rem' }}>
@@ -11045,10 +11119,10 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
             {modalGenerationIA && (
               <div style={{ position: 'fixed', inset: 0, background: colors.background.overlay, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
                 onClick={() => !generatingIA && setModalGenerationIA(false)}>
-                <div role="dialog" aria-modal="true" aria-label="Générer une séance avec l'IA" style={{ ...styleCarte(colors), padding: '24px', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}
+                <div role="dialog" aria-modal="true" aria-label="Générer une fiche avec l'IA" style={{ ...styleCarte(colors), padding: '24px', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}
                   onClick={e => e.stopPropagation()}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                    <p style={{ ...styleTitreCarte(colors), margin: 0 }}><Icone icone={Bot} taille={20} /> Générer une séance avec l'IA</p>
+                    <p style={{ ...styleTitreCarte(colors), margin: 0 }}><Icone icone={Bot} taille={20} /> Générer une fiche avec l'IA</p>
                     {!generatingIA && (
                       <button type="button" onClick={() => setModalGenerationIA(false)} className={CLASSE_CLIQUABLE} aria-label="Fermer" style={{ background: 'none', border: 'none', color: colors.text.secondary, cursor: 'pointer', display: 'flex', padding: '8px' }}><Icone icone={X} taille={20} /></button>
                     )}
@@ -11093,7 +11167,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
                   <button onClick={genererSeanceIA} disabled={generatingIA || !generationIAForm.objectif.trim()}
                     className={CLASSE_BOUTON} style={{ ...styleBoutonPrincipal(colors), width: '100%' }}>
-                    {generatingIA ? libelleStatutGroq(generationIAStatus) : <><Icone icone={Sparkles} /> Générer la séance</>}
+                    {generatingIA ? libelleStatutGroq(generationIAStatus) : <><Icone icone={Sparkles} /> Générer la fiche</>}
                   </button>
                 </div>
               </div>
@@ -12003,9 +12077,31 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
             </div>
             )}
 
-            <div style={{ ...styleCarte(colors), display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-              <p style={{ margin: 0, fontSize: '14px', color: colors.text.secondary, fontFamily: police.texte }}>Tes séances enregistrées ({mesSeancesOuvertes.length}) sont dans la Bibliothèque, rubrique Séances.</p>
-              <button type="button" className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonSecondaire(colors)} onClick={() => { setBiblioVue('seances'); setActiveSection('bibliotheque') }}>Ouvrir mes séances</button>
+            {/* Mes fiches : les plus récentes, avec « Attacher à une séance » ; toutes sont dans la Bibliothèque. */}
+            <div style={{ ...styleCarte(colors), display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                <p style={{ margin: 0, fontSize: '14px', color: colors.text.secondary, fontFamily: police.texte }}>{t('ent2_fiches_biblio', lang).replace('{n}', mesSeancesOuvertes.length)}</p>
+                <button type="button" className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonSecondaire(colors)} onClick={() => { setBiblioVue('seances'); setActiveSection('bibliotheque') }}>{t('ent2_ouvrir_fiches', lang)}</button>
+              </div>
+              {mesSeancesOuvertes.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <p style={{ ...styleEtiquette(colors), margin: 0 }}>{t('ent2_dernieres_fiches', lang)}</p>
+                  {[...mesSeancesOuvertes].sort((a, b) => `${b.date_seance || ''}`.localeCompare(`${a.date_seance || ''}`)).slice(0, 5).map(f => (
+                    <div key={f.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', padding: '8px 0', borderTop: `1px solid ${couleurCraie(colors)}` }}>
+                      <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                        <p style={{ margin: 0, fontWeight: 600, fontSize: '14px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{titreSeance(f)}</p>
+                        {f.date_seance && <p style={{ margin: '1px 0 0', fontSize: '12px', color: colors.text.dim }}>{new Date(f.date_seance).toLocaleDateString(localeOf(lang))}</p>}
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        <button type="button" className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonPetit(colors)} onClick={() => ouvrirFicheParId(f.id)}>{t('ent_voir_fiche', lang)}</button>
+                        {canEdit('entrainements') && (
+                          <button type="button" className={CLASSE_BOUTON_SECONDAIRE} style={styleBoutonPetit(colors)} onClick={() => setFicheAAttacher(f)}><IcoLink /> {t('ent2_attacher_a_seance', lang)}</button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -12019,7 +12115,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         {activeSection === 'bibliotheque' && (
           <div>
             <div role="tablist" aria-label="Type de bibliothèque" className="df-onglets" style={{ ...coqueVars(colors), marginBottom: '16px' }}>
-              {[{ id: 'procedes', label: 'Procédés' }, { id: 'seances', label: `Séances (${mesSeancesOuvertes.length})` }].map(v => (
+              {[{ id: 'procedes', label: 'Procédés' }, { id: 'seances', label: `Fiches (${mesSeancesOuvertes.length})` }].map(v => (
                 <button key={v.id} role="tab" aria-selected={biblioVue === v.id} className="df-onglet" onClick={() => setBiblioVue(v.id)}>{v.label}</button>
               ))}
             </div>
@@ -12768,6 +12864,52 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         )}
 
         {/* ── Modal import d'une fiche archivée sur un entraînement déjà créé ── */}
+        {/* Attacher une fiche (choisie dans l'onglet Fiches) à une séance du calendrier */}
+        {ficheAAttacher && (() => {
+          const auj = dateParisAujourdhui()
+          const aVenir = entrainements.filter(e => e.date >= auj).sort((a, b) => `${a.date}${a.heure || ''}`.localeCompare(`${b.date}${b.heure || ''}`))
+          const attacher = async (e) => {
+            const avant = e.fiche_id || null
+            setEntrainements(prev => prev.map(x => x.id === e.id ? { ...x, fiche_id: ficheAAttacher.id } : x))
+            const { error } = await supabase.from('entrainements').update({ fiche_id: ficheAAttacher.id }).eq('id', e.id)
+            if (error) {
+              setEntrainements(prev => prev.map(x => x.id === e.id ? { ...x, fiche_id: avant } : x))
+              alert('Erreur : ' + error.message)
+              return
+            }
+            setFicheAAttacher(null)
+          }
+          return (
+            <div style={styleFondModal(colors, 300)} onClick={() => setFicheAAttacher(null)}>
+              <div role="dialog" aria-modal="true" aria-labelledby="titre-attacher-fiche" style={{ ...styleCarte(colors), padding: '24px', maxWidth: '520px', width: '100%', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px' }}>
+                  <h2 id="titre-attacher-fiche" style={{ ...styleTitreCarte(colors), margin: 0 }}><Icone icone={Paperclip} taille={20} /> {t('ent2_attacher_a_seance', lang)}</h2>
+                  <button type="button" onClick={() => setFicheAAttacher(null)} aria-label="Fermer" style={styleBoutonFermer(colors)}><Icone icone={X} taille={20} /></button>
+                </div>
+                <p style={{ margin: '0 0 14px', fontSize: '14px', color: colors.text.secondary }}>Fiche : <strong>{titreSeance(ficheAAttacher)}</strong></p>
+                <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {aVenir.length === 0 ? (
+                    <p style={{ fontSize: '13px', color: colors.text.dim, margin: 0 }}>{t('ent2_aucune_seance_avenir', lang)}</p>
+                  ) : aVenir.map(e => (
+                    <button key={e.id} type="button" onClick={() => attacher(e)} className={CLASSE_CLIQUABLE}
+                      style={{ ...styleCarte(colors), background: colors.background.surfaceAlt, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 12px', cursor: 'pointer', width: '100%', textAlign: 'left', color: 'inherit' }}>
+                      <span style={{ minWidth: 0 }}>
+                        <span style={{ display: 'block', fontWeight: 700, fontSize: '14px', textTransform: 'capitalize' }}>
+                          {new Date(e.date + 'T12:00:00').toLocaleDateString(localeOf(lang), { weekday: 'long', day: 'numeric', month: 'long' })}{e.heure ? ` · ${String(e.heure).slice(0, 5)}` : ''}
+                        </span>
+                        <span style={{ display: 'block', marginTop: '2px', fontSize: '12px', color: colors.text.secondary }}>
+                          {e.fiche_id === ficheAAttacher.id ? t('ent2_deja_jointe', lang) : e.fiche_id ? t('ent2_remplacera', lang) : t('ent2_aucune_jointe', lang)}
+                        </span>
+                      </span>
+                      <Icone icone={ArrowRight} taille={18} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )
+        })()}
+
         {modalImportFicheEntrainement !== null && (
           <div style={styleFondModal(colors, 300)} onClick={() => setModalImportFicheEntrainement(null)}>
             <div role="dialog" aria-modal="true" aria-labelledby="titre-import-fiche" style={{ ...styleCarte(colors), padding: '24px', maxWidth: '520px', width: '100%', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}

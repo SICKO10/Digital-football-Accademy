@@ -315,6 +315,20 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
 
   if (loading) return null
 
+  if (mode === 'educateur' && evenementsSemaine.length === 0) {
+    // Semaine sans séance ni match : une seule ligne discrète (avec la navigation de semaine).
+    const btnNav = { background: 'transparent', border: `1px solid ${colors2.border.default}`, color: accentColor, borderRadius: '8px', width: '26px', height: '26px', cursor: 'pointer', fontSize: '13px', fontFamily: 'Barlow, sans-serif' }
+    return (
+      <div style={{ ...card, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <button onClick={() => setOffset(o => o - 1)} style={btnNav} aria-label="Semaine précédente">‹</button>
+        <p style={{ margin: 0, fontSize: '12px', fontWeight: 700, color: colors2.text.faint }}>{label}</p>
+        <button onClick={() => setOffset(o => o + 1)} style={btnNav} aria-label="Semaine suivante">›</button>
+        <p style={{ margin: 0, fontSize: '13px', color: colors2.text.ghost }}>Aucune séance ni match cette semaine</p>
+        {offset !== 0 && <button onClick={() => setOffset(0)} style={{ background: 'none', border: 'none', color: colors2.text.faint, fontSize: '11px', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'Barlow, sans-serif' }}>Cette semaine</button>}
+      </div>
+    )
+  }
+
   if (mode === 'educateur') {
     return (
       <div style={card}>

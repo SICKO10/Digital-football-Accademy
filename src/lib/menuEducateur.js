@@ -13,7 +13,7 @@ const SECTIONS = [
     { key: 'stages', label: 'Stages' },
   ] },
   { titre: 'ENTRAÎNEMENT', items: [
-    { key: 'entrainements', label: 'Création entraînement', subKeys: ['entrainements', 'mes_seances'] },
+    { key: 'entrainements', label: 'Entraînements', subKeys: ['entrainements', 'mes_seances'] },
     { key: 'prep_physique', label: 'Préparation physique' },
     { key: 'tactipad', label: 'Tacticboard' },
     { key: 'bibliotheque', label: 'Bibliothèque' },

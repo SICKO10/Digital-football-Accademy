@@ -210,7 +210,7 @@ function VisuelPlanificateur() {
 function VisuelSeanceUnique() {
   return (
     <div style={{ width: '100%', maxWidth: '400px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Bouton plein actif>+ Séance</Bouton></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Bouton plein actif>Planifier</Bouton></div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
         <Champ label="Date" valeur="24/10/2026" />
         <Champ label="Heure (optionnel)" valeur="19:00" />
@@ -294,22 +294,22 @@ export function TutorielPlanning({ onFermer }) {
   const etapes = [
     {
       titre: 'Ton planning d’entraînements',
-      texte: 'Le Planning regroupe toutes tes séances d’entraînement. Deux façons de les créer :',
+      texte: 'L’écran Entraînements regroupe toutes tes séances d’entraînement (une séance = une date au calendrier). Avec le bouton « Planifier », tu as deux façons de les créer :',
       points: [
-        '« Planifier la saison » : toutes les séances de l’année générées en un clic.',
-        '« + Séance » : une séance ponctuelle (rattrapage, séance en plus...).',
+        '« Toute la saison » : toutes les séances de l’année générées en un clic.',
+        '« Une séance » : une séance ponctuelle (rattrapage, séance en plus...).',
       ],
-      astuce: 'L’onglet « Prochaine séance » affiche directement la séance à venir ; « Mes séances » les liste toutes, mois par mois.',
+      astuce: 'La carte « Prochaine séance » en haut affiche la séance à venir. Calendrier liste les séances mois par mois, Présences sert à l’appel et au sondage, Fiches contient le contenu des séances.',
       visuel: (
         <div style={{ display: 'flex', gap: '10px', width: '100%' }}>
-          <Carte titre="Toute la saison" texte="« Planifier la saison »" couleur={colors.accent.blue} icone={<IcoCalendrier />} />
-          <Carte titre="Une séance" texte="« + Séance »" couleur={colors.accent.green} icone={<IcoCrayon />} />
+          <Carte titre="Toute la saison" texte="« Planifier » puis « Toute la saison »" couleur={colors.accent.blue} icone={<IcoCalendrier />} />
+          <Carte titre="Une séance" texte="« Planifier » puis « Une séance »" couleur={colors.accent.green} icone={<IcoCrayon />} />
         </div>
       ),
     },
     {
       titre: 'Planifier toute la saison',
-      texte: 'Clique sur « Planifier la saison ».',
+      texte: 'Clique sur « Planifier », puis « Toute la saison ».',
       points: [
         'Sélectionne tes jours d’entraînement, chacun avec son heure.',
         'Indique le début et la fin de la saison (et un thème par défaut si tu veux).',
@@ -320,8 +320,8 @@ export function TutorielPlanning({ onFermer }) {
     },
     {
       titre: 'Ajouter une séance ponctuelle',
-      texte: 'Clique sur « + Séance », choisis la date et, si tu veux, l’heure, le thème et le lieu.',
-      astuce: '« Importer une séance archivée » rattache directement une fiche de séance déjà rédigée.',
+      texte: 'Clique sur « Planifier », puis « Une séance », choisis la date et, si tu veux, l’heure, le thème et le lieu.',
+      astuce: '« Importer une fiche archivée » rattache directement une fiche déjà rédigée.',
       visuel: <VisuelSeanceUnique />,
     },
     {
@@ -436,12 +436,12 @@ export function TutorielSeance({ onFermer }) {
   const colors = useColors()
   const etapes = [
     {
-      titre: 'Trois façons de créer une séance',
-      texte: 'Dans Création entraînement → Séances, choisis en haut comment tu veux créer ta séance.',
+      titre: 'Trois façons de créer une fiche',
+      texte: 'Dans Entraînements → Fiches, choisis en haut comment tu veux créer ta fiche.',
       points: [
-        "Rédiger une fiche : tu construis la séance directement dans l'app.",
-        'Enregistrer une séance : tu ajoutes une séance déjà prête (lien vidéo ou fichier).',
-        "Scanner : tu prends en photo une fiche papier, l'IA la remplit pour toi.",
+        "Rédiger une fiche : tu construis la fiche directement dans l'app.",
+        'Enregistrer une fiche : tu ajoutes une fiche déjà prête (lien vidéo ou fichier).',
+        "Scanner une fiche : tu prends en photo une fiche papier, l'IA la remplit pour toi.",
       ],
       visuel: <VisuelTroisFacons />,
     },
