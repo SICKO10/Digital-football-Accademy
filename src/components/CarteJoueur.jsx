@@ -7,20 +7,11 @@ import ExportCarte from './carte-premium/ExportCarte'
 import { useCadrageVisage } from '../lib/cadrageVisage'
 import { nomDeFichier } from '../lib/exportCarte'
 import { statutPresenceEffectif, estStatutPresent, seanceComptable } from '../lib/presence'
+import { calculerNoteCarte, preparerMatchsNote } from '../lib/noteCarteJoueur'
 
-// ─── OVR CALCULATION ───
-function calculerOVR({ buts, passesD, cleanSheets, matchs, tournoisGagnes, presencePct }) {
-  const score =
-    (buts * 3) +
-    (passesD * 2) +
-    (cleanSheets * 4) +
-    (matchs * 0.8) +
-    (tournoisGagnes * 8) +
-    (presencePct * 0.3)
-  return Math.min(99, Math.round(40 + score * 0.6))
-}
-
-export default function CarteJoueur({ userId, saison = saisonActuelle(), stats, logoClub, largeur = 280, profilJoueur }) {
+export default function CarteJoueur({ userId, saison = saisonActuelle(), stats, logoClub, largeur = 280, profilJoueur, poste }) {
+  // `poste` (facultatif) : poste retenu par l'appelant (celui de l'éducateur en priorité) ;
+  // sinon le poste du profil joueur.
   // `profilJoueur` (facultatif) : profil déjà chargé par le dashboard (prenom, nom, poste, avatar_url) ;
   // il prime sur la lecture faite ici, qui peut échouer (droits d'accès, réseau).
   // `stats` (facultatif) : buts, passesD, cleanSheets, matchs (et presencePct) déjà fusionnés (éducateur + joueur)
@@ -36,7 +27,7 @@ export default function CarteJoueur({ userId, saison = saisonActuelle(), stats, 
 
     const [{ data: profil, error: errProfil }, { data: statsRows }, { data: badges }, { data: affiliation }] = await Promise.all([
       supabase.from('profiles').select('prenom, nom, poste, categorie, niveau_equipe, club, avatar_url').eq('id', userId).maybeSingle(),
-      supabase.from('stats_match_joueur').select('buts, passes_decisives, buts_encaisses').eq('joueur_id', userId).gte('date', date_debut).lte('date', date_fin),
+      supabase.from('stats_match_joueur').select('match_id, minutes, buts, passes_decisives, buts_encaisses, cartons_jaunes, cartons_rouges').eq('joueur_id', userId).gte('date', date_debut).lte('date', date_fin),
       supabase.from('joueur_badges').select('*').eq('joueur_id', userId).eq('saison', saison),
       supabase.from('affiliations').select('educateur_id, equipe_joueur_id').eq('joueur_id', userId).eq('statut', 'accepte').maybeSingle(),
     ])
@@ -93,6 +84,11 @@ export default function CarteJoueur({ userId, saison = saisonActuelle(), stats, 
 
     setData({
       profil: profil || {}, buts, passesD, cleanSheets, matchs, tournoisGagnes, presencePct,
+      // Secours sans `stats` : seulement les saisies du joueur, sans résultats d'équipe.
+      donneesNote: {
+        matchs: preparerMatchsNote((statsRows || []).map(r => ({ ...r, origine: 'joueur', clean_sheet: r.buts_encaisses === 0 })), {}),
+        minutesPossibles: 0, joueurDuMois: 0,
+      },
     })
     setLoading(false)
   }
@@ -109,8 +105,9 @@ export default function CarteJoueur({ userId, saison = saisonActuelle(), stats, 
   const profil = profilJoueur?.prenom || profilJoueur?.nom ? profilJoueur : data.profil
   const presencePct = stats?.presencePct ?? data.presencePct
   const { buts, passesD, cleanSheets, matchs } = stats || data
-  const ovr = calculerOVR({ buts, passesD, cleanSheets, matchs, tournoisGagnes, presencePct })
-  const famille = getPosteFamille(profil.poste)
+  const famille = getPosteFamille(poste || profil.poste)
+  // Note générale : ratios par match pondérés par les minutes (lib/noteCarteJoueur, PLAN-note-carte.md).
+  const { note: ovr } = calculerNoteCarte({ ...(stats?.donneesNote || data.donneesNote), famille, presencePct, tournoisGagnes })
   const abrev = { Gardien: 'GB', Défenseur: 'DEF', Milieu: 'MIL', Attaquant: 'ATT' }[famille]
 
   // Six chiffres réels : le gardien remplace les buts par ses clean sheets.

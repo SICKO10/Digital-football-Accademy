@@ -4,6 +4,7 @@ import { useColors } from '../../lib/theme'
 import { fontSize, forme, spacing } from '../../tokens'
 import { saisonActuelle, bornesSaison } from '../../lib/saison'
 import { getPosteFamille } from '../../lib/postes'
+import { preparerMatchsNote } from '../../lib/noteCarteJoueur'
 import CarteJoueur from '../CarteJoueur'
 import Carte from './Carte'
 import TitreSection from './TitreSection'
@@ -100,12 +101,20 @@ export default function ProfilStatsJoueur({ userId, joueurPoste, matchs = [], st
   const suiviMois = moisSaison.slice().sort((a, b) => b.mois.localeCompare(a.mois)).slice(0, 4)
   const aucuneRecompense = collectifs.length + individuels.length + elus.length + elusAnnee.length === 0
 
+  // Données de la note de la carte (lib/noteCarteJoueur) : matchs de la saison
+  // reliés aux résultats de l'équipe, minutes possibles, élections joueur du mois.
+  const donneesNote = {
+    matchs: preparerMatchsNote(matchsSaison, statsEquipe?.infosNote?.parMatch),
+    minutesPossibles: statsEquipe?.infosNote?.minutesPossibles ?? 0,
+    joueurDuMois: moisSaison.filter(m => m.estElu).length,
+  }
+
   return (
     <>
       <div style={{ display: 'flex', gap: spacing['4xl'], flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: isMobile ? 'center' : 'flex-start' }}>
         <div style={{ flexShrink: 0 }}>
-          <CarteJoueur userId={userId} saison={saison} logoClub={logoClub} profilJoueur={profilJoueur} largeur={isMobile ? 260 : 290}
-            stats={{ buts, passesD: passes, cleanSheets, matchs: nbMatchs, minutes, noteMoyenne, presencePct: presence ?? undefined }} />
+          <CarteJoueur userId={userId} saison={saison} logoClub={logoClub} profilJoueur={profilJoueur} poste={joueurPoste} largeur={isMobile ? 260 : 290}
+            stats={{ buts, passesD: passes, cleanSheets, matchs: nbMatchs, minutes, noteMoyenne, presencePct: presence ?? undefined, donneesNote }} />
         </div>
 
         {/* Feuille de match : poste, saison, tableau d'affichage et série de l'équipe */}

@@ -22,6 +22,7 @@ import CoachAnalyseurJoueur from '../components/joueur/CoachAnalyseurJoueur'
 import NutritionDashboard from '../components/NutritionDashboard'
 import { notifierJoueur } from '../lib/notifications'
 import { saisonActuelle, bornesSaison } from '../lib/saison'
+import { infosMatchsEquipe } from '../lib/noteCarteJoueur'
 import { jourKeyDeDate } from '../lib/jours'
 import { chargerMesRoles } from '../lib/multiRole'
 import NotificationBanner from '../components/NotificationBanner'
@@ -1043,12 +1044,15 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
     // son éducateur, pas seulement la sienne (bug confirmé sept. 2026).
     const equipeJoueurIds = [...new Set(afData.map(a => a.equipe_joueur_id).filter(Boolean))]
     const { data: ejData } = equipeJoueurIds.length
-      ? await supabase.from('equipe_joueurs').select('id, club_categorie_id').in('id', equipeJoueurIds)
+      ? await supabase.from('equipe_joueurs').select('id, club_categorie_id, poste').in('id', equipeJoueurIds)
       : { data: [] }
     const ejMap = {}
-    ejData?.forEach(ej => { ejMap[ej.id] = ej.club_categorie_id })
+    const posteEquipeMap = {}
+    ejData?.forEach(ej => { ejMap[ej.id] = ej.club_categorie_id; posteEquipeMap[ej.id] = ej.poste })
 
-    const enrichies = afData.map(a => ({ ...a, profil_educateur: peMap[a.educateur_id] || null, club_categorie_id: ejMap[a.equipe_joueur_id] || null }))
+    // poste_equipe : poste donné par l'éducateur (fiche d'effectif), prioritaire
+    // sur celui du profil joueur dans Mes statistiques et la carte.
+    const enrichies = afData.map(a => ({ ...a, profil_educateur: peMap[a.educateur_id] || null, club_categorie_id: ejMap[a.equipe_joueur_id] || null, poste_equipe: posteEquipeMap[a.equipe_joueur_id] || null }))
     setMesAffiliations(enrichies)
     return enrichies
   }
@@ -1570,10 +1574,20 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
       } : null
     }).filter(Boolean)
 
+    // Note de la carte joueur (lib/noteCarteJoueur) : résultat, durée et score
+    // encaissé de chaque match de l'équipe, minutes possibles sur la saison.
+    // Calcul en mémoire sur les données déjà chargées ci-dessus.
+    // Sans argument : saison en cours (le nom saisonActuelle est masqué plus haut dans cette fonction).
+    const bornesNote = bornesSaison()
+    const infosNote = infosMatchsEquipe({
+      matchsEquipe: matchsEquipe || [], lignesEquipe: tousMatchs || [], resultat: resultatMatch,
+      debut: bornesNote.date_debut, fin: bornesNote.date_fin, aujourdHui: aujourdHuiStr,
+    })
+
     setStatsJoueur(prev => ({
       ...prev,
       [affiliationId]: {
-        matchsOfficiels,
+        matchsOfficiels, infosNote,
         elusMois, classementAnnee,
         total, present, points, tauxPresence: total ? Math.round((present / total) * 100) : null,
         buts, passes, matchsJoues, cleanSheets, jaunes, rouges, minutesJouees,
@@ -5068,7 +5082,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         )}
 
 
-        {onglet === 'mes_stats' && <MesStats key={saisieCle} onVoirEquipe={() => changerOnglet('equipe')} serieEquipe={[...resultatsCompetition].sort((x, y) => x.date.localeCompare(y.date)).slice(-5).map(r => resultatMatch(r)).filter(Boolean)} vueInitiale={saisieDemandee ? 'saisir' : 'profil'} userId={userId} joueurPoste={profil?.poste} isMobile={isMobile} statsEquipe={equipePrincipaleStats?.stats || null} logoClub={clubAffilieInfo?.avatar_url} profilJoueur={profil} readOnly={readOnly}
+        {onglet === 'mes_stats' && <MesStats key={saisieCle} onVoirEquipe={() => changerOnglet('equipe')} serieEquipe={[...resultatsCompetition].sort((x, y) => x.date.localeCompare(y.date)).slice(-5).map(r => resultatMatch(r)).filter(Boolean)} vueInitiale={saisieDemandee ? 'saisir' : 'profil'} userId={userId} joueurPoste={equipePrincipaleStats?.affiliation?.poste_equipe || profil?.poste} isMobile={isMobile} statsEquipe={equipePrincipaleStats?.stats || null} logoClub={clubAffilieInfo?.avatar_url} profilJoueur={profil} readOnly={readOnly}
           onOuvrirFiche={() => { const a = equipePrincipaleStats?.affiliation; if (a) setEvalFicheOuverte({ equipeJoueurId: a.equipe_joueur_id, educateurId: a.educateur_id }) }} />}
         {/* ── PRÉPARATION PHYSIQUE ── */}
         {onglet === 'prep_physique' && (
