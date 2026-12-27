@@ -9,6 +9,7 @@ import { supabase } from '../supabase'
 import { useColors } from '../lib/theme'
 import { saisonActuelle } from '../lib/saison'
 import { labelCategorie } from '../lib/categories'
+import { suggestionsTests } from '../lib/testsPhysiquesFiche'
 
 const ECHELLE = [
   { v: 1, label: 'Non acquis', court: '1' },
@@ -60,7 +61,7 @@ function Evolution({ delta, bonSens = true, unite = '', colors }) {
   )
 }
 
-export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, poste, categorieCle, modele, version, criteres, params, readOnly = false, integre = false, onVisibiliteChange, onClose }) {
+export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurId = null, joueurNom, poste, categorieCle, modele, version, criteres, params, readOnly = false, integre = false, onVisibiliteChange, onClose }) {
   const colors = useColors()
   const saison = saisonActuelle()
   const nb = params?.nb_evaluations_saison || null
@@ -96,6 +97,18 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
     } else setCriteresAnciens([])
   }, [equipeJoueurId, version.id])
   useEffect(() => { charger() }, [charger])
+
+  // Tests déjà saisis en Préparation physique (lecture seule) : proposés pour les critères « test » reliés.
+  const [testsPhys, setTestsPhys] = useState([])
+  useEffect(() => {
+    if (!joueurId) { setTestsPhys([]); return }
+    let annule = false
+    supabase.from('tests_physiques').select('*').eq('joueur_id', joueurId).order('date_test', { ascending: false })
+      .then(({ data, error }) => { if (!annule) setTestsPhys(error ? [] : (data || [])) })
+    return () => { annule = true }
+  }, [joueurId])
+  const suggestions = useMemo(() => suggestionsTests(criteres, testsPhys), [criteres, testsPhys])
+  const dateTest = (d) => new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 
   const evalsSaison = useMemo(() => (evals || []).filter(e => e.saison === saison), [evals, saison])
 
@@ -272,6 +285,11 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
   })
 
   const terminer = () => majEvaluation({ statut: 'terminee', verrouillee_joueur: true })
+  // Reprend, pour chaque critère « test » encore vide, la dernière mesure de Préparation physique.
+  const reprendreTestsPhysiques = async (vides) => {
+    const cible = evRef.current
+    for (const c of vides) await ecrireResultat(c, suggestions[c.id].valeur, cible)
+  }
   const rouvrir = () => majEvaluation({ statut: 'brouillon', verrouillee_joueur: false })
 
   const valeurCourante = (c) => {
@@ -343,6 +361,13 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
                 {typeof prec === 'number' && <span style={{ color: colors.text.faint, fontSize: 11 }}>Avant : {fr1(prec)}</span>}
                 {typeof prec === 'number' && typeof val === 'number' && <Evolution delta={val - prec} bonSens={c.sens !== 'plus_bas'} unite={c.unite} colors={colors} />}
                 {c.objectif != null && <span style={{ color: colors.text.faint, fontSize: 11 }}>Objectif : {fr1(Number(c.objectif))} {c.unite}</span>}
+                {peutEditer && (val == null || val === '') && suggestions[c.id] && (
+                  <button type="button" onClick={() => saisir(c, suggestions[c.id].valeur, false)}
+                    title="Dernier test saisi en Préparation physique"
+                    style={{ background: 'transparent', color: colors.accent.blue, border: `1px solid ${colors.accent.blue}`, borderRadius: 999, padding: '6px 12px', minHeight: 36, fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'Barlow, sans-serif' }}>
+                    Reprendre {fr1(suggestions[c.id].valeur)} {c.unite} ({dateTest(suggestions[c.id].date)})
+                  </button>
+                )}
               </>
             )}
             {c.type === 'oui_non' && (
@@ -441,6 +466,21 @@ export default function FicheEvaluationNouvelle({ equipeJoueurId, joueurNom, pos
           </button>
         </div>
       )}
+      {peutEditer && (() => {
+        const vides = criteres.filter(c => c.type === 'test' && suggestions[c.id] && (valeurCourante(c) == null || valeurCourante(c) === ''))
+        if (vides.length === 0) return null
+        return (
+          <div style={{ background: colors.accent.green + '12', border: `1px solid ${colors.accent.green}55`, borderRadius: 10, padding: 12, marginBottom: 14, display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <span style={{ color: colors.text.secondary, fontSize: 12 }}>
+              {vides.length} test{vides.length > 1 ? 's' : ''} déjà saisi{vides.length > 1 ? 's' : ''} en Préparation physique : reprends les derniers résultats, tu peux les corriger ensuite.
+            </span>
+            <button type="button" onClick={() => reprendreTestsPhysiques(vides)}
+              style={{ background: colors.accent.green, color: '#0a0a0a', border: 'none', borderRadius: 8, padding: '9px 16px', minHeight: 40, fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>
+              Reprendre les tests
+            </button>
+          </div>
+        )
+      })()}
       {termine && !readOnly && (
         <p style={{ color: colors.text.faint, fontSize: 12, fontStyle: 'italic', margin: '0 0 12px' }}>
           Cette évaluation est terminée. <button type="button" onClick={rouvrir} style={{ background: 'none', border: 'none', color: colors.accent.blue, cursor: 'pointer', fontWeight: 700, padding: 0, fontSize: 12 }}>Rouvrir pour modifier</button>

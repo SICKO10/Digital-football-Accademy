@@ -131,7 +131,7 @@ export default function FicheJoueurOnglets({ equipeJoueurId, joueurNom, poste, c
 
         {/* L'onglet Évaluation reste monté pour ne pas perdre une saisie en cours */}
         <div style={{ display: onglet === 'evaluation' ? 'block' : 'none' }}>
-          <FicheEvaluationNouvelle integre equipeJoueurId={equipeJoueurId} joueurNom={joueurNom} poste={poste} categorieCle={categorieCle}
+          <FicheEvaluationNouvelle integre equipeJoueurId={equipeJoueurId} joueurId={ligne?.joueur_id || null} joueurNom={joueurNom} poste={poste} categorieCle={categorieCle}
             modele={modele} version={version} criteres={criteres} params={params} readOnly={readOnly} onClose={onClose}
             onVisibiliteChange={setPastilleVisible} />
         </div>
