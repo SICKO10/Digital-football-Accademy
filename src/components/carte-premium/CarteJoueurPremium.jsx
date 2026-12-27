@@ -101,7 +101,7 @@ export default function CarteJoueurPremium({
   const cadre = cadreFourni !== undefined ? cadreFourni : cadreAuto
   const logo = useLogoTransparent()
   const or = couleur || T.plat
-  const logoNiveau = useLogoNiveau(niveau, categorie, or)
+  const logoNiveau = useLogoNiveau(niveau, categorie)
 
   const bouger = (e) => {
     if (fixe || e.pointerType !== 'mouse' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
@@ -275,7 +275,7 @@ export default function CarteJoueurPremium({
 
         {/* logo du niveau pratiqué en bas (petit terrain tant que le logo n'existe pas) */}
         {logoNiveau ? (
-          <img src={logoNiveau} alt="" style={{ position: 'absolute', bottom: '5.6%', left: `calc(50% - ${u(9)})`, width: u(18), height: u(18), objectFit: 'contain' }} />
+          <img src={logoNiveau} alt="" style={{ position: 'absolute', bottom: '6.4%', left: `calc(50% - ${u(6)})`, width: u(12), height: u(12), objectFit: 'contain' }} />
         ) : (
           <div style={{ position: 'absolute', bottom: '5.2%', left: `calc(50% - ${u(7)})`, width: u(14), height: u(8.9) }}>
             <svg viewBox="0 0 60 38" width="100%" height="100%" fill="none" stroke={or} strokeWidth="1.6">

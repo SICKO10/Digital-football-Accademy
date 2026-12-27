@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 // Logos des niveaux pratiqués (carte joueur) : un fichier par catégorie + niveau dans
-// src/assets/niveaux/, nommé par exemple u18-regional-2.png (voir LISEZ-MOI.md).
+// src/assets/niveaux/, nommé par exemple u15-regional-2.png, ou seniors-regional-2.png pour les seniors et vétérans (voir LISEZ-MOI.md).
 const LOGOS = import.meta.glob('../assets/niveaux/*.png', { eager: true, query: '?url', import: 'default' })
 const PAR_NOM = Object.fromEntries(Object.entries(LOGOS).map(([chemin, url]) => [chemin.split('/').pop().replace(/\.png$/, ''), url]))
 
@@ -11,56 +11,44 @@ const slug = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 export function urlLogoNiveau(niveau, categorie) {
   const n = slug(niveau), c = slug(categorie)
   if (!n || !c) return null
-  return PAR_NOM[`${c}-${n}`] || null
+  // 1) logo propre à la catégorie (u18-regional-2), 2) logo commun à toutes les catégories jeunes
+  // (jeunes-regional-2) ou à tous les seniors et vétérans (seniors-regional-2)
+  const groupe = /^u\d+$/.test(c) ? 'jeunes' : 'seniors'
+  return PAR_NOM[`${c}-${n}`] || PAR_NOM[`${groupe}-${n}`] || null
 }
 
-// Le logo d'origine est en couleurs sur fond blanc (ou transparent) : tout ce qui n'est pas blanc
-// devient la couleur de la carte, le blanc devient transparent. Calculé une fois par logo et couleur,
-// sur l'appareil, puis réutilisé par l'image exportée.
+// Les logos sont des badges en couleurs (noir, blanc, vert) : ils s'affichent tels quels, sans
+// recoloration. On les convertit une fois en image intégrée, pour que l'image exportée de la carte
+// les contienne à coup sûr.
 const cache = new Map()
-function teinter(url, couleur) {
-  const cle = `${url}|${couleur}`
-  if (!cache.has(cle)) {
-    cache.set(cle, new Promise((resolve) => {
+function charger(url) {
+  if (!cache.has(url)) {
+    cache.set(url, new Promise((resolve) => {
       const img = new Image()
       img.onload = () => {
         try {
-          const taille = Math.min(600, Math.max(img.naturalWidth, img.naturalHeight))
-          const echelle = taille / Math.max(img.naturalWidth, img.naturalHeight)
           const c = document.createElement('canvas')
-          c.width = Math.round(img.naturalWidth * echelle); c.height = Math.round(img.naturalHeight * echelle)
-          const ctx = c.getContext('2d')
-          ctx.drawImage(img, 0, 0, c.width, c.height)
-          const d = ctx.getImageData(0, 0, c.width, c.height)
-          const p = d.data
-          const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(couleur)
-          const [r, g, b] = m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [90, 240, 176]
-          for (let i = 0; i < p.length; i += 4) {
-            const blancheur = Math.min(p[i], p[i + 1], p[i + 2])
-            p[i + 3] = Math.round((p[i + 3] * (255 - blancheur)) / 255)
-            p[i] = r; p[i + 1] = g; p[i + 2] = b
-          }
-          ctx.putImageData(d, 0, 0)
+          c.width = img.naturalWidth; c.height = img.naturalHeight
+          c.getContext('2d').drawImage(img, 0, 0)
           resolve(c.toDataURL('image/png'))
-        } catch { resolve(null) }
+        } catch { resolve(url) }
       }
       img.onerror = () => resolve(null)
       img.src = url
     }))
   }
-  return cache.get(cle)
+  return cache.get(url)
 }
 
 // Renvoie null tant que le logo n'est pas prêt (ou s'il n'existe pas) : la carte garde alors le petit terrain.
-export function useLogoNiveau(niveau, categorie, couleur) {
+export function useLogoNiveau(niveau, categorie) {
   const url = urlLogoNiveau(niveau, categorie)
-  const [pret, setPret] = useState({ cle: '', src: null })
-  const cle = `${url}|${couleur}`
+  const [pret, setPret] = useState({ url: '', src: null })
   useEffect(() => {
     if (!url) return
     let annule = false
-    teinter(url, couleur).then(src => { if (!annule) setPret({ cle, src }) })
+    charger(url).then(src => { if (!annule) setPret({ url, src }) })
     return () => { annule = true }
-  }, [url, couleur, cle])
-  return url && pret.cle === cle ? pret.src : null
+  }, [url])
+  return url && pret.url === url ? pret.src : null
 }
