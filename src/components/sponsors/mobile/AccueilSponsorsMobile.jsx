@@ -6,19 +6,10 @@ import { Etiquette, Icone } from '../../identite'
 import { Barre } from '../../club/UiFinance'
 import { styleChiffreHeros } from '../../../lib/identite'
 import { ChevronRight } from 'lucide-react'
+import { texteAlerte } from '../texteAlerte'
 
 const euros = (n) => `${Math.round(n).toLocaleString('fr-FR')}\u00A0€`
 const jourMois = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
-
-const texteAlerte = (a) => {
-  const nom = a.sponsor.entreprise
-  if (a.type === 'expiration') return `Contrat ${nom} : fin dans moins de 30 jours`
-  if (a.type === 'retard') return `Paiement en retard : ${nom}`
-  if (a.type === 'anniversaire') return `Anniversaire du partenariat avec ${nom} cette semaine`
-  if (a.type === 'contrepartie_retard') return `${a.nb} contrepartie${a.nb > 1 ? 's' : ''} en retard : ${nom}`
-  if (a.type === 'demande_renouvellement') return `${nom} a demandé un renouvellement`
-  return nom
-}
 
 function Ligne({ texte, detail, onClick }) {
   const colors = useColors()

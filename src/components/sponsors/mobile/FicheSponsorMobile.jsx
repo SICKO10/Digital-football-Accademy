@@ -3,7 +3,7 @@ import { useColors } from '../../../lib/theme'
 import { useSt } from '../../../lib/useStFinance'
 import { Etiquette, Icone } from '../../identite'
 import { Barre } from '../../club/UiFinance'
-import { ChevronLeft, Ellipsis, Link2, Camera } from 'lucide-react'
+import { ChevronLeft, X, Ellipsis, Link2, Camera } from 'lucide-react'
 import AvatarSponsor from './AvatarSponsor'
 
 const euros = (n) => `${Math.round(n).toLocaleString('fr-FR')}\u00A0€`
@@ -26,10 +26,14 @@ function Section({ titre, droite, children }) {
 // Fiche sponsor en plein écran (mobile). La présentation seule est ici :
 // chaque action et chaque bloc d'invitation, d'offre QR ou de chiffres vient de
 // GestionSponsors (mêmes fonctions et mêmes composants que sur ordinateur).
+// variante="panneau" : même contenu dans le panneau latéral ordinateur (croix de
+// fermeture à la place de la flèche, pas de marge basse pour le menu mobile).
 export default function FicheSponsorMobile({
   sponsor, recu, readOnly, onRetour, onModifier, onSupprimer, onPaiement, onLien, onRenouveler,
   onToggleContrepartie, onEcheance, onPreuve, blocEspaceSponsor, blocOffreQr, blocChiffres,
+  variante = 'mobile', roleLabel = null, contactRoleLabel = null,
 }) {
+  const panneau = variante === 'panneau'
   const colors = useColors()
   const st = useSt()
   const [menu, setMenu] = useState(false)
@@ -44,7 +48,7 @@ export default function FicheSponsorMobile({
   const paiements = [...(Array.isArray(sponsor.paiements) ? sponsor.paiements : [])].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
   const visibles = toutVoir ? paiements : paiements.slice(0, 3)
   const finProche = sponsor.date_fin && new Date(sponsor.date_fin) < new Date(maintenant + 30 * 24 * 60 * 60 * 1000)
-  const sousTitre = [niveau?.nom, sponsor.saison, sponsor.date_fin ? `fin ${dateFr(sponsor.date_fin)}` : null].filter(Boolean).join(' · ')
+  const sousTitre = [niveau?.nom, roleLabel, sponsor.saison, sponsor.date_fin ? `fin ${dateFr(sponsor.date_fin)}` : null].filter(Boolean).join(' · ')
   const aujourdhui = new Date(maintenant)
 
   const caseChiffre = (label, valeur, couleur) => (
@@ -57,11 +61,11 @@ export default function FicheSponsorMobile({
   const itemMenu = { width: '100%', minHeight: '44px', textAlign: 'left', padding: '0 14px', background: 'none', border: 'none', fontSize: '14px', cursor: 'pointer' }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingBottom: '80px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingBottom: panneau ? 0 : '80px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <button type="button" onClick={onRetour} aria-label="Retour à la liste"
+        <button type="button" onClick={onRetour} aria-label={panneau ? 'Fermer la fiche' : 'Retour à la liste'}
           style={{ width: '40px', height: '40px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', color: colors.text.primary, cursor: 'pointer', marginLeft: '-8px' }}>
-          <Icone icone={ChevronLeft} taille={22} />
+          <Icone icone={panneau ? X : ChevronLeft} taille={22} />
         </button>
         <AvatarSponsor sponsor={sponsor} taille={44} />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -85,7 +89,7 @@ export default function FicheSponsorMobile({
       </div>
 
       {(sponsor.contact_nom || sponsor.contact_email) && (
-        <p style={{ margin: 0, fontSize: '12px', color: colors.text.secondary }}>{[sponsor.contact_nom, sponsor.contact_email].filter(Boolean).join(' · ')}</p>
+        <p style={{ margin: 0, fontSize: '12px', color: colors.text.secondary }}>{[sponsor.contact_nom, contactRoleLabel, sponsor.contact_email].filter(Boolean).join(' · ')}</p>
       )}
 
       {sponsor.demande_renouvellement && (

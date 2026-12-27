@@ -15,11 +15,9 @@ import { useColors } from '../../lib/theme'
 
 
 const PERIODES = [
-  { val: 'jour', label: '24 dernières heures' },
-  { val: 'semaine', label: '7 derniers jours' },
-  { val: 'mois', label: '30 derniers jours' },
-  { val: 'trimestre', label: '3 derniers mois' },
-  { val: 'annee', label: '12 derniers mois' },
+  { val: 'semaine', label: '7 jours' },
+  { val: 'mois', label: '30 jours' },
+  { val: 'annee', label: '12 mois' },
 ]
 
 const debutISO = (joursOuMois, unite) => {
@@ -41,29 +39,6 @@ const moisEntre = (depuisMoisAgo) => {
     mois.push({ key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleDateString('fr-FR', { month: 'short' }) })
   }
   return mois
-}
-
-// Heures entre minuit (vue "jour") — 24 barres, une par heure écoulée.
-const heuresEntre = () => {
-  const heures = []
-  for (let i = 23; i >= 0; i--) {
-    const d = new Date()
-    d.setMinutes(0, 0, 0)
-    d.setHours(d.getHours() - i)
-    heures.push({ key: d.toISOString().slice(0, 13), label: `${d.getHours()}h` })
-  }
-  return heures
-}
-
-// Semaines entre (vue "trimestre") — ~13 barres, une par semaine écoulée.
-const semainesEntre = (depuisSemainesAgo) => {
-  const semaines = []
-  for (let i = depuisSemainesAgo; i >= 0; i--) {
-    const d = new Date()
-    d.setDate(d.getDate() - i * 7)
-    semaines.push({ key: d.toISOString().split('T')[0], label: d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) })
-  }
-  return semaines
 }
 
 export default function StatsSponsors({ clubId, sponsors, accentColor = '#4ade80' }) {
@@ -108,12 +83,8 @@ export default function StatsSponsors({ clubId, sponsors, accentColor = '#4ade80
   const nomSponsor = (id) => sponsors.find(s => s.id === id)?.entreprise || 'Sponsor supprimé'
   const audienceOk = Array.isArray(audience)
 
-  const depuisJourDate = new Date()
-  depuisJourDate.setHours(depuisJourDate.getHours() - 24)
-  const depuisJour = depuisJourDate.toISOString()
   const depuisSemaine = debutISO(7, 'jours')
   const depuisMois = debutISO(30, 'jours')
-  const depuisTrimestre = debutISO(3, 'mois')
   const depuisAnnee = debutISO(12, 'mois')
 
   // ── Tableau : par sponsor, 3 fenêtres glissantes simultanées ──
@@ -150,24 +121,6 @@ export default function StatsSponsors({ clubId, sponsors, accentColor = '#4ade80
       if (key in parBucket) parBucket[key]++
     })
     serie = buckets.map(b => ({ key: b.key, label: b.label, count: parBucket[b.key] }))
-  } else if (periodeGraph === 'trimestre') {
-    const buckets = semainesEntre(12)
-    const parBucket = Object.fromEntries(buckets.map(b => [b.key, 0]))
-    clics.filter(c => c.created_at >= depuisTrimestre).forEach(c => {
-      // Rattache chaque clic à la barre-semaine la plus proche sans dépasser
-      const jour = c.created_at.split('T')[0]
-      const cle = [...buckets].reverse().find(b => b.key <= jour)?.key
-      if (cle) parBucket[cle]++
-    })
-    serie = buckets.map(b => ({ key: b.key, label: b.label, count: parBucket[b.key] }))
-  } else if (periodeGraph === 'jour') {
-    const buckets = heuresEntre()
-    const parBucket = Object.fromEntries(buckets.map(b => [b.key, 0]))
-    clics.filter(c => c.created_at >= depuisJour).forEach(c => {
-      const key = c.created_at.slice(0, 13)
-      if (key in parBucket) parBucket[key]++
-    })
-    serie = buckets.map(b => ({ key: b.key, label: b.label, count: parBucket[b.key] }))
   } else {
     const depuis = periodeGraph === 'semaine' ? depuisSemaine : depuisMois
     const nbJours = periodeGraph === 'semaine' ? 7 : 30
@@ -185,46 +138,46 @@ export default function StatsSponsors({ clubId, sponsors, accentColor = '#4ade80
     }
   }
 
-  // ── Version mobile : une période, une ligne de chiffres, un graphique lisible, une liste ──
-  if (isMobile) {
-    const PERIODES_MOBILE = [{ val: 'semaine', label: '7 jours' }, { val: 'mois', label: '30 jours' }, { val: 'annee', label: '12 mois' }]
-    const periode = PERIODES_MOBILE.some(p => p.val === periodeGraph) ? periodeGraph : 'mois'
-    const parPeriode = { semaine: [totalSemaine, impressionsSemaine], mois: [totalMois, impressionsMois], annee: [totalAnnee, impressionsAnnee] }
-    const [clicsPeriode, impPeriode] = parPeriode[periode]
-    const detail = [...lignes].sort((a, b) => b[periode] - a[periode])
-    const chiffre = (valeur, label) => (
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ margin: 0, fontSize: 22, fontWeight: 700, fontFamily: st.police.titre, fontVariantNumeric: 'tabular-nums' }}>{valeur}</p>
-        <p style={{ margin: '2px 0 0', fontSize: 11, color: st.textFaint }}>{label}</p>
+  // ── Une période, une ligne de chiffres, un graphique, la liste par sponsor ──
+  // Même contenu sur mobile et ordinateur ; sur ordinateur, graphique et liste côte à côte.
+  const periode = PERIODES.some(p => p.val === periodeGraph) ? periodeGraph : 'mois'
+  const parPeriode = { semaine: [totalSemaine, impressionsSemaine], mois: [totalMois, impressionsMois], annee: [totalAnnee, impressionsAnnee] }
+  const [clicsPeriode, impPeriode] = parPeriode[periode]
+  const detail = [...lignes].sort((a, b) => b[periode] - a[periode])
+  const chiffre = (valeur, label) => (
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <p style={{ margin: 0, fontSize: isMobile ? 22 : 28, fontWeight: 700, fontFamily: st.police.titre, fontVariantNumeric: 'tabular-nums' }}>{valeur}</p>
+      <p style={{ margin: '2px 0 0', fontSize: isMobile ? 11 : 12, color: st.textFaint }}>{label}</p>
+    </div>
+  )
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '14px' : '16px' }}>
+      {audience === 'fonction_manquante' && (
+        <p style={{ margin: 0, fontSize: 12, color: st.textFaint }}>Impressions et taux de clic pas encore disponibles : les clics restent affichés.</p>
+      )}
+      <div role="tablist" aria-label="Période" style={{ display: 'flex', background: colors.background.raised, border: `1px solid ${colors.border.subtle}`, borderRadius: '10px', padding: '3px', gap: '2px', maxWidth: isMobile ? 'none' : '380px' }}>
+        {PERIODES.map(p => {
+          const actif = periode === p.val
+          return (
+            <button key={p.val} type="button" role="tab" aria-selected={actif} onClick={() => setPeriodeGraph(p.val)}
+              style={{ flex: 1, minHeight: isMobile ? '38px' : '34px', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: actif ? 700 : 600, background: actif ? accentColor : 'transparent', color: actif ? colors.accent.onBrand : colors.text.secondary }}>
+              {p.label}
+            </button>
+          )
+        })}
       </div>
-    )
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        {audience === 'fonction_manquante' && (
-          <p style={{ margin: 0, fontSize: 12, color: st.textFaint }}>Impressions et taux de clic pas encore disponibles : les clics restent affichés.</p>
-        )}
-        <div role="tablist" aria-label="Période" style={{ display: 'flex', background: colors.background.raised, border: `1px solid ${colors.border.subtle}`, borderRadius: '10px', padding: '3px', gap: '2px' }}>
-          {PERIODES_MOBILE.map(p => {
-            const actif = periode === p.val
-            return (
-              <button key={p.val} type="button" role="tab" aria-selected={actif} onClick={() => setPeriodeGraph(p.val)}
-                style={{ flex: 1, minHeight: '38px', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: actif ? 700 : 600, background: actif ? accentColor : 'transparent', color: actif ? colors.accent.onBrand : colors.text.secondary }}>
-                {p.label}
-              </button>
-            )
-          })}
-        </div>
-        <div style={{ ...st.card, display: 'flex', gap: '12px' }}>
-          {chiffre(clicsPeriode, clicsPeriode === 1 ? 'clic' : 'clics')}
-          {audienceOk && chiffre(impPeriode, impPeriode === 1 ? 'impression' : 'impressions')}
-          {audienceOk && chiffre(ctr(clicsPeriode, impPeriode), 'taux de clic')}
-        </div>
+      <div style={{ ...st.card, display: 'flex', gap: '12px' }}>
+        {chiffre(clicsPeriode, clicsPeriode === 1 ? 'clic' : 'clics')}
+        {audienceOk && chiffre(impPeriode, impPeriode === 1 ? 'impression' : 'impressions')}
+        {audienceOk && chiffre(ctr(clicsPeriode, impPeriode), 'taux de clic')}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 3fr) minmax(0, 2fr)', gap: isMobile ? '14px' : '16px', alignItems: 'start' }}>
         <div style={st.card}>
           <p style={{ margin: '0 0 12px', fontWeight: 700, fontSize: 13, color: st.textDim }}>Évolution des clics</p>
           {clicsPeriode === 0 ? (
             <p style={{ color: st.textFaint, fontSize: 13, textAlign: 'center', padding: '20px 0', margin: 0 }}>Pas encore de clic sur cette période.</p>
           ) : (
-            <ClicsChart data={serie} color={accentColor} textColor={st.textFaint} compact maxEtiquettes={6} />
+            <ClicsChart data={serie} color={accentColor} textColor={st.textFaint} compact maxEtiquettes={isMobile ? 6 : 10} />
           )}
         </div>
         <div style={st.card}>
@@ -239,87 +192,10 @@ export default function StatsSponsors({ clubId, sponsors, accentColor = '#4ade80
           ))}
         </div>
       </div>
-    )
-  }
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {audience === 'fonction_manquante' && (
-        <div style={{ ...st.card, borderColor: '#f59e0b40' }}>
-          <p style={{ margin: 0, color: st.text, fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ display: 'inline-flex', color: '#f59e0b' }}><Icone icone={TriangleAlert} taille={16} /></span> Impressions/CTR pas encore disponibles</p>
-          <p style={{ margin: '6px 0 0', color: st.textFaint, fontSize: 12 }}>Migration supabase_stats_sponsors_phase1.sql à exécuter — les clics restent affichés ci-dessous.</p>
-        </div>
-      )}
-
-      {/* ── Cartes résumé : clics, impressions (audience du club), CTR ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px' }}>
-        {[
-          { label: '7 derniers jours', clics: totalSemaine, imp: impressionsSemaine },
-          { label: '30 derniers jours', clics: totalMois, imp: impressionsMois },
-          { label: '12 derniers mois', clics: totalAnnee, imp: impressionsAnnee },
-        ].map(c => (
-          <div key={c.label} style={{ ...st.card, borderTop: `3px solid ${accentColor}` }}>
-            <p style={{ margin: 0, fontSize: 32, fontWeight: 700, color: st.text, fontFamily: st.police.titre, fontVariantNumeric: 'tabular-nums' }}>{c.clics}</p>
-            <p style={{ margin: '4px 0 0', fontSize: 11, color: st.textFaint, textTransform: 'uppercase', letterSpacing: '0.4px' }}>Clics · {c.label}</p>
-            {audienceOk && (
-              <p style={{ margin: '10px 0 0', fontSize: 11, color: st.textDim }}>
-                {c.imp} impression{c.imp === 1 ? '' : 's'} · CTR <strong>{ctr(c.clics, c.imp)}</strong>
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* ── Graphique ── */}
-      <div style={st.card}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-          <p style={{ margin: 0, fontWeight: 700, fontSize: 13, color: st.textDim }}>Évolution des clics</p>
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            {PERIODES.map(p => (
-              <button key={p.val} onClick={() => setPeriodeGraph(p.val)} style={st.tab(periodeGraph === p.val, accentColor)}>{p.label}</button>
-            ))}
-          </div>
-        </div>
-        {totalAnnee === 0 ? (
-          <p style={{ color: st.textFaint, fontSize: 13, textAlign: 'center', padding: '20px 0' }}>Aucun clic enregistré pour l'instant.</p>
-        ) : (
-          <ClicsChart data={serie} color={accentColor} textColor={st.textFaint} />
-        )}
-      </div>
-
-      {/* ── Tableau par sponsor ── */}
-      <div style={st.card}>
-        <p style={{ margin: '0 0 12px', fontWeight: 700, fontSize: 13, color: st.textDim }}>Détail par sponsor</p>
-        {lignes.length === 0 ? (
-          <p style={{ color: st.textFaint, fontSize: 13 }}>Aucun sponsor actif.</p>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>
-                  <th style={st.th}>Sponsor</th>
-                  <th style={{ ...st.th, textAlign: 'right' }}>Semaine</th>
-                  <th style={{ ...st.th, textAlign: 'right' }}>Mois</th>
-                  <th style={{ ...st.th, textAlign: 'right' }}>Année</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lignes.map(l => (
-                  <tr key={l.id}>
-                    <td style={st.td}>{l.nom}</td>
-                    <td style={{ ...st.td, textAlign: 'right', fontFamily: 'monospace' }}>{l.semaine}</td>
-                    <td style={{ ...st.td, textAlign: 'right', fontFamily: 'monospace' }}>{l.mois}</td>
-                    <td style={{ ...st.td, textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>{l.annee}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
     </div>
   )
 }
+
 
 // Barres verticales CSS — même construction que VisitesChart (Viewers.jsx,
 // dashboard coach), pas de librairie de graphique dans le projet.

@@ -2,23 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../supabase'
 import { useSt } from '../../lib/useStFinance'
 import { useColors } from '../../lib/theme'
-import { GroupeChoix, Barre } from '../club/UiFinance'
-import { Etiquette, Jauge } from '../identite'
-import { styleMontant, carteStatut } from '../../lib/identiteFinance'
-import { styleCarte, styleChiffreHeros, styleBoutonSecondaire, CLASSE_BOUTON_SECONDAIRE } from '../../lib/identite'
-import { forme } from '../../tokens'
 import { Message } from '../categories/UiCategories'
 import { Icone } from '../identite'
-import { Link2, Camera, Ruler, FileText, CircleCheck, TriangleAlert } from 'lucide-react'
+import { Camera, Ruler, FileText, CircleCheck, TriangleAlert } from 'lucide-react'
 import { useWindowWidth } from '../../hooks/useWindowWidth'
 import CatalogueOffres from './CatalogueOffres'
 import ValorisationClub from './ValorisationClub'
 import StatsSponsors from './StatsSponsors'
 import { NavSponsorsMobile, ListePlus, RetourPlus, BoutonAjoutFlottant } from './mobile/NavSponsorsMobile'
 import AccueilSponsorsMobile from './mobile/AccueilSponsorsMobile'
+import NavSponsorsOrdinateur from './ordinateur/NavSponsorsOrdinateur'
+import AccueilSponsorsOrdinateur from './ordinateur/AccueilSponsorsOrdinateur'
 import ListeSponsorsMobile from './mobile/ListeSponsorsMobile'
 import FicheSponsorMobile from './mobile/FicheSponsorMobile'
+import ListeSponsorsOrdinateur from './ordinateur/ListeSponsorsOrdinateur'
 import ListeProspectsMobile from './mobile/ListeProspectsMobile'
+import ColonnesProspectsOrdinateur from './ordinateur/ColonnesProspectsOrdinateur'
 import { RUBRIQUES_PLUS } from './mobile/rubriquesMobile'
 import OffreQrClub from './OffreQrClub'
 import Chiffres from '../espaceSponsor/Chiffres'
@@ -125,16 +124,6 @@ const getAlerts = (sponsors) => {
 }
 
 // ── Petits composants de présentation ────────────────────────────────────────
-function StatutBadge({ statut }) {
-  const st = useSt()
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: st.bgRaised, border: `1px solid ${st.border}`, color: st.text, fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
-      <span aria-hidden="true" style={{ width: '8px', height: '8px', borderRadius: '1px', background: statut.color, flexShrink: 0 }} />
-      {statut.label}
-    </span>
-  )
-}
-
 // Bloc « Espace sponsor » d'une fiche : invitation du sponsor à son compte
 // gratuit. Les droits sont vérifiés côté serveur ; l'état vient d'un seul
 // appel (etats_acces_sponsors) fait par le parent.
@@ -247,118 +236,6 @@ function BlocEspaceSponsor({ sponsor, acces, clubNom, onChange }) {
       {(acces.etat === 'invitation_expiree') && (
         <input type="email" placeholder="E-mail du sponsor" value={email} onChange={e => setEmail(e.target.value)} style={{ ...st.input, marginTop: '8px' }} />
       )}
-    </div>
-  )
-}
-
-function SponsorCard({ sponsor, onEdit, onDelete, onAjouterPaiement, onToggleStatutContrepartie, onEcheanceContrepartie, onUploadPreuve, onRenouveler, onCopierLien, acces, clubNom, onChangeAcces, offreQr, onChangeOffreQr, readOnly = false }) {
-  const st = useSt()
-  const niveau = sponsor.niveaux_partenariat
-  const recu = getMontantRecu(sponsor)
-  const total = Number(sponsor.montant_contrat) || 0
-  const pct = total > 0 ? Math.min(100, Math.round((recu / total) * 100)) : 0
-  const statut = getStatutPaiement(sponsor)
-  const engagements = sponsor.contreparties_suivi || []
-  const finProche = sponsor.date_fin && new Date(sponsor.date_fin) < new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-
-  return (
-    <div style={st.card}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <p style={{ margin: 0, fontWeight: 800, fontSize: '16px' }}>{sponsor.entreprise}</p>
-            {niveau && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: st.bgRaised, border: `1px solid ${st.border}`, color: st.text, fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '4px' }}><span aria-hidden="true" style={{ width: '8px', height: '8px', borderRadius: '1px', background: niveau.couleur, flexShrink: 0 }} />{niveau.nom}</span>
-            )}
-            <StatutBadge statut={statut} />
-            {sponsor.role && (
-              <span style={{ fontSize: '11px', background: st.bgRaised, border: `1px solid ${st.border}`, borderRadius: '4px', padding: '2px 8px', color: st.textDim }}>
-                {ROLE_LABEL(sponsor.role)}
-              </span>
-            )}
-          </div>
-          {(sponsor.contact_nom || sponsor.contact_email) && (
-            <p style={{ margin: '4px 0 0', fontSize: '12px', color: st.textFaint }}>
-              {[sponsor.contact_nom, CONTACT_ROLE_LABEL(sponsor.contact_role), sponsor.contact_email].filter(Boolean).join(' · ')}
-            </p>
-          )}
-        </div>
-        {!readOnly && (
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button onClick={() => onCopierLien(sponsor)} style={st.btn()}><Icone icone={Link2} taille={14} /> Lien partenaire</button>
-            <button onClick={() => onAjouterPaiement(sponsor)} style={st.btn('#60a5fa')}>+ Paiement</button>
-            <button onClick={() => onEdit(sponsor)} style={st.btnSecondary}>Modifier</button>
-            <button onClick={() => onDelete(sponsor)} style={st.btn('#ef4444')}>Supprimer</button>
-          </div>
-        )}
-      </div>
-      {sponsor.demande_renouvellement && (
-        <div style={{ background: st.bgRaised, boxShadow: 'inset 3px 0 0 #f59e0b', borderRadius: '6px', padding: '8px 12px 8px 15px', marginBottom: '10px', color: st.text, fontSize: '13px', fontWeight: 700 }}>
-          ↻ Le partenaire a demandé un renouvellement
-        </div>
-      )}
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '10px' }}>
-        <div>
-          <p style={st.label}>Contrat</p>
-          <p style={{ margin: 0, fontWeight: 700 }}>{total.toLocaleString('fr-FR')} €</p>
-        </div>
-        <div>
-          <p style={st.label}>Reçu</p>
-          <p style={{ margin: 0, fontFamily: st.police.titre, fontWeight: 700, fontSize: '20px', color: st.text, fontVariantNumeric: 'tabular-nums' }}>{recu.toLocaleString('fr-FR')} €</p>
-        </div>
-        <div>
-          <p style={st.label}>Reste</p>
-          <p style={{ margin: 0, fontWeight: 700, color: total - recu > 0 ? '#f59e0b' : st.textFaint }}>{Math.max(0, total - recu).toLocaleString('fr-FR')} €</p>
-        </div>
-      </div>
-
-      <div style={{ background: st.bgRaised, borderRadius: '6px', height: '6px', overflow: 'hidden', marginBottom: '10px' }}>
-        <div style={{ width: `${pct}%`, height: '100%', background: statut.color }} />
-      </div>
-
-      {sponsor.date_fin && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
-          <p style={{ margin: 0, fontSize: '12px', color: st.textFaint }}>Fin de contrat : {new Date(sponsor.date_fin).toLocaleDateString('fr-FR')}</p>
-          {finProche && !readOnly && (
-            <button onClick={() => onRenouveler(sponsor)} style={st.btn('#f59e0b')}>↻ Proposer un renouvellement</button>
-          )}
-        </div>
-      )}
-
-      {engagements.length > 0 && (
-        <div>
-          <p style={st.label}>Contreparties</p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {engagements.map(item => {
-              const enRetard = item.statut !== 'fait' && item.echeance && new Date(item.echeance) < new Date()
-              return (
-                <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <button onClick={() => !readOnly && onToggleStatutContrepartie(sponsor, item)} disabled={readOnly}
-                    style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', color: item.statut === 'fait' ? '#22c55e' : enRetard ? '#ef4444' : st.textFaint, cursor: readOnly ? 'default' : 'pointer', fontSize: '13px', padding: '2px 0', textAlign: 'left', flex: 1, minWidth: '160px' }}>
-                    <span>{item.statut === 'fait' ? '✓' : '○'}</span> {item.label}
-                  </button>
-                  {!readOnly && (
-                    <input type="date" value={item.echeance || ''} onChange={e => onEcheanceContrepartie(sponsor, item, e.target.value)}
-                      style={{ ...st.input, width: '130px', padding: '4px 8px', fontSize: '11px' }} />
-                  )}
-                  {item.preuve_url ? (
-                    <a href={item.preuve_url} target="_blank" rel="noreferrer" style={{ fontSize: '13px', color: st.text, display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'underline' }}><Icone icone={Camera} taille={14} /> Voir la preuve</a>
-                  ) : !readOnly && (
-                    <label style={{ fontSize: '11px', color: st.textFaint, cursor: 'pointer', textDecoration: 'underline' }}>
-                      <Icone icone={Camera} taille={14} /> Ajouter une preuve
-                      <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files[0] && onUploadPreuve(sponsor, item, e.target.files[0])} />
-                    </label>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-      {!readOnly && <BlocEspaceSponsor sponsor={sponsor} acces={acces} clubNom={clubNom} onChange={onChangeAcces} />}
-      {!readOnly && <OffreQrClub offre={offreQr} onChange={onChangeOffreQr} />}
-      <ChiffresClub sponsorId={sponsor.id} peutExporter={!readOnly} />
     </div>
   )
 }
@@ -1566,29 +1443,9 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
 
   if (loading) return <p style={{ color: st.textGhost, fontSize: '13px' }}>Chargement...</p>
 
-  // Tri/filtre appliqué uniquement à l'affichage de l'onglet "Sponsors" — ne
-  // touche ni les KPI ni le dashboard, calculés sur `sponsors` en entier.
-  const sponsorsAffiches = (() => {
-    if (triSponsors === 'date_fin') {
-      return [...sponsors].sort((a, b) => {
-        if (!a.date_fin) return 1
-        if (!b.date_fin) return -1
-        return new Date(a.date_fin) - new Date(b.date_fin)
-      })
-    }
-    if (triSponsors === 'montant') {
-      return [...sponsors].sort((a, b) => (Number(b.montant_contrat) || 0) - (Number(a.montant_contrat) || 0))
-    }
-    if (triSponsors === 'impayes') {
-      return sponsors.filter(s => getStatutPaiement(s).label !== 'Payé')
-    }
-    return sponsors
-  })()
-
   const alerts = getAlerts(sponsors)
   const budgetTotal = sponsors.reduce((s, sp) => s + (Number(sp.montant_contrat) || 0), 0)
   const encaisse = sponsors.reduce((s, sp) => s + getMontantRecu(sp), 0)
-  const restant = Math.max(0, budgetTotal - encaisse)
 
   return (
     <div>
@@ -1599,33 +1456,11 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
         <RetourPlus onRetour={() => setVue('plus')} titre={RUBRIQUES_PLUS.find(r => r.id === vue).label} />
       )}
       {isMobile && vue === 'plus' && <ListePlus onChoisir={setVue} />}
-      {!isMobile && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '1.25rem' }}>
-        <GroupeChoix libelle="Rubriques sponsors" valeur={vue} onChoisir={setVue}
-          choix={[
-            { id: 'dashboard', label: 'Tableau de bord' },
-            { id: 'prospects', label: `Prospects${prospects.length ? ` (${prospects.length})` : ''}` },
-            { id: 'sponsors', label: 'Sponsors' },
-            { id: 'contreparties', label: 'Contreparties' },
-            { id: 'niveaux', label: 'Niveaux' },
-            { id: 'offres', label: 'Offres' },
-            { id: 'valorisation', label: 'Valorisation' },
-            { id: 'stats', label: 'Statistiques' },
-          ]} />
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          {vue === 'prospects' ? (
-            !prospectsLectureSeule && <button onClick={() => setModalProspect('new')} style={st.btnSolid(accentColor)}>+ Nouveau prospect</button>
-          ) : ['offres', 'valorisation', 'stats'].includes(vue) ? null : (
-            <>
-              <select style={{ ...st.input, width: 'auto' }} value={saisonActive} onChange={e => setSaisonActive(e.target.value)}>
-                {SAISONS.map(s => <option key={s}>{s}</option>)}
-              </select>
-              {!readOnly && vue !== 'contreparties' && (
-                <button onClick={() => setModalSponsor('new')} style={st.btnSolid(accentColor)}>+ Ajouter un sponsor</button>
-              )}
-            </>
-          )}
-        </div>
-      </div>}
+      {!isMobile && (
+        <NavSponsorsOrdinateur vue={vue} onChoisir={setVue} saison={saisonActive} saisons={SAISONS} onSaison={setSaisonActive}
+          nbProspects={prospects.length} readOnly={readOnly} prospectsLectureSeule={prospectsLectureSeule}
+          onAjouterSponsor={() => setModalSponsor('new')} onAjouterProspect={() => setModalProspect('new')} accentColor={accentColor} />
+      )}
 
       {vue === 'dashboard' && isMobile && (
         <AccueilSponsorsMobile
@@ -1636,133 +1471,12 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
       )}
 
       {vue === 'dashboard' && !isMobile && (
-        <div>
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '12px', marginBottom: '1.5rem' }}>
-            <div style={{ ...styleCarte(colors), padding: '16px 16px 16px 19px', boxShadow: `inset ${forme.lisere} 0 0 ${colors.accent.brand}` }}>
-              <Etiquette as="p">Sponsors actifs</Etiquette>
-              <p style={{ ...styleChiffreHeros(colors, 36), margin: '10px 0 0' }}>{sponsors.length}</p>
-            </div>
-            <div style={{ ...styleCarte(colors), padding: '16px' }}>
-              <Etiquette as="p">Budget total</Etiquette>
-              <p style={{ ...styleChiffreHeros(colors, 36), margin: '10px 0 0' }}>{budgetTotal.toLocaleString('fr-FR')}<span style={{ fontSize: '0.55em', fontWeight: 600 }}>{'\u00A0'}€</span></p>
-            </div>
-            <div style={carteStatut(colors, colors.accent.success)}>
-              <Etiquette as="p">Encaissé</Etiquette>
-              <p style={{ ...styleChiffreHeros(colors, 36), margin: '10px 0 10px' }}>{encaisse.toLocaleString('fr-FR')}<span style={{ fontSize: '0.55em', fontWeight: 600 }}>{'\u00A0'}€</span></p>
-              <Barre part={budgetTotal > 0 ? encaisse / budgetTotal * 100 : 0} couleur={colors.accent.success} />
-            </div>
-            <div style={carteStatut(colors, colors.accent.amber)}>
-              <Etiquette as="p">Restant à recevoir</Etiquette>
-              <p style={{ ...styleChiffreHeros(colors, 36), margin: '10px 0 10px' }}>{restant.toLocaleString('fr-FR')}<span style={{ fontSize: '0.55em', fontWeight: 600 }}>{'\u00A0'}€</span></p>
-              <Barre part={budgetTotal > 0 ? restant / budgetTotal * 100 : 0} couleur={colors.accent.amber} />
-            </div>
-          </div>
-
-          {alerts.length > 0 && (
-            <Message ton="alerte" style={{ marginBottom: '1.5rem' }}>
-              <p style={{ margin: '0 0 8px', fontWeight: 700 }}>Alertes</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {alerts.map((a, i) => (
-                  <p key={i} style={{ margin: 0, fontSize: '14px', color: st.textDim }}>
-                    {a.type === 'expiration' && `Contrat ${a.sponsor.entreprise} expire dans moins de 30 jours`}
-                    {a.type === 'retard' && `Paiement en retard — ${a.sponsor.entreprise}`}
-                    {a.type === 'anniversaire' && `Anniversaire du partenariat avec ${a.sponsor.entreprise} cette semaine`}
-                    {a.type === 'contrepartie_retard' && `${a.nb} contrepartie${a.nb > 1 ? 's' : ''} en retard — ${a.sponsor.entreprise}`}
-                    {a.type === 'demande_renouvellement' && `↻ ${a.sponsor.entreprise} a demandé un renouvellement`}
-                  </p>
-                ))}
-              </div>
-            </Message>
-          )}
-
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 340px', gap: '20px', alignItems: 'start' }}>
-
-            {/* Colonne gauche : niveaux + derniers sponsors */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-
-              {niveaux.length > 0 && (
-                <div style={st.card}>
-                  <Etiquette as="p" style={{ marginBottom: '14px' }}>Répartition par niveau</Etiquette>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {niveaux.map(n => {
-                      const sponsorsNiveau = sponsors.filter(s => s.niveau_id === n.id)
-                      const montant = sponsorsNiveau.reduce((s, sp) => s + (Number(sp.montant_contrat) || 0), 0)
-                      const encaisseNiveau = sponsorsNiveau.reduce((s, sp) => s + getMontantRecu(sp), 0)
-                      return (
-                        <div key={n.id} style={{ padding: '12px 16px 12px 19px', borderRadius: '6px', background: st.bgRaised, boxShadow: `inset ${forme.lisere} 0 0 ${n.couleur}` }}>
-                          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '6px' }}>
-                            <span style={{ color: st.text, fontWeight: 700, fontSize: '15px' }}>{n.nom}</span>
-                            <span style={styleMontant(colors, 20)}>{montant.toLocaleString('fr-FR')} €</span>
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '13px', color: st.textDim }}>
-                            <span>{sponsorsNiveau.length} sponsor{sponsorsNiveau.length > 1 ? 's' : ''}</span>
-                            <span>{encaisseNiveau.toLocaleString('fr-FR')} € encaissé</span>
-                          </div>
-                          <Barre part={montant > 0 ? encaisseNiveau / montant * 100 : 0} couleur={n.couleur} />
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div style={st.card}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                  <Etiquette as="p">Derniers sponsors</Etiquette>
-                  <button type="button" onClick={() => setVue('sponsors')} style={{ color: st.text, background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '3px' }}>Voir tous</button>
-                </div>
-                {sponsors.length === 0 ? (
-                  <p style={{ color: st.textDim, fontSize: '14px', margin: 0 }}>Aucun sponsor pour l'instant.</p>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {[...sponsors].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 5).map(s => (
-                      <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '6px', background: st.bgRaised }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <p style={{ margin: 0, fontWeight: 600, fontSize: '15px' }}>{s.entreprise}</p>
-                          {s.niveaux_partenariat?.nom && <p style={{ margin: '2px 0 0', fontSize: '13px', color: st.textDim }}>{s.niveaux_partenariat.nom}</p>}
-                        </div>
-                        <span style={{ ...styleMontant(colors, 18), flexShrink: 0 }}>{getMontantRecu(s).toLocaleString('fr-FR')} €</span>
-                        <StatutBadge statut={getStatutPaiement(s)} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Colonne droite : objectif + actions rapides */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-
-              <div style={st.card}>
-                <Etiquette as="p" style={{ marginBottom: '14px' }}>Objectif saison</Etiquette>
-                <Jauge hauteur={10} pourcentages legende={false}
-                  segments={[{ libelle: 'Encaissé', valeur: Math.min(encaisse, budgetTotal), couleur: colors.accent.success }, { libelle: 'Restant', valeur: Math.max(0, budgetTotal - encaisse), couleur: colors.border.default }]} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '10px' }}>
-                  <span style={{ color: st.textDim, fontSize: '14px' }}>{encaisse.toLocaleString('fr-FR')} € / {budgetTotal.toLocaleString('fr-FR')} €</span>
-                  <span style={styleMontant(colors, 20)}>{budgetTotal > 0 ? Math.round(encaisse / budgetTotal * 100) : 0} %</span>
-                </div>
-                <p style={{ color: st.textDim, fontSize: '13px', marginTop: '10px', marginBottom: 0 }}>{restant.toLocaleString('fr-FR')} € restant à encaisser</p>
-              </div>
-
-              <div style={st.card}>
-                <Etiquette as="p" style={{ marginBottom: '14px' }}>Actions rapides</Etiquette>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {[
-                    !readOnly && !isMobile && { label: 'Ajouter un sponsor', action: () => setModalSponsor('new') },
-                    !readOnly && { label: 'Gérer les niveaux', action: () => setVue('niveaux') },
-                    { label: 'Relancer les sponsors', action: relancerSponsors },
-                    { label: 'Exporter le rapport', action: exporterRapport },
-                  ].filter(Boolean).map(a => (
-                    <button key={a.label} type="button" onClick={a.action} className={CLASSE_BOUTON_SECONDAIRE}
-                      style={{ ...styleBoutonSecondaire(colors), justifyContent: 'flex-start', width: '100%' }}>
-                      {a.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <AccueilSponsorsOrdinateur
+          clubId={clubId} sponsors={sponsors} niveaux={niveaux} prospects={prospects} prospectsVisibles={droitsProspects.lecture === true}
+          alertes={alerts} budgetTotal={budgetTotal} encaisse={encaisse} getRecu={getMontantRecu} readOnly={readOnly}
+          onOuvrirSponsor={(sp) => { setFicheId(sp.id); setVue('sponsors') }} onPaiement={setModalPaiement}
+          onOuvrirProspect={(p) => { setVue('prospects'); ouvrirProspect(p) }} onVoirStats={() => setVue('stats')}
+          onRelancer={relancerSponsors} onExporter={exporterRapport} />
       )}
 
       {vue === 'prospects' && (
@@ -1785,41 +1499,7 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
           ) : isMobile ? (
             <ListeProspectsMobile prospects={prospects} statuts={STATUTS_PROSPECT} onOuvrir={ouvrirProspect} />
           ) : (
-            <div style={{ display: 'flex', gap: '12px', overflowX: 'auto', paddingBottom: '8px' }}>
-              {STATUTS_PROSPECT.map(statutInfo => {
-                const prospectsColonne = prospects.filter(p => p.statut === statutInfo.val)
-                const totalColonne = prospectsColonne.reduce((s, p) => s + (Number(p.montant_potentiel) || 0), 0)
-                return (
-                  <div key={statutInfo.val} style={{ flex: '0 0 260px', width: '260px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', marginBottom: '8px' }}>
-                      <span style={{ color: st.text, fontWeight: 600, fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.08em', boxShadow: `inset 0 -2px 0 ${statutInfo.couleur}`, paddingBottom: '2px' }}>{statutInfo.label}</span>
-                      <span style={{ color: st.textFaint, fontSize: '11px' }}>{prospectsColonne.length}</span>
-                    </div>
-                    {totalColonne > 0 && (
-                      <p style={{ margin: '0 0 8px', padding: '0 10px', color: st.textFaint, fontSize: '11px' }}>{totalColonne.toLocaleString('fr-FR')} € potentiel</p>
-                    )}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {prospectsColonne.map(p => (
-                        <div key={p.id} onClick={() => ouvrirProspect(p)}
-                          style={{ ...st.card, padding: '12px 14px', cursor: 'pointer', borderTop: `3px solid ${statutInfo.couleur}` }}>
-                          <p style={{ margin: '0 0 4px', fontWeight: 700, fontSize: '13px' }}>{p.nom_entreprise}</p>
-                          {p.secteur && <p style={{ margin: '0 0 6px', color: st.textFaint, fontSize: '11px' }}>{p.secteur}</p>}
-                          {p.montant_potentiel != null && (
-                            <p style={{ margin: '0 0 4px', color: st.text, fontSize: '14px', fontWeight: 700 }}>{Number(p.montant_potentiel).toLocaleString('fr-FR')} €</p>
-                          )}
-                          <p style={{ margin: 0, color: st.textFaint, fontSize: '11px' }}>{p.probabilite}% de probabilité</p>
-                          {p.prochaine_action && (
-                            <p style={{ margin: '6px 0 0', color: st.textDim, fontSize: '11px', borderTop: `1px solid ${st.border}`, paddingTop: '6px' }}>
-                              → {p.prochaine_action}{p.date_relance ? ` (${new Date(p.date_relance).toLocaleDateString('fr-FR')})` : ''}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+            <ColonnesProspectsOrdinateur prospects={prospects} statuts={STATUTS_PROSPECT} onOuvrir={ouvrirProspect} />
           )}
         </div>
       )}
@@ -1841,53 +1521,30 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
           blocChiffres={<ChiffresClub sponsorId={fiche.id} peutExporter={!readOnly} />} />
       })()}
 
-      {vue === 'sponsors' && !isMobile && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '1.25rem' }}>
-            {!readOnly && !isMobile ? (
-              <button onClick={() => setModalSponsor('new')} style={st.btnSolid(accentColor)}>+ Nouveau sponsor</button>
-            ) : <span />}
-            {sponsors.length > 0 && (
-              <select style={{ ...st.input, width: 'auto' }} value={triSponsors} onChange={e => setTriSponsors(e.target.value)}>
-                <option value="defaut">Trier / filtrer</option>
-                <option value="date_fin">Date de fin de contrat</option>
-                <option value="montant">Sponsor le plus élevé</option>
-                <option value="impayes">Impayés</option>
-              </select>
+      {vue === 'sponsors' && !isMobile && (() => {
+        const fiche = ficheId ? sponsors.find(x => x.id === ficheId) : null
+        return (
+          <div style={{ display: 'grid', gridTemplateColumns: fiche ? 'minmax(0, 1fr) 440px' : 'minmax(0, 1fr)', gap: '20px', alignItems: 'start' }}>
+            <ListeSponsorsOrdinateur sponsors={sponsors} saison={saisonActive} getRecu={getMontantRecu} getStatut={getStatutPaiement}
+              ficheId={ficheId} onOuvrir={(sp) => setFicheId(sp.id === ficheId ? null : sp.id)}
+              tri={triSponsors} onTri={setTriSponsors} etroit={!!fiche} />
+            {fiche && (
+              <div style={{ ...st.card, position: 'sticky', top: '12px', maxHeight: 'calc(100vh - 24px)', overflowY: 'auto' }}>
+                <FicheSponsorMobile key={fiche.id} variante="panneau" sponsor={fiche} recu={getMontantRecu(fiche)} readOnly={readOnly}
+                  roleLabel={fiche.role ? ROLE_LABEL(fiche.role) : null} contactRoleLabel={CONTACT_ROLE_LABEL(fiche.contact_role)}
+                  onRetour={() => setFicheId(null)} onModifier={setModalSponsor} onSupprimer={supprimerSponsor}
+                  onPaiement={setModalPaiement} onLien={copierLienPartenaire} onRenouveler={proposerRenouvellement}
+                  onToggleContrepartie={toggleStatutContrepartie}
+                  onEcheance={(sp, item, val) => majContrepartieSuivi(sp, item.id, { echeance: val || null })}
+                  onPreuve={uploaderPreuveContrepartie}
+                  blocEspaceSponsor={!readOnly && etatsAcces[fiche.id] ? <BlocEspaceSponsor sponsor={fiche} acces={etatsAcces[fiche.id]} clubNom={clubNom} onChange={chargerAccesSponsors} /> : null}
+                  blocOffreQr={!readOnly && offresQr[fiche.id] ? <OffreQrClub offre={offresQr[fiche.id]} onChange={chargerOffresQr} /> : null}
+                  blocChiffres={<ChiffresClub sponsorId={fiche.id} peutExporter={!readOnly} />} />
+              </div>
             )}
           </div>
-          {sponsors.length === 0 ? (
-            <div style={{ ...st.card, textAlign: 'center', padding: '3rem', color: st.textFaint }}>
-              Aucun sponsor pour la saison {saisonActive}. Clique sur {isMobile ? 'le bouton +' : '"+ Nouveau sponsor"'} pour commencer.
-            </div>
-          ) : sponsorsAffiches.length === 0 ? (
-            <div style={{ ...st.card, textAlign: 'center', padding: '3rem', color: st.textFaint }}>
-              Aucun sponsor impayé — tout est à jour
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {sponsorsAffiches.map(s => (
-                <SponsorCard key={s.id} sponsor={s}
-                  onEdit={setModalSponsor}
-                  onDelete={supprimerSponsor}
-                  onAjouterPaiement={setModalPaiement}
-                  onToggleStatutContrepartie={toggleStatutContrepartie}
-                  onEcheanceContrepartie={(sp, item, val) => majContrepartieSuivi(sp, item.id, { echeance: val || null })}
-                  onUploadPreuve={uploaderPreuveContrepartie}
-                  onRenouveler={proposerRenouvellement}
-                  onCopierLien={copierLienPartenaire}
-                  acces={etatsAcces[s.id]}
-                  clubNom={clubNom}
-                  onChangeAcces={chargerAccesSponsors}
-                  offreQr={offresQr[s.id]}
-                  onChangeOffreQr={chargerOffresQr}
-                  readOnly={readOnly}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+        )
+      })()}
 
       {vue === 'contreparties' && (() => {
         const lignes = sponsors.flatMap(s => (s.contreparties_suivi || []).map(item => ({ sponsor: s, item })))
