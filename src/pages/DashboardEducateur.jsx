@@ -2879,6 +2879,13 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     urlBanniere(cheminBanniereEquipe).then(u => { if (!annule) setBanniereUrl(u) })
     return () => { annule = true }
   }, [cheminBanniereEquipe])
+  // Onglets de « Mon équipe » (Effectif, Stats, Santé, Historique) : sous la bannière sur Effectif, en haut de page sur les autres.
+  const ongletsEquipe = () => (
+    <SousOngletsBar
+      items={[{ key: 'equipe', label: t('equipe_effectif', lang) }, { key: 'stats', label: ongletsStatsOk.length > 1 ? t('nav_stats', lang) : t('stats_tab_presences', lang) }, { key: 'sante', label: t('nav_sante', lang), badge: nbReprises }, { key: 'historique', label: 'Historique' }].filter(it => canView(it.key))}
+      activeSection={activeSection} setActiveSection={setActiveSection}
+    />
+  )
   // Bannière des autres rubriques : photo fixe par rubrique (public/images/bannieres/<cle>.jpg),
   // titre superposé comme sur Mon équipe, aux couleurs du club, sans bouton de personnalisation.
   const banniereRubrique = (cle, titre, style) => (
@@ -7475,12 +7482,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
         {activeSection === 'mes_outils' && outils.actif && <MesOutils role="educateur" outils={outils} userId={userId} nomClub={clubAffiliation?.statut === 'accepte' ? (clubAffiliation.club?.club || '') : ''} />}
 
-        {['equipe', 'stats', 'sante', 'historique'].includes(activeSection) && (
-          <SousOngletsBar
-            items={[{ key: 'equipe', label: t('equipe_effectif', lang) }, { key: 'stats', label: ongletsStatsOk.length > 1 ? t('nav_stats', lang) : t('stats_tab_presences', lang) }, { key: 'sante', label: t('nav_sante', lang), badge: nbReprises }, { key: 'historique', label: 'Historique' }].filter(it => canView(it.key))}
-            activeSection={activeSection} setActiveSection={setActiveSection}
-          />
-        )}
+        {['stats', 'sante', 'historique'].includes(activeSection) && ongletsEquipe()}
 
         {/* ===== MON ÉQUIPE ===== */}
         {activeSection === 'equipe' && (
@@ -7493,6 +7495,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               photoUrl={banniereUrl}
               onPersonnaliser={!permissions && canEdit('effectif') && cheminBanniereEquipe ? () => setBanniereEditeurOuvert(true) : undefined}
             />
+            {ongletsEquipe()}
             {banniereEditeurOuvert && cheminBanniereEquipe && (
               <Suspense fallback={null}>
                 <BanniereEquipeEditeur
