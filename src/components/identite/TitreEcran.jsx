@@ -12,9 +12,9 @@ export default function TitreEcran({ titre, sousTitre, surTitre, actions, as: Ba
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px 16px', flexWrap: 'wrap' }}>
         <div style={{ minWidth: 0 }}>
           {surTitre && <Etiquette as="p" style={{ marginBottom: '6px' }}>{surTitre}</Etiquette>}
-          <Balise style={styleTitreEcran(colors)}>{titre}</Balise>
+          {titre && <Balise style={styleTitreEcran(colors)}>{titre}</Balise>}
           {sousTitre && (
-            <p style={{ fontFamily: police.texte, fontSize: '14px', lineHeight: 1.45, color: colors.text.secondary, margin: '6px 0 0' }}>{sousTitre}</p>
+            <p style={{ fontFamily: police.texte, fontSize: '14px', lineHeight: 1.45, color: colors.text.secondary, margin: titre ? '6px 0 0' : 0 }}>{sousTitre}</p>
           )}
         </div>
         {actions && <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>{actions}</div>}

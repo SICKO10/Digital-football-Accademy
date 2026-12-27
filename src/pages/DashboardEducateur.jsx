@@ -38,6 +38,7 @@ import { PRINCIPES_OFFENSIFS, PRINCIPES_DEFENSIFS } from '../constants/principes
 const AnalyseVideo = lazy(() => import('../components/AnalyseVideo'))
 const Tactipad = lazy(() => import('../components/Tactipad'))
 const StagesModule = lazy(() => import('../components/stages/StagesModule'))
+const BanniereEquipeEditeur = lazy(() => import('../components/identite/BanniereEquipeEditeur'))
 const RapportMatch = lazy(() => import('../components/RapportMatch'))
 const GestionPrepPhysique = lazy(() => import('../components/prepphysique/GestionPrepPhysique'))
 const SanteEquipe = lazy(() => import('../components/SanteEquipe'))
@@ -107,13 +108,15 @@ import { chargerRessentiRpe, resumeDemande } from '../lib/ressentiRpe'
 import { colors, alpha, police, forme } from '../tokens'
 import { construireSt } from '../lib/useStFinance'
 import { useColors } from '../lib/theme'
-import { TitreEcran, Etiquette, CarteChiffre, Jauge, Icone, EtiquetteStatut } from '../components/identite'
+import { TitreEcran, BanniereEcran, Etiquette, CarteChiffre, Jauge, Icone, EtiquetteStatut } from '../components/identite'
 import ChampsFicheClub from '../components/fiches/ChampsFicheClub'
 import { jourMatchAuto } from '../lib/jourMatchFiche'
+import EcussonClub from '../components/EcussonClub'
 import { styleTitreEcran, styleCarte, styleCarteLiseree, styleEtiquette, styleChiffreHeros, styleBoutonPrincipal, styleBoutonSecondaire, styleChamp, styleTableau, styleLigneCraie, couleurCraie, couleurClub, texteSur, CLASSE_BOUTON, CLASSE_BOUTON_SECONDAIRE, CLASSE_CHAMP, CLASSE_CLIQUABLE } from '../lib/identite'
 import { Plus, FileText, Link as LienIcone, CircleCheck, TriangleAlert, MapPin, Users, Target, CalendarDays, Clock, Save, ClipboardList, Star, X, IdCard, Activity, CircleX, Bandage, Thermometer, Goal, ShieldCheck, Timer, Medal, Pencil, FolderOpen, Trophy, Inbox, Camera, Landmark, Bot, Sparkles, Trash2, Printer, Folder, Video, Palette, Library, GraduationCap, CircleAlert, ChevronUp, ChevronDown, Check, Square, Lock, Download, Rocket, ChartColumn, Eye, ScanLine, Ellipsis, EllipsisVertical, ExternalLink, Package, ArrowRight, ChevronLeft, ChevronRight, Copy, Search, Zap, Megaphone, Mail, BadgeCheck, Send, Globe, MessageSquare, Mic, CreditCard, Smartphone, Paperclip, Share2 } from 'lucide-react'
 import { useDonnerCouleurClub } from '../lib/clubTheme'
 import { ThemeToggleButton } from '../lib/ThemeProvider'
+import { cheminBanniere, urlBanniere } from '../lib/banniereEquipe'
 import { resultatMatch, estCoupe } from '../lib/resultatMatch'
 import { champsCoupeAEnregistrer, estMatchCoupe, parcoursCoupes } from '../lib/coupes'
 import ParcoursCoupe from '../components/joueur/ParcoursCoupe'
@@ -2860,6 +2863,22 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   })
   const equipeActive = mesEquipes.find(e => e.id === equipeActiveId) || mesEquipes[0] || null
   const effectifFiche = { joueursActifs: joueurs, equipeActiveId: equipeActive?.id || null, lireEffectif: lireEffectifEquipe }
+  // Bannière photo de « Mon équipe » : une photo par équipe du club, ou par éducateur sans club.
+  // Pas de photo enregistrée = photo générique. Le compte délégué (permissions) la voit mais ne la modifie pas.
+  const cheminBanniereEquipe = cheminBanniere({
+    equipeId: equipeActive?.id,
+    educateurId: !equipeActive && clubAffiliation?.statut !== 'accepte' ? userId : null,
+  })
+  const [banniereUrl, setBanniereUrl] = useState(null)
+  const [banniereEditeurOuvert, setBanniereEditeurOuvert] = useState(false)
+  const chargerBanniere = (forcer = false) => urlBanniere(cheminBanniereEquipe, { forcer }).then(setBanniereUrl)
+  useEffect(() => {
+    let annule = false
+    setBanniereUrl(null)
+    if (!cheminBanniereEquipe) return undefined
+    urlBanniere(cheminBanniereEquipe).then(u => { if (!annule) setBanniereUrl(u) })
+    return () => { annule = true }
+  }, [cheminBanniereEquipe])
   const changerEquipe = (equipe) => {
     setEquipeActiveId(equipe.id)
     try { localStorage.setItem('equipe_active_id', equipe.id) } catch { /* ignore */ }
@@ -7454,6 +7473,30 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         {/* ===== MON ÉQUIPE ===== */}
         {activeSection === 'equipe' && (
           <>
+            <BanniereEcran
+              titre={t('equipe_titre', lang)}
+              sousTitre={[equipeActive ? `${labelCategorie(equipeActive.nom)} ${equipeActive.equipe || ''}`.trim() : null, clubAffiliation?.club?.club || profil?.club].filter(Boolean).join(' – ')}
+              ecusson={<EcussonClub nom={clubAffiliation?.club?.club || profil?.club} logo={clubAffiliation?.statut === 'accepte' ? clubAffiliation.club?.avatar_url || null : null} taille={isMobile ? 56 : 76} />}
+              couleur={clubAffiliation?.statut === 'accepte' ? clubAffiliation.club?.couleur_principale : null}
+              photoUrl={banniereUrl}
+              onPersonnaliser={!permissions && canEdit('effectif') && cheminBanniereEquipe ? () => setBanniereEditeurOuvert(true) : undefined}
+            />
+            {banniereEditeurOuvert && cheminBanniereEquipe && (
+              <Suspense fallback={null}>
+                <BanniereEquipeEditeur
+                  chemin={cheminBanniereEquipe}
+                  photoActuelle={banniereUrl}
+                  apercu={{
+                    titre: t('equipe_titre', lang),
+                    sousTitre: [equipeActive ? `${labelCategorie(equipeActive.nom)} ${equipeActive.equipe || ''}`.trim() : null, clubAffiliation?.club?.club || profil?.club].filter(Boolean).join(' – '),
+                    ecusson: <EcussonClub nom={clubAffiliation?.club?.club || profil?.club} logo={clubAffiliation?.statut === 'accepte' ? clubAffiliation.club?.avatar_url || null : null} taille={56} />,
+                    couleur: clubAffiliation?.statut === 'accepte' ? clubAffiliation.club?.couleur_principale : null,
+                  }}
+                  onFermer={() => setBanniereEditeurOuvert(false)}
+                  onChange={() => chargerBanniere(true)}
+                />
+              </Suspense>
+            )}
             {/* Catégorie/équipe gérée : obligatoire et non dismissable tant qu'aucune
                 équipe n'est accordée (mesEquipes vide : les nouveaux joueurs
                 n'auraient nulle part où s'auto-rattacher), ou ouverte
@@ -7508,7 +7551,6 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '22px' }}>
                   <TitreEcran
                     style={{ marginBottom: 0 }}
-                    titre={t('equipe_titre', lang)}
                     sousTitre={`${joueurs.length} ${t('equipe_joueurs', lang)} ${t('equipe_dans_effectif', lang)}${equipeActive ? ` · ${labelCategorie(equipeActive.nom)} ${equipeActive.equipe || ''}` : ''}`}
                     actions={canEdit('effectif') && (
                       <>
