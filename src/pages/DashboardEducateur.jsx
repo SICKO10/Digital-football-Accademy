@@ -17,7 +17,7 @@ import { supabase, signOutSafe, avecRetrySession } from '../supabase'
 import Avatar from '../components/Avatar'
 import FicheBMFContenu from '../components/fiches/FicheBMFContenu'
 import FicheClubEquipe from '../components/fiches/FicheClubEquipe'
-import { aJoue } from '../lib/participation'
+import { aJoue, cleanSheetEffectif } from '../lib/participation'
 import { TutorielEquipe, TutorielPlanning, TutorielSeance, TutorielCompetition, TutorielResultats } from '../components/tutoriels/TutorielsEducateur'
 import { tutorielDejaVu, marquerTutorielVu, useTutorielsVus } from '../lib/tutoriels'
 import BoutonTutoriel from '../components/tutoriels/BoutonTutoriel'
@@ -5457,7 +5457,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         tab_eux: estCoupe(matchSnapshot.competition) && scoreSnapshot.tab_eux !== '' ? parseInt(scoreSnapshot.tab_eux) : null,
         buts_detail: butsDetailSnapshot,
       }).eq('id', matchId),
-      sauvegarderStatsMatch(matchId).catch(e => console.error('Erreur sauvegarde stats match:', e)), // upsert stats_match + recharge matchs
+      sauvegarderStatsMatch(matchId, scoreSnapshot.score_eux).catch(e => console.error('Erreur sauvegarde stats match:', e)), // upsert stats_match + recharge matchs
     ])
     setSavingMatchJoue(false)
     if (error) {
@@ -5569,8 +5569,12 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     if (profils.length) await supabase.from('profil_recrutement').upsert(profils, { onConflict: 'joueur_id' })
   }
 
-  const sauvegarderStatsMatch = async (matchId) => {
+  // scoreEuxSaisi : score adverse tapé dans la fenêtre « match joué », pas
+  // encore relu en base ; sinon on prend celui du match déjà enregistré.
+  const sauvegarderStatsMatch = async (matchId, scoreEuxSaisi) => {
     const entries = Object.entries(statsMatch[matchId] || {})
+    const matchInfo = matchs.find(m => m.id === matchId)
+    const scoreEux = scoreEuxSaisi !== undefined ? scoreEuxSaisi : matchInfo?.score_eux
     // Un seul upsert groupé pour tous les joueurs (clé match_id+joueur_id) :
     // une requête par joueur en parallèle saturait la base de l'offre
     // gratuite (statement timeout, nov. 2026).
@@ -5578,8 +5582,22 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       match_id: matchId, joueur_id: joueurId, educateur_id: userId,
       minutes: s.minutes || 0, buts: s.buts || 0, passes_dec: s.passes_dec || 0,
       a_participe: aJoue(s),
-      clean_sheet: s.clean_sheet || false, carton_jaune: s.carton_jaune || false, carton_rouge: s.carton_rouge || false
+      clean_sheet: cleanSheetEffectif(s, scoreEux), carton_jaune: s.carton_jaune || false, carton_rouge: s.carton_rouge || false
     }))
+    // Joueurs déjà enregistrés mais pas retouchés : leur clean sheet suit
+    // aussi le score (ex. score corrigé de 1-0 à 1-1 après coup).
+    const touches = new Set(entries.map(([id]) => id))
+    for (const st of matchInfo?.stats_match || []) {
+      if (touches.has(st.joueur_id)) continue
+      const cs = cleanSheetEffectif(st, scoreEux)
+      if (cs !== !!st.clean_sheet) {
+        lignes.push({
+          match_id: matchId, joueur_id: st.joueur_id, educateur_id: userId,
+          minutes: st.minutes || 0, buts: st.buts || 0, passes_dec: st.passes_dec || 0,
+          a_participe: aJoue(st), clean_sheet: cs, carton_jaune: st.carton_jaune || false, carton_rouge: st.carton_rouge || false,
+        })
+      }
+    }
     const { error: erreurStats } = lignes.length
       ? await supabase.from('stats_match').upsert(lignes, { onConflict: 'match_id,joueur_id' })
       : { error: null }
@@ -5587,7 +5605,6 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       console.error('Erreur sauvegarde stats match:', erreurStats.message)
       alert(`Erreur lors de l'enregistrement des stats de ${lignes.length} joueur${lignes.length > 1 ? 's' : ''} :\n${erreurStats.message}`)
     }
-    const matchInfo = matchs.find(m => m.id === matchId)
     if (matchInfo) {
       await remonterStatsVersJoueurs(matchInfo, statsMatch[matchId]).catch(e => console.error('Erreur remontée stats joueur:', e))
     }
@@ -5930,7 +5947,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
           match_id: matchInserted.id, joueur_id: joueurId, educateur_id: userId,
           minutes: s.minutes || 0, buts: s.buts || 0, passes_dec: s.passes_dec || 0,
           a_participe: aJoue(s),
-          clean_sheet: s.clean_sheet || false, carton_jaune: s.carton_jaune || false, carton_rouge: s.carton_rouge || false
+          clean_sheet: cleanSheetEffectif(s, scannerMatchData.score_eux), carton_jaune: s.carton_jaune || false, carton_rouge: s.carton_rouge || false
         }, { onConflict: 'match_id,joueur_id' })
       }
     }
@@ -9269,8 +9286,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                                     <input className={CLASSE_CHAMP} type="number" placeholder="PD" min="0" value={val('passes_dec')}
                                       onChange={e => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || existingStat), passes_dec: parseInt(e.target.value) || 0 } } }))}
                                       style={{ ...stK.input, padding: '8px', fontSize: '15px', textAlign: 'center' }} />
-                                    <input className={CLASSE_CHAMP} type="number" placeholder="CS" min="0" max="1" value={val('clean_sheet') ? 1 : ''}
-                                      onChange={e => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || existingStat), clean_sheet: parseInt(e.target.value) > 0 } } }))}
+                                    <input className={CLASSE_CHAMP} type="number" placeholder="CS" min="0" max="1" title="Rempli tout seul : 1 si l'équipe n'a encaissé aucun but et que le joueur a participé. Modifiable."
+                                      value={cleanSheetEffectif({ minutes: val('minutes'), a_participe: val('a_participe') === true, clean_sheet: val('clean_sheet'), cs_manuel: s.cs_manuel }, m.score_eux) ? 1 : (aJoue({ minutes: val('minutes'), a_participe: val('a_participe') === true }) ? 0 : '')}
+                                      onChange={e => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || existingStat), clean_sheet: parseInt(e.target.value) > 0, cs_manuel: true } } }))}
                                       style={{ ...stK.input, padding: '8px', fontSize: '15px', textAlign: 'center' }} />
                                     <button type="button" aria-pressed={!!val('carton_jaune')} aria-label={t('comp_carton_jaune', lang)} title={t('comp_carton_jaune', lang)} style={{ cursor: 'pointer', display: 'inline-block', width: '14px', height: '18px', padding: 0, border: 'none', borderRadius: '2px', background: colors.accent.amber, opacity: val('carton_jaune') ? 1 : 0.25 }}
                             onClick={() => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || existingStat), carton_jaune: !val('carton_jaune') } } }))} />
@@ -9869,8 +9887,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                           <input className={CLASSE_CHAMP} type="number" placeholder="PD" min="0" value={val('passes_dec')}
                             onChange={e => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || {}), passes_dec: parseInt(e.target.value) || 0 } } }))}
                             style={{ ...stK.input, padding: '8px', fontSize: '15px', textAlign: 'center' }} />
-                          <input className={CLASSE_CHAMP} type="number" placeholder="CS" min="0" max="1" value={val('clean_sheet') ? 1 : ''}
-                            onChange={e => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || {}), clean_sheet: parseInt(e.target.value) > 0 } } }))}
+                          <input className={CLASSE_CHAMP} type="number" placeholder="CS" min="0" max="1" title="Rempli tout seul : 1 si l'équipe n'a encaissé aucun but et que le joueur a participé. Modifiable."
+                            value={cleanSheetEffectif(s, scoreJoueForm.score_eux) ? 1 : (aJoue(s) ? 0 : '')}
+                            onChange={e => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || {}), clean_sheet: parseInt(e.target.value) > 0, cs_manuel: true } } }))}
                             style={{ ...stK.input, padding: '8px', fontSize: '15px', textAlign: 'center', background: detected ? colors.background.surface : colors.background.sunken }} />
                           <button type="button" aria-pressed={!!val('carton_jaune')} aria-label={t('comp_carton_jaune', lang)} title={t('comp_carton_jaune', lang)} style={{ cursor: 'pointer', display: 'inline-block', width: '14px', height: '18px', padding: 0, border: 'none', borderRadius: '2px', background: colors.accent.amber, opacity: val('carton_jaune') ? 1 : 0.25 }}
                             onClick={() => setStatsMatch(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [j.id]: { ...(prev[key]?.[j.id] || {}), carton_jaune: !val('carton_jaune') } } }))} />
@@ -13830,8 +13849,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                           <input type="number" min="0" value={s.passes_dec ?? ''} placeholder="—"
                             onChange={e => setS('passes_dec', parseInt(e.target.value) || 0)}
                             className={CLASSE_CHAMP} style={{ ...st.input, padding: '4px 6px', fontSize: '12px', textAlign: 'center' }} />
-                          <input type="number" min="0" max="1" value={s.clean_sheet ? 1 : ''} placeholder="—"
-                            onChange={e => setS('clean_sheet', parseInt(e.target.value) > 0)}
+                          <input type="number" min="0" max="1" placeholder="—" title="Rempli tout seul : 1 si l'équipe n'a encaissé aucun but et que le joueur a participé. Modifiable."
+                            value={cleanSheetEffectif(s, scannerMatchData.score_eux) ? 1 : (aJoue(s) ? 0 : '')}
+                            onChange={e => { setS('clean_sheet', parseInt(e.target.value) > 0); setS('cs_manuel', true) }}
                             className={CLASSE_CHAMP} style={{ ...st.input, padding: '4px 6px', fontSize: '12px', textAlign: 'center', background: detected ? colors.background.surface : colors.background.sunken }} />
                           <button type="button" aria-pressed={!!s.carton_jaune} aria-label="Carton jaune" onClick={() => setS('carton_jaune', !s.carton_jaune)} style={{ justifySelf: 'center', alignSelf: 'center', cursor: 'pointer', width: '14px', height: '18px', padding: 0, border: 'none', borderRadius: '2px', background: colors.accent.amber, opacity: s.carton_jaune ? 1 : 0.25 }} />
                           <button type="button" aria-pressed={!!s.carton_rouge} aria-label="Carton rouge" onClick={() => setS('carton_rouge', !s.carton_rouge)} style={{ justifySelf: 'center', alignSelf: 'center', cursor: 'pointer', width: '14px', height: '18px', padding: 0, border: 'none', borderRadius: '2px', background: colors.accent.red, opacity: s.carton_rouge ? 1 : 0.25 }} />
