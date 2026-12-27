@@ -4,6 +4,7 @@ import { t } from '../../lib/translations'
 import { useStPalette as useSt } from '../../lib/useStFinance'
 import { TitreEcran, Etiquette, Icone } from '../identite'
 import { CLASSE_BOUTON_SECONDAIRE, CLASSE_CHAMP } from '../../lib/identite'
+import ChargeTravailEquipe from './ChargeTravailEquipe'
 
 import { Star, Check, X, ArrowLeft, Lock } from 'lucide-react'
 
@@ -278,7 +279,7 @@ function NavBarVues({ vue, programmeTitre, onBack, onSuivi, onStats, onClassemen
   )
 }
 
-export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveId, equipeUnique = true, readOnly = false, isMobile = false, lang = 'fr' }) {
+export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveId, equipeUnique = true, equipeActiveNom = null, chargeAcces = false, readOnly = false, isMobile = false, lang = 'fr' }) {
   const st = useSt()
   const [vue, setVue] = useState('programmes')
   const [programmes, setProgrammes] = useState([])
@@ -589,6 +590,9 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
       <TitreEcran titre={t('phys_titre', lang)} sousTitre={t('phys_programmes_joueurs', lang)} actions={(
         <>
           <button onClick={ouvrirTests} style={{ padding: '10px 20px', background: st.card2, border: `1px solid ${st.border}`, borderRadius: 6, color: st.text, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>Tests physiques</button>
+          {chargeAcces && !readOnly && (
+            <button onClick={() => setVue('charge')} style={{ padding: '10px 20px', background: st.card2, border: `1px solid ${st.border}`, borderRadius: 6, color: st.text, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>{t('charge_bouton', lang)}</button>
+          )}
           {!readOnly && (
             <>
               <label style={{
@@ -738,6 +742,10 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
   )
 
   // VUE TESTS PHYSIQUES — autonome, pas liée à un programme
+  if (vue === 'charge') return (
+    <ChargeTravailEquipe equipeId={equipeActiveId} equipeNom={equipeActiveNom} educateurId={educateurId} isMobile={isMobile} lang={lang} onRetour={() => setVue('programmes')} />
+  )
+
   if (vue === 'tests') return (
     <div style={{ padding: 16 }}>
       <TitreEcran titre="Tests physiques" actions={(

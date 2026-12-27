@@ -14,7 +14,7 @@ export const chargerDonneesParcours = async (educateurId) => {
     fetchToutesLignes(() => supabase.from('matchs_equipe').select('id, date, club_categorie_id, score_nous, score_eux, tab_nous, tab_eux, competition, buts_detail').eq('educateur_id', educateurId).order('id')),
     fetchToutesLignes(() => supabase.from('entrainements').select('id, date, club_categorie_id, presences_entrainement(statut, present)').eq('educateur_id', educateurId).order('id')),
     fetchToutesLignes(() => supabase.from('equipe_joueurs').select('id, club_categorie_id').eq('educateur_id', educateurId).order('id')),
-    fetchToutesLignes(() => supabase.from('seances_notes_demandes').select('id, date_seance, club_categorie_id').eq('educateur_id', educateurId).order('id')),
+    fetchToutesLignes(() => supabase.from('seances_notes_demandes').select('id, date_seance, club_categorie_id').eq('educateur_id', educateurId).is('match_id', null).order('id')),
   ])
   if (m.error || e.error || ej.error || dem.error) return null
   const demandeIds = dem.data.map(d => d.id)

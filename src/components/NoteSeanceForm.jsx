@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../supabase'
 import { useColors } from '../lib/theme'
 import { zoneRpe } from '../lib/rpe'
+import { t } from '../lib/translations'
 import { IconStar } from './icones'
 
 function StarPicker({ value, onChange, label, colors }) {
@@ -24,12 +25,12 @@ function StarPicker({ value, onChange, label, colors }) {
 // Échelle RPE 0 → 10 (cf. lib/rpe) : un bouton par note, coloré selon sa
 // zone, et la description de la zone choisie juste en dessous pour que le
 // joueur sache ce que représente sa note.
-function RpePicker({ value, onChange, colors }) {
+function RpePicker({ value, onChange, colors, question }) {
   const zone = zoneRpe(value)
   return (
     <div style={{ marginBottom: '16px' }}>
       <div style={{ color: colors.text.primary, fontSize: '13px', fontWeight: 700, marginBottom: '2px' }}>RPE · effort perçu</div>
-      <div style={{ color: colors.text.faint, fontSize: '11px', marginBottom: '10px', lineHeight: 1.4 }}>À quel point la séance t'a semblé difficile ? Fatigue musculaire, souffle et stress mental. Idéalement 30 minutes après la séance.</div>
+      <div style={{ color: colors.text.faint, fontSize: '11px', marginBottom: '10px', lineHeight: 1.4 }}>{question}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(11, minmax(0, 1fr))', gap: '4px' }}>
         {Array.from({ length: 11 }, (_, n) => {
           const c = colors.accent[zoneRpe(n).couleur]
@@ -56,11 +57,13 @@ function RpePicker({ value, onChange, colors }) {
   )
 }
 
-// Formulaire de note de séance (joueur) — une demande = un entraînement,
+// Formulaire de note de séance ou de match (joueur) — une demande = un entraînement
+// OU un match (demande.match_id),
 // un joueur ne peut répondre qu'une fois (UNIQUE(demande_id, joueur_id) +
 // RLS scopée à son éducateur affilié, cf. supabase_seances_notes.sql).
-export default function NoteSeanceForm({ demande, joueurId, onSubmit }) {
+export default function NoteSeanceForm({ demande, joueurId, onSubmit, lang = 'fr' }) {
   const colors = useColors()
+  const estMatch = !!demande.match_id
   const [rpe, setRpe] = useState(null)
   const [plaisir, setPlaisir] = useState(0)
   const [mots, setMots] = useState('')
@@ -84,7 +87,7 @@ export default function NoteSeanceForm({ demande, joueurId, onSubmit }) {
     onSubmit()
   }
 
-  // « Je n'étais pas à cette séance » : on enregistre l'absence (table à part,
+  // « Je n'étais pas à cette séance / à ce match » : on enregistre l'absence (table à part,
   // aucune note) et la demande disparaît pour ce joueur.
   async function declarerAbsence() {
     setEnvoi(true)
@@ -100,7 +103,8 @@ export default function NoteSeanceForm({ demande, joueurId, onSubmit }) {
         {new Date(`${demande.date_seance}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
       </div>
 
-      <RpePicker value={rpe} onChange={v => { setRpe(v); setErreur('') }} colors={colors} />
+      <RpePicker value={rpe} onChange={v => { setRpe(v); setErreur('') }} colors={colors}
+        question={t(estMatch ? 'charge_form_question_match' : 'charge_form_question_seance', lang)} />
       <StarPicker value={plaisir} onChange={setPlaisir} label="Notion de plaisir" colors={colors} />
 
       <div style={{ marginBottom: '16px' }}>
@@ -122,7 +126,7 @@ export default function NoteSeanceForm({ demande, joueurId, onSubmit }) {
       </button>
       <button onClick={declarerAbsence} disabled={envoi}
         style={{ width: '100%', background: 'none', border: `1px solid ${colors.border.strong}`, color: colors.text.faint, padding: '10px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'Barlow, sans-serif', marginTop: '10px' }}>
-        Je n'étais pas à cette séance
+        {t(estMatch ? 'charge_form_absent_match' : 'charge_form_absent_seance', lang)}
       </button>
     </div>
   )

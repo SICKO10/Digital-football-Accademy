@@ -654,7 +654,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
   async function chargerNotesSeanceEnAttente(educateurId) {
     if (!educateurId) { setNotesSeanceEnAttente([]); return }
     const { data: demandes } = await supabase.from('seances_notes_demandes')
-      .select('id, titre, date_seance, statut').eq('educateur_id', educateurId).eq('statut', 'ouverte')
+      .select('id, titre, date_seance, statut, match_id').eq('educateur_id', educateurId).eq('statut', 'ouverte')
       .order('date_seance', { ascending: false })
     if (!demandes?.length) { setNotesSeanceEnAttente([]); return }
     const { data: dejaRepondu } = await supabase.from('seances_notes_joueurs')
@@ -3739,12 +3739,12 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: colors.background.overlay, backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', overflowY: 'auto' }}>
           <div style={{ maxWidth: '420px', width: '100%' }}>
             <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-              <p style={{ color: colors.accent.green, fontWeight: 800, fontSize: '12px', letterSpacing: '1.5px', margin: 0, textTransform: 'uppercase' }}>Note de séance</p>
+              <p style={{ color: colors.accent.green, fontWeight: 800, fontSize: '12px', letterSpacing: '1.5px', margin: 0, textTransform: 'uppercase' }}>{t(notesSeanceEnAttente[0]?.match_id ? 'charge_form_bandeau_match' : 'charge_form_bandeau_seance', lang)}</p>
               <p style={{ color: colors.text.faint, fontSize: '12px', margin: '4px 0 0' }}>
                 Réponds pour accéder à ton dashboard{notesSeanceEnAttente.length > 1 ? ` — 1/${notesSeanceEnAttente.length}` : ''}
               </p>
             </div>
-            <NoteSeanceForm demande={notesSeanceEnAttente[0]} joueurId={userId}
+            <NoteSeanceForm demande={notesSeanceEnAttente[0]} joueurId={userId} lang={lang}
               onSubmit={() => setNotesSeanceEnAttente(prev => prev.slice(1))} />
           </div>
         </div>

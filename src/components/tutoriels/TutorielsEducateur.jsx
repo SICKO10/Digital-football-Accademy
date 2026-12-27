@@ -1,6 +1,6 @@
 import { useColors } from '../../lib/theme'
 import TutorielModal from './TutorielModal'
-import { Bouton, Champ, Carte, Fleche } from './Maquette'
+import { Bouton, Champ, Carte, Fleche, Statut } from './Maquette'
 
 // Tutoriels du dashboard éducateur : Mon équipe (ajout des joueurs), création
 // de séance, calendrier de compétition. Chaque étape est illustrée par une
@@ -812,4 +812,73 @@ export function TutorielResultats({ onFermer }) {
     },
   ]
   return <TutorielModal titre="Résultats et notes de match" etapes={etapes} accent={colors.accent.green} onFermer={onFermer} />
+}
+
+// ── Charge de travail (Préparation physique) ───────────────────────────────
+export function TutorielCharge({ onFermer }) {
+  const colors = useColors()
+  const orange = colors.accent.orange || '#f97316'
+  const etapes = [
+    {
+      titre: 'À quoi ça sert',
+      texte: 'La charge de travail te montre si un joueur a beaucoup plus travaillé cette semaine que d’habitude. Elle part de ce que les joueurs te disent : après une séance ou un match, ils notent à quel point c’était dur (le RPE).',
+      points: [
+        'Charge d’une séance ou d’un match = RPE × minutes jouées ou travaillées.',
+        'Les joueurs répondent depuis leur espace. Ils ne voient jamais leur charge, toi seul la vois.',
+      ],
+      visuel: (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
+          <Carte titre="RPE" texte="Dur de 0 à 10, donné par le joueur" couleur={colors.accent.blue} icone={<IcoCrayon />} />
+          <span style={{ fontSize: '18px', fontWeight: 800, color: colors.text.faint }}>×</span>
+          <Carte titre="Minutes" texte="Durée de la séance ou du match" couleur={colors.accent.amber} icone={<IcoCalendrier />} />
+        </div>
+      ),
+    },
+    {
+      titre: 'Demander le RPE',
+      texte: 'Pour une séance, le RPE se demande comme avant. Pour un match, ouvre le menu du match joué dans Résultats et choisis « Demander le RPE du match ».',
+      points: [
+        'Seuls les joueurs qui ont participé au match reçoivent la demande : remplis d’abord la feuille de match.',
+        'Réglage de l’équipe : l’envoi peut partir tout seul quand tu saisis le score (match des 7 derniers jours).',
+        'Plus tu reçois de réponses, plus les repères sont fiables.',
+      ],
+      visuel: (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', maxWidth: '360px' }}>
+          <Bouton plein actif couleur={colors.accent.green}>Demander le RPE du match</Bouton>
+          <Bouton>Annuler le RPE du match (en cours)</Bouton>
+        </div>
+      ),
+    },
+    {
+      titre: 'Lire le tableau',
+      texte: 'Préparation physique → « Charge de travail ». Chaque joueur a un feu, calculé avec le ratio : charge des 7 derniers jours ÷ moyenne par semaine des 28 derniers jours.',
+      points: [
+        'Les joueurs à surveiller sont en haut de la liste.',
+        'Gris « Pas assez de réponses » : moins de 3 semaines d’historique, ou moins de la moitié des réponses reçues. C’est normal au début.',
+        'Ce sont des repères, pas un avis médical : ils t’aident à décider, ils ne décident pas à ta place.',
+      ],
+      visuel: (
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
+          <Statut couleur={colors.accent.blue}>Sous-charge</Statut>
+          <Statut couleur={colors.accent.green}>Rythme habituel</Statut>
+          <Statut couleur={orange}>À surveiller</Statut>
+          <Statut couleur={colors.accent.red}>Montée trop rapide</Statut>
+          <Statut couleur={colors.text.faint}>Pas assez de réponses</Statut>
+        </div>
+      ),
+    },
+    {
+      titre: 'La fiche d’un joueur',
+      texte: 'Clique sur un joueur pour voir sa semaine, sa moyenne sur 4 semaines, son ratio, sa monotonie, un graphique des 8 dernières semaines et ses dernières réponses.',
+      astuce: 'En bas de la vue, « Réglages de l’équipe » : tu peux désactiver la charge, couper l’envoi automatique du RPE de match et indiquer la durée habituelle d’une séance (90 minutes si tu ne mets rien).',
+      visuel: (
+        <div style={{ display: 'flex', gap: '8px', width: '100%' }}>
+          <Carte titre="Cette semaine" texte="Charge 7 jours" couleur={colors.accent.green} icone={<IcoOk />} />
+          <Carte titre="Ratio 7 / 28 jours" texte="Le feu en dépend" couleur={colors.accent.blue} icone={<IcoOk />} />
+          <Carte titre="8 semaines" texte="Graphique" couleur={colors.accent.amber} icone={<IcoOk />} />
+        </div>
+      ),
+    },
+  ]
+  return <TutorielModal titre="Charge de travail" etapes={etapes} accent={colors.accent.green} onFermer={onFermer} />
 }

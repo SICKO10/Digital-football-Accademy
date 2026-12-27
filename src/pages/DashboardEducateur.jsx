@@ -22,6 +22,7 @@ import { TutorielEquipe, TutorielPlanning, TutorielSeance, TutorielCompetition, 
 import { tutorielDejaVu, marquerTutorielVu, useTutorielsVus } from '../lib/tutoriels'
 import BoutonTutoriel from '../components/tutoriels/BoutonTutoriel'
 import { ZONES_RPE, DEFINITION_RPE, zoneRpe, rpeDeReponse } from '../lib/rpe'
+import { activeParDefaut } from '../lib/chargeTravail'
 import { CRITERES_EDU } from '../lib/criteresEdu'
 import SponsorsBar from '../components/SponsorsBar'
 import { CATEGORIES, CATEGORIES_MASCULIN, CATEGORIES_FEMININ, labelCategorie } from '../lib/categories'
@@ -2081,6 +2082,8 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [dispoJoueurs, setDispoJoueurs] = useState({}) // { [entrainement_id]: { [profil_joueur_id]: statut } } — auto-déclaré par le joueur
   const [demandesNote, setDemandesNote] = useState({}) // { [entrainement_id]: demande } — seances_notes_demandes
   const [demandeNoteEnCours, setDemandeNoteEnCours] = useState(null) // entrainement_id en cours d'envoi
+  const [demandesMatch, setDemandesMatch] = useState({}) // { [match_id]: demande } — RPE de match (seances_notes_demandes.match_id)
+  const [demandeMatchEnCours, setDemandeMatchEnCours] = useState(null) // match_id en cours d'envoi
   const [absencesNote, setAbsencesNote] = useState([]) // seances_notes_absences : joueurs qui déclarent ne pas avoir été à la séance
   const [reponsesNote, setReponsesNote] = useState([]) // seances_notes_joueurs de toutes les demandes de l'éducateur, pour Stats Équipe → Notes joueurs
   const [rapportsRecents, setRapportsRecents] = useState([]) // derniers rapports d'analyse, pour le fil d'activité de l'accueil
@@ -2531,9 +2534,13 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     }
 
     const { data: demandes } = await supabase.from('seances_notes_demandes').select('*').eq('educateur_id', uid)
+    // Une demande porte soit une séance (entrainement_id), soit un match (match_id) :
+    // les ranger ensemble mélangerait les deux dans Stats Équipe → Notes joueurs.
     const demandesMap = {}
-    demandes?.forEach(d => { demandesMap[d.entrainement_id] = d })
+    const demandesMatchMap = {}
+    demandes?.forEach(d => { if (d.match_id) demandesMatchMap[d.match_id] = d; else demandesMap[d.entrainement_id] = d })
     setDemandesNote(demandesMap)
+    setDemandesMatch(demandesMatchMap)
 
     const demandeIds = (demandes || []).map(d => d.id)
     if (demandeIds.length > 0) {
@@ -2593,6 +2600,87 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     const { error } = await supabase.from('seances_notes_demandes').update({ statut }).eq('id', demandeId)
     if (error) { console.error('fermerDemandeNote error:', error); return }
     setDemandesNote(prev => ({ ...prev, [entrainementId]: { ...prev[entrainementId], statut } }))
+  }
+
+  // ── RPE après un match ─────────────────────────────────────────────────────
+  // Même mécanique que la séance, mais la demande porte match_id (pas
+  // entrainement_id) : une seule par match (index unique en base). Cibles =
+  // joueurs affiliés (acceptés) qui ont participé, lus dans stats_match. Un
+  // renfort venu d'une autre équipe n'est pas dans `joueurs` : il n'est pas
+  // sollicité. `auto` = envoi déclenché par la saisie du score : aucune
+  // alerte, un refus de la base (ce n'est pas mon match) est simplement ignoré.
+  async function demanderNoteMatch(m, { auto = false } = {}) {
+    const { data: stats } = await supabase.from('stats_match').select('joueur_id, minutes, a_participe').eq('match_id', m.id)
+    const participants = new Set((stats || []).filter(aJoue).map(st => st.joueur_id))
+    const { data: affiliesAcceptes } = await supabase.from('affiliations').select('joueur_id').eq('educateur_id', userId).eq('statut', 'accepte')
+    const affilies = new Set((affiliesAcceptes || []).map(a => a.joueur_id))
+    const cibles = joueurs.filter(j => j.joueur_id && affilies.has(j.joueur_id) && participants.has(j.id)).map(j => j.joueur_id)
+    if (cibles.length === 0) {
+      if (!auto) alert(t('charge_rpe_match_aucun', lang))
+      return
+    }
+    setDemandeMatchEnCours(m.id)
+    const titre = `Match contre ${m.adversaire || '—'}, ${new Date(`${m.date}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
+    const { data, error } = await supabase.from('seances_notes_demandes').insert({
+      match_id: m.id, educateur_id: userId, club_categorie_id: m.club_categorie_id || null,
+      titre, date_seance: m.date, statut: 'ouverte', joueurs_cibles: cibles,
+    }).select().single()
+    if (error) {
+      setDemandeMatchEnCours(null)
+      if (error.code === '23505') {
+        // Déjà demandé (autre onglet, double clic) : on reprend la demande existante, sans renvoyer de notification.
+        const { data: existante } = await supabase.from('seances_notes_demandes').select('*').eq('match_id', m.id).maybeSingle()
+        if (existante) setDemandesMatch(prev => ({ ...prev, [m.id]: existante }))
+        return
+      }
+      if (!auto) { console.error('demanderNoteMatch error:', error); alert('Erreur : ' + error.message) }
+      return
+    }
+    setDemandesMatch(prev => ({ ...prev, [m.id]: data }))
+    await Promise.all(cibles.map(joueurId => notifierJoueur({
+      type: 'seance_note', userId: joueurId, titre: t('charge_rpe_match_notif', 'fr'),
+      contenu: { texte: titre }, lien: '/dashboard-joueur',
+    }).catch(err => console.error('notifierJoueur seance_note (match) error:', err))))
+    setDemandeMatchEnCours(null)
+  }
+
+  // Bascule ouverte <-> fermée, comme pour une séance.
+  async function fermerDemandeMatch(demandeId, matchId) {
+    const statut = demandesMatch[matchId]?.statut === 'ouverte' ? 'fermee' : 'ouverte'
+    const { error } = await supabase.from('seances_notes_demandes').update({ statut }).eq('id', demandeId)
+    if (error) { console.error('fermerDemandeMatch error:', error); return }
+    setDemandesMatch(prev => ({ ...prev, [matchId]: { ...prev[matchId], statut } }))
+  }
+
+  // Envoi automatique du RPE de match quand le score (et la feuille de match)
+  // vient d'être enregistré. Garde-fous : outil Suivi des joueurs actif, compte
+  // de l'éducateur du match (pas un dirigeant qui consulte), réglage de
+  // l'équipe (envoi_auto_match, actif par défaut à partir des U13), match
+  // passé et des 7 derniers jours (corriger un vieux match ne relance pas les
+  // joueurs), score complet, aucune demande déjà créée. Toute erreur est
+  // avalée : l'envoi automatique ne doit jamais gêner la saisie du score.
+  async function envoyerRpeMatchAuto(matchId) {
+    try {
+      if (educateurIdOverride || !userId || !outils.outilActif('suivi_joueurs')) return
+      const { data: m } = await supabase.from('matchs_equipe')
+        .select('id, educateur_id, club_categorie_id, date, adversaire, score_nous, score_eux').eq('id', matchId).maybeSingle()
+      if (!m || m.educateur_id !== userId || m.score_nous == null || m.score_eux == null) return
+      const auj = new Date()
+      const jour = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const limite = new Date(auj); limite.setDate(limite.getDate() - 7)
+      if (!m.date || m.date > jour(auj) || m.date < jour(limite)) return
+      const { data: dejaDemande } = await supabase.from('seances_notes_demandes').select('id').eq('match_id', m.id).limit(1)
+      if (dejaDemande?.length) return
+      let qReglage = supabase.from('charge_travail_reglages').select('actif, envoi_auto_match').eq('educateur_id', userId)
+      qReglage = m.club_categorie_id ? qReglage.eq('club_categorie_id', m.club_categorie_id) : qReglage.is('club_categorie_id', null)
+      const { data: reglage } = await qReglage.maybeSingle()
+      const nomEquipe = clubCategories.find(c => c.id === m.club_categorie_id)?.nom
+      if (!(reglage?.actif ?? activeParDefaut(nomEquipe))) return
+      if (reglage && reglage.envoi_auto_match === false) return
+      await demanderNoteMatch(m, { auto: true })
+    } catch (err) {
+      console.error('envoyerRpeMatchAuto error:', err)
+    }
   }
 
   const chargerRapportsRecents = async (uid, catId) => {
@@ -5469,7 +5557,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       alert("Erreur lors de l'enregistrement du score : " + error.message)
       setModalMatchJoue(matchSnapshot)
       setScoreJoueForm(scoreSnapshot)
+      return
     }
+    envoyerRpeMatchAuto(matchId)
   }
 
   const matchFormVide = () => ({ id: null, adversaire: '', date: '', heure: '', competition: '', coupe: '', coupe_tour: '', coupe_nom_libre: '', domicile: true, lieu: '', ville: '' })
@@ -5955,6 +6045,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
           clean_sheet: cleanSheetEffectif(s, scannerMatchData.score_eux), carton_jaune: s.carton_jaune || false, carton_rouge: s.carton_rouge || false
         }, { onConflict: 'match_id,joueur_id' })
       }
+      envoyerRpeMatchAuto(matchInserted.id)
     }
     await chargerMatchs(userId, equipeActive?.id)
     setShowScanner(false)
@@ -9297,6 +9388,24 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                                       className={CLASSE_CLIQUABLE} style={{ ...itemMenu(), borderTop: `1px solid ${couleurCraie(colors)}` }}>
                                       <Icone icone={Download} taille={16} /> Extraire en PDF
                                     </button>
+                                    {!educateurIdOverride && m.educateur_id === userId && (() => {
+                                      const dm = demandesMatch[m.id]
+                                      const libelle = dm
+                                        ? t(dm.statut === 'ouverte' ? 'charge_rpe_match_annuler' : 'charge_rpe_match_rouvrir', lang)
+                                        : t(demandeMatchEnCours === m.id ? 'charge_rpe_match_envoi' : 'charge_rpe_match_demander', lang)
+                                      return (
+                                        <button onClick={() => {
+                                            setMenuResultatOuvert(null)
+                                            if (dm) return fermerDemandeMatch(dm.id, m.id)
+                                            if (demandeMatchEnCours === m.id) return
+                                            if (outils.outilActif('suivi_joueurs')) demanderNoteMatch(m)
+                                            else setOutilPayantOuvert({ outilId: 'suivi_joueurs', detail: 'Le ressenti RPE de tes joueurs fait partie de l\'outil Suivi des joueurs.' })
+                                          }}
+                                          className={CLASSE_CLIQUABLE} style={{ ...itemMenu(), borderTop: `1px solid ${couleurCraie(colors)}` }}>
+                                          {libelle}
+                                        </button>
+                                      )
+                                    })()}
                                     <button onClick={() => { setMenuResultatOuvert(null); ouvrirModalMatchJoue(m) }}
                                       className={CLASSE_CLIQUABLE} style={{ ...itemMenu(), borderTop: `1px solid ${couleurCraie(colors)}` }}>
                                       Modifier
@@ -9365,7 +9474,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                             <div style={{ display: 'flex', gap: '6px', marginTop: '12px' }}>
                               <p style={{ fontSize: '13px', color: colors.text.secondary, margin: '0', alignSelf: 'center' }}>Case = a participé · Min · Buts · PD · CS</p>
                               <button type="button" onClick={() => setMatchANoter(m)} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonSecondaire(colors), marginLeft: 'auto', minHeight: '36px' }}>{m.notations_match?.length > 0 && <Icone icone={Check} taille={16} />}{m.notations_match?.length > 0 ? 'Noté' : 'Noter'}</button>
-                              <button className={CLASSE_BOUTON} onClick={() => sauvegarderStatsMatch(m.id)} style={{ ...stK.btnSolid(), padding: '7px 16px', fontSize: '12px' }}>{t('btn_sauvegarder', lang)}</button>
+                              <button className={CLASSE_BOUTON} onClick={async () => { await sauvegarderStatsMatch(m.id); envoyerRpeMatchAuto(m.id) }} style={{ ...stK.btnSolid(), padding: '7px 16px', fontSize: '12px' }}>{t('btn_sauvegarder', lang)}</button>
                             </div>
                           </div>
                         )}
@@ -12969,7 +13078,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         )}
 
         {activeSection === 'prep_physique' && (
-          <Suspense fallback={<SectionLoader />}><GestionPrepPhysique educateurId={userId} clubId={clubAffiliation?.club_id} equipeActiveId={equipeActive?.id} equipeUnique={mesEquipes.length <= 1} readOnly={!canEdit('prep_physique')} isMobile={isMobile} lang={lang} /></Suspense>
+          <Suspense fallback={<SectionLoader />}><GestionPrepPhysique educateurId={userId} clubId={clubAffiliation?.club_id} equipeActiveId={equipeActive?.id} equipeUnique={mesEquipes.length <= 1} equipeActiveNom={equipeActive?.nom} chargeAcces={outils.outilActif('suivi_joueurs') && !educateurIdOverride} readOnly={!canEdit('prep_physique')} isMobile={isMobile} lang={lang} /></Suspense>
         )}
 
         {activeSection === 'ma_fiche' && (
