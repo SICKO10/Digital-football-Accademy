@@ -101,7 +101,7 @@ export default function CarteJoueurPremium({
   const cadre = cadreFourni !== undefined ? cadreFourni : cadreAuto
   const logo = useLogoTransparent()
   const or = couleur || T.plat
-  const logoNiveau = useLogoNiveau(niveau, categorie)
+  const logoNiveau = useLogoNiveau(niveau, categorie, or)
 
   const bouger = (e) => {
     if (fixe || e.pointerType !== 'mouse' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
