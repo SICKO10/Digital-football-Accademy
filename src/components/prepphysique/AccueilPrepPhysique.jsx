@@ -77,7 +77,7 @@ export default function AccueilPrepPhysique({
 
   return (
     <div style={{ padding: 16 }}>
-      <TitreEcran titre={t('phys_titre', lang)} sousTitre={t('phys_programmes_joueurs', lang)} />
+      <TitreEcran sousTitre={t('phys_programmes_joueurs', lang)} />
       {readOnly && (
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: st.card2, border: `1px solid ${st.border}`, boxShadow: `inset 3px 0 0 ${st.blue}`, color: st.text, fontSize: 13, padding: '8px 12px', marginBottom: 16 }}>
           {t('equipe_mode_lecture', lang)}
