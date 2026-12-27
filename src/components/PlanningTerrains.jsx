@@ -167,6 +167,7 @@ export default function PlanningTerrains({ clubId, mode = 'dirigeant', userId, e
   const [heuresClub, setHeuresClub] = useState({ ouverture: '08:00', fermeture: '22:00' })
   const [reclamingId, setReclamingId] = useState(null)
   const [semaineOffset, setSemaineOffset] = useState(0) // 0 = semaine courante, -1 = précédente, +1 = suivante
+  const [jourMobile, setJourMobile] = useState(null) // téléphone : jour affiché (null = aujourd'hui, ou lundi hors semaine courante)
   const [alertOuvert, setAlertOuvert] = useState(false)
   const [exceptions, setExceptions] = useState([]) // planning_terrains_exceptions de la semaine affichée
   const [matchsSemaine, setMatchsSemaine] = useState([]) // matchs_equipe de toutes les catégories du club, semaine affichée — utilisé pour la grille (badges/conflits) de la semaine visible uniquement
@@ -686,6 +687,50 @@ export default function PlanningTerrains({ clubId, mode = 'dirigeant', userId, e
   // cBase = ligne du gabarit récurrent (planning_terrains) ; dateStr = date
   // précise affichée ; listeBase = tous les créneaux du gabarit de ce
   // terrain/jour, pour la détection de conflit une fois fusionnés eux aussi.
+  // Actions communes aux deux affichages (ordinateur et téléphone) :
+  // menu du dirigeant, prendre un créneau libéré, rendre un remplacement.
+  const renderActionsCreneau = (c, cBase, dateStr, cle) => (
+    <>
+        {estDirigeant && menuCreneau === cle && (() => {
+          const action = { display: 'flex', alignItems: 'center', gap: '7px', width: '100%', padding: '6px 8px', borderRadius: '6px', border: 'none', background: 'transparent', color: st.textDim, fontSize: '11px', fontWeight: 600, cursor: 'pointer', textAlign: 'left', fontFamily: police.texte }
+          return (
+            <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: `1px solid ${st.border}`, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <button onClick={() => { setMenuCreneau(null); setFormCreneau({ id: cBase.id, terrain_id: cBase.terrain_id, equipe: cBase.equipe || '', educateur_id: cBase.educateur_id || '', jour: cBase.jour, heure_debut: cBase.heure_debut?.slice(0, 5) || '', heure_fin: cBase.heure_fin?.slice(0, 5) || '', zone: cBase.zone || 'plein' }) }} style={action}>
+                <IcoCrayon /> Modifier
+              </button>
+              {!c.estRemplacement && (
+                <button disabled={liberating[cle]} onClick={() => { if (c.libere || window.confirm('Libérer ce créneau ?')) { setMenuCreneau(null); libererCreneauDate(cBase, dateStr, !c.libere) } }} style={action}>
+                  <IcoChevronD /> {liberating[cle] ? '...' : c.libere ? 'Annuler la libération' : 'Libérer ce jour'}
+                </button>
+              )}
+              {c.exception && (
+                <button onClick={() => { setMenuCreneau(null); supprimerException(c.exception.id) }} title="Le créneau de base reprend" style={action}>
+                  <IcoChevronG /> Annuler l'exception
+                </button>
+              )}
+              <button onClick={() => { setMenuCreneau(null); supprimerCreneau(cBase.id) }} style={{ ...action, color: colors.text.primary }}>
+                <IcoCorbeille /> Supprimer le créneau
+              </button>
+            </div>
+          )
+        })()}
+
+        {c.libere && (estDirigeant || (mode === 'educateur' && cBase.educateur_id !== userId)) && (
+          <button onClick={() => reclamerCreneauDate(cBase, dateStr)} disabled={reclamingId === cle}
+            className={CLASSE_BOUTON} style={{ ...styleBoutonPrincipal(colors), marginTop: '8px', width: '100%', minHeight: '36px', fontSize: '13px' }}>
+            {reclamingId === cle ? '...' : 'Prendre ce créneau'}
+          </button>
+        )}
+
+        {c.estRemplacement && (estDirigeant || (mode === 'educateur' && c.exception?.educateur_id === userId)) && (
+          <button onClick={() => annulerReclamationDate(cBase, dateStr)} disabled={reclamingId === cle}
+            style={{ marginTop: '8px', width: '100%', background: st.bgRaised, color: st.textDim, border: `1px solid ${st.border}`, borderRadius: '6px', padding: '6px 10px', fontSize: '11px', fontWeight: 700, cursor: 'pointer', fontFamily: police.texte }}>
+            {reclamingId === cle ? '...' : 'Rendre ce créneau'}
+          </button>
+        )}
+    </>
+  )
+
   const renderCreneauCard = (cBase, dateStr, listeBase = []) => {
     const c = creneauPourDate(cBase, dateStr)
     const liste = listeBase.map(x => creneauPourDate(x, dateStr))
@@ -695,6 +740,73 @@ export default function PlanningTerrains({ clubId, mode = 'dirigeant', userId, e
     const couleurBord = zone !== 'plein' ? couleurZone(zone, marque) : (c.libere ? marque : st.border)
     // Créneau de l'éducateur connecté : mis en avant (fond teinté + étiquette).
     const estMien = mode === 'educateur' && !c.libere && (c.estRemplacement ? c.exception?.educateur_id === userId : cBase.educateur_id === userId)
+    const peutLiberer = mode === 'educateur' && cBase.educateur_id === userId && !c.estRemplacement
+    const basculerLiberation = () => { if (c.libere || window.confirm('Libérer ce créneau ?')) libererCreneauDate(cBase, dateStr, !c.libere) }
+
+    // Téléphone : une ligne compacte (horaire à gauche, équipe au centre,
+    // action à droite) au lieu d'une grande carte par créneau.
+    if (isMobile) {
+      const couleurBarre = enConflit ? colors.accent.red : estMien ? marque : (zone !== 'plein' ? couleurZone(zone, marque) : st.border)
+      const pastille = (texte, fond, couleur) => (
+        <span style={{ fontSize: '11px', fontWeight: 700, color: couleur, background: fond, borderRadius: '999px', padding: '2px 8px', whiteSpace: 'nowrap' }}>{texte}</span>
+      )
+      return (
+        <div key={c.id} style={{
+          background: c.libere ? marque + '10' : estMien ? marque + '12' : st.bg,
+          border: `1px solid ${enConflit ? colors.accent.red : (estMien || c.libere ? marque + '55' : st.border)}`,
+          borderLeft: `4px solid ${couleurBarre}`,
+          borderRadius: '8px', padding: '12px 12px 12px 14px', marginBottom: '8px', minWidth: 0,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+            <div style={{ width: '54px', flexShrink: 0 }}>
+              <p style={{ margin: 0, fontFamily: police.titre, fontWeight: 700, fontSize: '18px', lineHeight: 1.1, color: st.text, fontVariantNumeric: 'tabular-nums' }}>{c.heure_debut?.slice(0, 5)}</p>
+              <p style={{ margin: '2px 0 0', fontSize: '13px', color: st.textFaint, fontVariantNumeric: 'tabular-nums' }}>{c.heure_fin?.slice(0, 5)}</p>
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {c.libere ? (
+                <>
+                  <p style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: st.text }}>Créneau libre ce jour</p>
+                  <p style={{ margin: '2px 0 0', fontSize: '12px', color: st.textFaint }}>Libéré par {c.libere_par || 'un éducateur'}</p>
+                </>
+              ) : (
+                <p style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: st.text, display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+                  {couleurEquipe(c.equipe, categories) && (
+                    <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: couleurEquipe(c.equipe, categories), flexShrink: 0 }} />
+                  )}
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.equipe || 'Équipe non précisée'}</span>
+                </p>
+              )}
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '6px' }}>
+                {estMien && pastille('Mon créneau', marque, '#fff')}
+                {zone !== 'plein'
+                  ? pastille(ZONES.find(z => z.val === zone)?.label || zone, couleurZone(zone, marque) + '26', st.text)
+                  : pastille('Terrain entier', st.bgRaised, st.textDim)}
+                {c.estRemplacement && pastille('Remplacement', colors.accent.amber + '26', st.text)}
+                {!estMien && !c.libere && nomEducateur(c.educateur_id) && (
+                  <span style={{ fontSize: '12px', color: st.textFaint, textTransform: 'capitalize', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nomEducateur(c.educateur_id).toLowerCase()}</span>
+                )}
+              </div>
+              {enConflit && (
+                <p style={{ margin: '6px 0 0', fontSize: '12px', color: colors.text.primary, fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}><span style={{ color: colors.accent.red, display: 'flex' }}><IcoAlerte /></span> Même zone qu'un autre créneau</p>
+              )}
+            </div>
+            {estDirigeant ? (
+              <button onClick={() => setMenuCreneau(menuCreneau === cle ? null : cle)} title="Actions"
+                style={{ flexShrink: 0, width: '40px', height: '40px', borderRadius: '8px', border: `1px solid ${menuCreneau === cle ? st.borderStrong : st.border}`, background: menuCreneau === cle ? st.bgRaised : 'transparent', color: st.textDim, cursor: 'pointer', fontSize: '14px', lineHeight: 1, padding: 0 }}>
+                ···
+              </button>
+            ) : peutLiberer && (
+              <button onClick={basculerLiberation} disabled={liberating[cle]}
+                style={{ flexShrink: 0, minHeight: '40px', padding: '0 12px', borderRadius: '8px', border: `1px solid ${st.borderStrong}`, background: 'transparent', color: st.text, fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: police.texte }}>
+                {liberating[cle] ? '...' : c.libere ? 'Reprendre' : 'Libérer'}
+              </button>
+            )}
+          </div>
+          {renderActionsCreneau(c, cBase, dateStr, cle)}
+        </div>
+      )
+    }
+
     return (
       <div key={c.id} style={{
         background: c.libere ? marque + '10' : estMien ? marque + '0d' : st.bg,
@@ -750,29 +862,7 @@ export default function PlanningTerrains({ clubId, mode = 'dirigeant', userId, e
           </>
         )}
 
-        {estDirigeant && menuCreneau === cle && (() => {
-          const action = { display: 'flex', alignItems: 'center', gap: '7px', width: '100%', padding: '6px 8px', borderRadius: '6px', border: 'none', background: 'transparent', color: st.textDim, fontSize: '11px', fontWeight: 600, cursor: 'pointer', textAlign: 'left', fontFamily: police.texte }
-          return (
-            <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: `1px solid ${st.border}`, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <button onClick={() => { setMenuCreneau(null); setFormCreneau({ id: cBase.id, terrain_id: cBase.terrain_id, equipe: cBase.equipe || '', educateur_id: cBase.educateur_id || '', jour: cBase.jour, heure_debut: cBase.heure_debut?.slice(0, 5) || '', heure_fin: cBase.heure_fin?.slice(0, 5) || '', zone: cBase.zone || 'plein' }) }} style={action}>
-                <IcoCrayon /> Modifier
-              </button>
-              {!c.estRemplacement && (
-                <button disabled={liberating[cle]} onClick={() => { if (c.libere || window.confirm('Libérer ce créneau ?')) { setMenuCreneau(null); libererCreneauDate(cBase, dateStr, !c.libere) } }} style={action}>
-                  <IcoChevronD /> {liberating[cle] ? '...' : c.libere ? 'Annuler la libération' : 'Libérer ce jour'}
-                </button>
-              )}
-              {c.exception && (
-                <button onClick={() => { setMenuCreneau(null); supprimerException(c.exception.id) }} title="Le créneau de base reprend" style={action}>
-                  <IcoChevronG /> Annuler l'exception
-                </button>
-              )}
-              <button onClick={() => { setMenuCreneau(null); supprimerCreneau(cBase.id) }} style={{ ...action, color: colors.text.primary }}>
-                <IcoCorbeille /> Supprimer le créneau
-              </button>
-            </div>
-          )
-        })()}
+        {renderActionsCreneau(c, cBase, dateStr, cle)}
 
         {mode === 'educateur' && cBase.educateur_id === userId && !c.estRemplacement && (
           <button
@@ -785,19 +875,6 @@ export default function PlanningTerrains({ clubId, mode = 'dirigeant', userId, e
           </button>
         )}
 
-        {c.libere && (estDirigeant || (mode === 'educateur' && cBase.educateur_id !== userId)) && (
-          <button onClick={() => reclamerCreneauDate(cBase, dateStr)} disabled={reclamingId === cle}
-            className={CLASSE_BOUTON} style={{ ...styleBoutonPrincipal(colors), marginTop: '8px', width: '100%', minHeight: '36px', fontSize: '13px' }}>
-            {reclamingId === cle ? '...' : 'Prendre ce créneau'}
-          </button>
-        )}
-
-        {c.estRemplacement && (estDirigeant || (mode === 'educateur' && c.exception?.educateur_id === userId)) && (
-          <button onClick={() => annulerReclamationDate(cBase, dateStr)} disabled={reclamingId === cle}
-            style={{ marginTop: '8px', width: '100%', background: st.bgRaised, color: st.textDim, border: `1px solid ${st.border}`, borderRadius: '6px', padding: '6px 10px', fontSize: '11px', fontWeight: 700, cursor: 'pointer', fontFamily: police.texte }}>
-            {reclamingId === cle ? '...' : 'Rendre ce créneau'}
-          </button>
-        )}
       </div>
     )
   }
@@ -1115,11 +1192,46 @@ export default function PlanningTerrains({ clubId, mode = 'dirigeant', userId, e
                 </div>
               )}
 
+              {(() => {
+                if (!isMobile || loadingPlanning) return null
+                const dates = getDatesSemaine(semaineOffset)
+                const auj = dateLocaleStr(new Date())
+                const jourChoisi = jourMobile || dates.find(d => d.dateStr === auj)?.val || dates[0].val
+                return (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: '4px', marginBottom: '16px' }}>
+                    {dates.map(d => {
+                      const base = creneauxDuJour(d.val)
+                      const nb = base.filter(cb => !creneauPourDate(cb, d.dateStr).libere).length + matchsDuJour(d.dateStr).length
+                      const mien = mode === 'educateur' && base.some(cb => {
+                        const x = creneauPourDate(cb, d.dateStr)
+                        return !x.libere && (x.estRemplacement ? x.exception?.educateur_id === userId : cb.educateur_id === userId)
+                      })
+                      const actif = d.val === jourChoisi
+                      return (
+                        <button key={d.val} onClick={() => setJourMobile(d.val)}
+                          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px', padding: '8px 0 7px', borderRadius: '8px', cursor: 'pointer', fontFamily: police.texte,
+                            border: `1px solid ${actif ? marque : d.dateStr === auj ? st.borderStrong : st.border}`,
+                            background: actif ? marque : 'transparent', color: actif ? '#fff' : st.text }}>
+                          <span style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', opacity: actif ? 1 : 0.7 }}>{d.label.slice(0, 3)}</span>
+                          <span style={{ fontFamily: police.titre, fontSize: '17px', fontWeight: 700, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{d.dateStr.slice(8, 10).replace(/^0/, '')}</span>
+                          <span style={{ fontSize: '10px', fontWeight: 700, minHeight: '12px', color: actif ? '#fff' : mien ? marque : st.textFaint }}>{nb > 0 ? nb : ''}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )
+              })()}
+
               {loadingPlanning ? (
                 <p style={{ color: st.textGhost, fontSize: '13px' }}>Chargement du planning...</p>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(7, minmax(0, 1fr))', gap: isMobile ? '12px' : '8px', width: '100%' }}>
-                  {getDatesSemaine(semaineOffset).map(j => {
+                  {getDatesSemaine(semaineOffset).filter(j => {
+                    if (!isMobile) return true
+                    const dates = getDatesSemaine(semaineOffset)
+                    const choisi = jourMobile || dates.find(d => d.dateStr === dateLocaleStr(new Date()))?.val || dates[0].val
+                    return j.val === choisi
+                  }).map(j => {
                     const liste = creneauxDuJour(j.val)
                     const matchsJour = matchsDuJour(j.dateStr)
                     const estAujourdhui = j.dateStr === dateLocaleStr(new Date())
@@ -1155,7 +1267,7 @@ export default function PlanningTerrains({ clubId, mode = 'dirigeant', userId, e
                           </div>
                         )}
                         {liste.length === 0 ? (
-                          matchsJour.length === 0 && <p style={{ fontSize: '11px', color: st.textGhost, textAlign: isMobile ? 'left' : 'center', margin: 0, padding: '10px 0', border: isMobile ? 'none' : `1px dashed ${st.border}`, borderRadius: '6px' }}>Libre</p>
+                          matchsJour.length === 0 && <p style={{ fontSize: isMobile ? '14px' : '11px', color: isMobile ? st.textDim : st.textGhost, textAlign: 'center', margin: 0, padding: isMobile ? '22px 12px' : '10px 0', border: `1px dashed ${st.border}`, borderRadius: '6px' }}>{isMobile ? 'Terrain libre toute la journée' : 'Libre'}</p>
                         ) : (
                           liste.map(c => renderCreneauCard(c, j.dateStr, liste))
                         )}
