@@ -1,12 +1,12 @@
 # PLAN : nouvelle note de la carte joueur (ratios par match)
 
-Statut : étape C faite le 2026-12-27 (non commitée). Build OK, 15 tests de la note sur 15. Les 10 échecs de `npm test` (outils, Stripe) existaient déjà sur le dernier commit. Reste : contrôle écran par Kevin, décision sur le poste (point 6).
+Statut : étape C faite et en production le 2026-12-27 (commit f478a77). Build OK, 15 tests de la note sur 15. Les 10 échecs de `npm test` (outils, Stripe) existaient déjà avant. Poste de l'éducateur appliqué à l'onglet Mes statistiques (point 6). Reste : contrôle écran par Kevin, et basculer les autres écrans qui lisent encore le poste du profil (liste au point 6) si Kevin le veut.
 
 ## 6. À décider après l'étape C : quel poste compte
 
 Le poste du profil joueur n'est rempli que pour 4 joueurs affiliés sur 44 ; l'éducateur l'a rempli pour les 44 (`equipe_joueurs.poste`). Sans poste, la carte compte le joueur comme milieu. **Décidé par Kevin le 2026-12-27 : toujours priorité au poste de l'éducateur**, sinon celui du profil. Fait pour tout l'onglet Mes statistiques : note et étiquette de la carte, case clean sheets du gardien, titre de la feuille de match, formulaire de saisie par poste. Lu dans la requête `equipe_joueurs` déjà existante de `chargerAffiliations` (champ `poste_equipe` de l'affiliation), droit de lecture vérifié.
 
-Restent sur le poste du profil (à basculer dans un prochain bloc si Kevin le veut) : la fiche « Mes caractéristiques » (`DashboardJoueur.jsx` vers la ligne 4390), l'affichage du poste dans l'en-tête d'affiliation (vers la ligne 195) et les composants qui reçoivent `posteProfil` (vers les lignes 2849 et 5216). Le formulaire où le joueur modifie son profil garde évidemment son propre poste.
+Bloc suivant fait le 2026-12-27 (non commité) : la fiche « Mes caractéristiques » (style de jeu, points forts) et la préparation tactique de l'écran principal lisent aussi le poste de l'éducateur d'abord (`posteJoueur` dans `DashboardJoueur.jsx`). Build OK. Non touchés : l'ancienne branche « joueur affilié » (écran abandonné, voir mémoire) et le formulaire où le joueur modifie son propre poste.
 
 ## 7. Joueurs de test (base de production, 2026-12-27)
 

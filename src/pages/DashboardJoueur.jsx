@@ -3653,6 +3653,8 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
       source && { valeur: source.passes || 0, libelle: 'Passes décisives' },
     ].filter(Boolean)
   })()
+  // Poste de l'éducateur d'abord (fiche d'effectif), sinon celui du profil
+  const posteJoueur = equipePrincipaleStats?.affiliation?.poste_equipe || profil?.poste || ''
   const affiliationPrincipaleAccueil = equipePrincipaleStats?.affiliation || mesAffiliations.find(a => a.statut === 'accepte') || null
   const progressionResultats = !affiliationPrincipaleAccueil ? [] : resultatsCompetition
     .filter(r => r.educateur_id === affiliationPrincipaleAccueil.educateur_id
@@ -4388,7 +4390,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
               </div>
             </Carte>
 
-            {caracteristiquesParPoste[getPosteFamille(profil?.poste)] && (
+            {caracteristiquesParPoste[getPosteFamille(posteJoueur)] && (
               <Carte identite isMobile={isMobile} style={{ marginBottom: spacing['2xl'] }}>
                 <TitreSection>{t('jp_style_jeu', lang)}</TitreSection>
 
@@ -4412,7 +4414,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                 <div style={{ marginBottom: '20px' }}>
                   <label style={labelStyle}>{t('jp_points_forts', lang)}</label>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
-                    {caracteristiquesParPoste[getPosteFamille(profil.poste)].map(c => {
+                    {caracteristiquesParPoste[getPosteFamille(posteJoueur)].map(c => {
                       const selected = pointsForts.includes(c)
                       const disabled = !selected && pointsForts.length >= 4
                       return (
@@ -4438,7 +4440,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                 <div>
                   <label style={labelStyle}>{t('jp_ameliorer', lang)}</label>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
-                    {caracteristiquesParPoste[getPosteFamille(profil.poste)].map(c => {
+                    {caracteristiquesParPoste[getPosteFamille(posteJoueur)].map(c => {
                       const selected = aAmeliorer.includes(c)
                       const disabled = !selected && aAmeliorer.length >= 4
                       return (
@@ -5216,7 +5218,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
             clubId={clubIdInventaire}
             categorie={profil?.categorie}
             joueurId={userId}
-            posteProfil={profil?.poste || ''}
+            posteProfil={posteJoueur}
             isMobile={isMobile}
             lang={lang}
             onNaviguer={setOnglet}
