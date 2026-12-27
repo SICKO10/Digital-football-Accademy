@@ -97,6 +97,14 @@ const st = {
 
 // CATEGORIES + valeurs historiques encore utilisées par certains profils (U21, Veteran)
 const CATEGORIES_JOUEUR = [...CATEGORIES.filter(c => c !== 'Seniors'), 'U21', 'Seniors', 'Veteran']
+// Niveaux proposés dans le profil joueur (un logo existe pour chacun, voir src/assets/niveaux/).
+const NIVEAUX_JEUNES = ['National', 'Regional 1', 'Regional 2', 'Departemental 1', 'Departemental 2']
+const NIVEAUX_SENIORS = ['National 1', 'National 2', 'Regional 1', 'Regional 2', 'Regional 3']
+const niveauxPourCategorie = (cat, actuel) => {
+  const liste = /^U\d+$/i.test(cat || '') ? NIVEAUX_JEUNES : NIVEAUX_SENIORS
+  // une ancienne valeur (Ligue 1, Amateur...) reste affichée pour ne pas être effacée par surprise
+  return actuel && !liste.includes(actuel) ? [...liste, actuel] : liste
+}
 const CATEGORIES_CLUB_HISTORIQUE = [...CATEGORIES.filter(c => c !== 'Seniors'), 'U21', 'Seniors']
 
 // Date de mise en service des alertes "nouvel entraînement/match" (cf.
@@ -4364,7 +4372,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                   <label style={labelStyle}>{t('jp_niveau_equipe', lang)}</label>
                   <select value={stats.niveau_equipe} onChange={e => setStats({ ...stats, niveau_equipe: e.target.value })} style={inputStyle}>
                     <option value="">{t('equipe_choisir', lang)}</option>
-                    {['Ligue 1', 'Ligue 2', 'National', 'Regional 1', 'Regional 2', 'Regional 3', 'Departemental', 'Amateur'].map(n => <option key={n}>{n}</option>)}
+                    {niveauxPourCategorie(stats.categorie, stats.niveau_equipe).map(n => <option key={n}>{n}</option>)}
                   </select>
                 </div>
                 <div>
