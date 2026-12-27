@@ -108,7 +108,7 @@ import { chargerRessentiRpe, resumeDemande } from '../lib/ressentiRpe'
 import { colors, alpha, police, forme } from '../tokens'
 import { construireSt } from '../lib/useStFinance'
 import { useColors } from '../lib/theme'
-import { TitreEcran, BanniereEcran, Etiquette, CarteChiffre, Jauge, Icone, EtiquetteStatut } from '../components/identite'
+import { TitreEcran, BanniereEcran, BanniereRubrique, Etiquette, CarteChiffre, Jauge, Icone, EtiquetteStatut } from '../components/identite'
 import ChampsFicheClub from '../components/fiches/ChampsFicheClub'
 import { jourMatchAuto } from '../lib/jourMatchFiche'
 import EcussonClub from '../components/EcussonClub'
@@ -9041,6 +9041,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         {/* ===== COMPÉTITION ===== */}
         {activeSection === 'matchs' && (
           <>
+            <BanniereRubrique cle="competition" />
             <TitreEcran titre={t('comp_competition', lang)} style={{ marginBottom: permissions?.competition === 'lecture' ? '12px' : '20px' }} />
 
             {permissions?.competition === 'lecture' && (
@@ -10289,6 +10290,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
           return (
             <>
+              <BanniereRubrique cle="entrainements" />
               <TitreEcran
                 titre={t('ent_titre', lang)}
                 sousTitre={sousTitre}
@@ -10958,6 +10960,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
           </>
         )}
 
+        {['analyse_video', 'notes', 'ma_fiche', 'clotures_saison'].includes(activeSection) && <BanniereRubrique cle="evaluations" />}
         {['analyse_video', 'notes', 'ma_fiche', 'clotures_saison'].includes(activeSection) && (
           <SousOngletsBar
             items={[
@@ -12107,6 +12110,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
         {activeSection === 'bibliotheque' && (
           <div>
+            <BanniereRubrique cle="bibliotheque" />
             <div role="tablist" aria-label="Type de bibliothèque" className="df-onglets" style={{ ...coqueVars(colors), marginBottom: '16px' }}>
               {[{ id: 'procedes', label: 'Procédés' }, { id: 'seances', label: `Fiches (${mesSeancesOuvertes.length})` }].map(v => (
                 <button key={v.id} role="tab" aria-selected={biblioVue === v.id} className="df-onglet" onClick={() => setBiblioVue(v.id)}>{v.label}</button>
@@ -12961,6 +12965,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
           <Suspense fallback={<SectionLoader />}><AnalyseVideo userId={userId} equipeActiveId={equipeActive?.id} equipeUnique={mesEquipes.length <= 1} clubNom={profilEdu?.club} lang={lang} joueurs={joueurs} /></Suspense>
         )}
 
+        {activeSection === 'prep_physique' && <BanniereRubrique cle="prep-physique" />}
         {activeSection === 'prep_physique' && (
           <Suspense fallback={<SectionLoader />}><GestionPrepPhysique educateurId={userId} clubId={clubAffiliation?.club_id} equipeActiveId={equipeActive?.id} equipeUnique={mesEquipes.length <= 1} equipeActiveNom={equipeActive?.nom} chargeAcces={outils.outilActif('suivi_joueurs') && !educateurIdOverride} readOnly={!canEdit('prep_physique')} isMobile={isMobile} lang={lang} ressenti={{ demandes: [...Object.values(demandesNote), ...Object.values(demandesMatch)], reponses: reponsesNote, absences: absencesNote }} ouverture={ouverturePrepa} /></Suspense>
         )}
@@ -12995,11 +13000,13 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
         {activeSection === 'tactipad' && (
           <div>
+            <BanniereRubrique cle="tacticboard" />
             <TitreEcran titre={t('nav_tacticboard', lang)} sousTitre={t('tactic_dessine_schemas', lang)} />
             <Suspense fallback={null}><Tactipad userId={userId} lang={lang} equipeActiveId={equipeActive?.id} categories={mesEquipes} lectureSeule={!!permissions} /></Suspense>
           </div>
         )}
 
+        {['projet_sportif', 'projet_club_cff4'].includes(activeSection) && <BanniereRubrique cle="projets" />}
         {['projet_sportif', 'projet_club_cff4'].includes(activeSection) && (
           <SousOngletsBar
             items={[{ key: 'projet_sportif', label: 'Projet Sportif' }, { key: 'projet_club_cff4', label: 'Projet Club CFF4' }].filter(it => canView(it.key))}
