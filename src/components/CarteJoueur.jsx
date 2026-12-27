@@ -35,7 +35,7 @@ export default function CarteJoueur({ userId, saison = saisonActuelle(), stats, 
     const finPeriode = aujourdHui < date_fin ? aujourdHui : date_fin
 
     const [{ data: profil, error: errProfil }, { data: statsRows }, { data: badges }, { data: affiliation }] = await Promise.all([
-      supabase.from('profiles').select('prenom, nom, poste, categorie, club, avatar_url').eq('id', userId).maybeSingle(),
+      supabase.from('profiles').select('prenom, nom, poste, categorie, niveau_equipe, club, avatar_url').eq('id', userId).maybeSingle(),
       supabase.from('stats_match_joueur').select('buts, passes_decisives, buts_encaisses').eq('joueur_id', userId).gte('date', date_debut).lte('date', date_fin),
       supabase.from('joueur_badges').select('*').eq('joueur_id', userId).eq('saison', saison),
       supabase.from('affiliations').select('educateur_id, equipe_joueur_id').eq('joueur_id', userId).eq('statut', 'accepte').maybeSingle(),
@@ -125,7 +125,7 @@ export default function CarteJoueur({ userId, saison = saisonActuelle(), stats, 
 
   const carte = {
     note: ovr, poste: abrev, nom: `${profil.prenom || ''} ${profil.nom || ''}`.trim(),
-    stats: chiffres, photo: profil.avatar_url, drapeau: false,
+    stats: chiffres, photo: profil.avatar_url, drapeau: false, niveau: profil.niveau_equipe, categorie: profil.categorie,
     ecusson: logoClub ? <img src={logoClub} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,.6))' }} /> : undefined,
   }
 

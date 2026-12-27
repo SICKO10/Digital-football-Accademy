@@ -20,6 +20,8 @@ export const joueurDemoReel = {
   note: 66,
   poste: 'MIL',
   nom: 'Rayan Attia',
+  niveau: 'Regional 2',
+  categorie: 'U18',
   drapeau: false,
   stats: [
     { cle: 'BUTS', icone: 'TIR', valeur: 0 },

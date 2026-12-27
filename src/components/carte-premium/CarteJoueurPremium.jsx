@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { useCadrageVisage } from '../../lib/cadrageVisage'
 import { useLogoTransparent } from './logoTransparent'
+import { useLogoNiveau } from '../../lib/logoNiveau'
 
 // Carte joueur premium « collection » : noir charbon, double liseré or, éclairage de
 // stade. Composant de présentation autonome : aucune donnée, aucun thème, aucun appel
@@ -88,7 +89,7 @@ const Silhouette = ({ uid }) => (
 )
 
 export default function CarteJoueurPremium({
-  note, poste, nom, stats = [], photo, drapeau, ecusson, fixe = false, largeur, couleur, theme = 'vert', cadre: cadreFourni,
+  note, poste, nom, stats = [], photo, drapeau, ecusson, niveau, categorie, fixe = false, largeur, couleur, theme = 'vert', cadre: cadreFourni,
 }) {
   const uid = useId().replace(/:/g, '')
   const ref = useRef(null)
@@ -100,6 +101,7 @@ export default function CarteJoueurPremium({
   const cadre = cadreFourni !== undefined ? cadreFourni : cadreAuto
   const logo = useLogoTransparent()
   const or = couleur || T.plat
+  const logoNiveau = useLogoNiveau(niveau, categorie, or)
 
   const bouger = (e) => {
     if (fixe || e.pointerType !== 'mouse' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
@@ -271,12 +273,16 @@ export default function CarteJoueurPremium({
             ))}
         </div>
 
-        {/* terrain en bas */}
-        <div style={{ position: 'absolute', bottom: '5.2%', left: `calc(50% - ${u(7)})`, width: u(14), height: u(8.9) }}>
-          <svg viewBox="0 0 60 38" width="100%" height="100%" fill="none" stroke={or} strokeWidth="1.6">
-            <rect x="2" y="2" width="56" height="34" /><path d="M30 2v34" /><circle cx="30" cy="19" r="5.4" /><rect x="2" y="11" width="9" height="16" /><rect x="49" y="11" width="9" height="16" />
-          </svg>
-        </div>
+        {/* logo du niveau pratiqué en bas (petit terrain tant que le logo n'existe pas) */}
+        {logoNiveau ? (
+          <img src={logoNiveau} alt="" style={{ position: 'absolute', bottom: '5.6%', left: `calc(50% - ${u(9)})`, width: u(18), height: u(18), objectFit: 'contain' }} />
+        ) : (
+          <div style={{ position: 'absolute', bottom: '5.2%', left: `calc(50% - ${u(7)})`, width: u(14), height: u(8.9) }}>
+            <svg viewBox="0 0 60 38" width="100%" height="100%" fill="none" stroke={or} strokeWidth="1.6">
+              <rect x="2" y="2" width="56" height="34" /><path d="M30 2v34" /><circle cx="30" cy="19" r="5.4" /><rect x="2" y="11" width="9" height="16" /><rect x="49" y="11" width="9" height="16" />
+            </svg>
+          </div>
+        )}
       </div>
     </div>
   )
