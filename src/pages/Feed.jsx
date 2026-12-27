@@ -421,13 +421,13 @@ function Feed() {
 
   return (
     <div style={{ minHeight: '100vh', background: colors.background.base, color: 'white', fontFamily: 'sans-serif' }}>
-      <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 2rem', borderBottom: '1px solid #222', position: 'sticky', top: 0, background: '#0a0a0aee', zIndex: 100 }}>
+      <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: 'calc(1rem + env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) 1rem max(1rem, env(safe-area-inset-left, 0px))', borderBottom: '1px solid #222', position: 'sticky', top: 0, background: '#0a0a0aee', zIndex: 100 }}>
         <div onClick={() => navigate('/')} style={{ fontSize: '18px', fontWeight: '700', cursor: 'pointer' }}>Digital<span style={{ color: colors.accent.green }}>Football</span></div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           {favoriIds.length > 0 && vue === 'videos' && (
             <button onClick={() => setVue('favoris')} style={{ background: '#f59e0b15', border: '1px solid #f59e0b40', color: '#f59e0b', padding: '6px 14px', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}><Ic><IconStar size={14} filled /></Ic>{t('feed_favoris', lang)} ({favoriIds.length})</button>
           )}
-          <button onClick={() => navigate(isClub ? '/club' : isRecruteur ? '/scout-club' : '/dashboard')} style={{ background: colors.accent.green, color: colors.background.base, border: 'none', padding: '8px 20px', borderRadius: '8px', fontWeight: '600', cursor: 'pointer' }}>
+          <button onClick={() => navigate(isClub ? '/club' : isRecruteur ? '/scout-club' : '/dashboard')} style={{ background: colors.accent.green, color: colors.background.base, border: 'none', padding: '0 18px', minHeight: '44px', borderRadius: '8px', fontWeight: '600', cursor: 'pointer', whiteSpace: 'nowrap' }}>
             {isRecruteur ? t('feed_scout_center', lang) : t('feed_mon_espace', lang)}
           </button>
         </div>

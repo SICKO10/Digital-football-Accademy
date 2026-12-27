@@ -115,16 +115,24 @@ function ModalClotureProgramme({ programme, onClose, onSave }) {
     note_qualite_technique: programme.note_qualite_technique || 0,
   })
   const [loading, setLoading] = useState(false)
+  const [erreur, setErreur] = useState(null)
 
   const handleCloturer = async () => {
     setLoading(true)
+    setErreur(null)
+    // La base n'accepte que des notes de 1 à 5 : une note laissée vide (0)
+    // est enregistrée comme « non renseignée » au lieu de bloquer la clôture.
     const { data, error } = await supabase.from('programmes_prep').update({
       ...form,
+      note_capacite_match: form.note_capacite_match || null,
+      note_reperes_tactiques: form.note_reperes_tactiques || null,
+      note_qualite_technique: form.note_qualite_technique || null,
       statut: 'cloture',
       cloture_le: new Date().toISOString(),
     }).eq('id', programme.id).select().single()
     setLoading(false)
-    if (!error) onSave(data)
+    if (error) { setErreur("La clôture n'a pas été enregistrée. Réessaie dans un instant."); return }
+    onSave(data)
   }
 
   const inp = { width: '100%', background: st.card2, border: `1px solid ${st.border}`, borderRadius: 6, padding: '10px 14px', color: st.text, fontSize: 16, boxSizing: 'border-box' }
@@ -147,6 +155,7 @@ function ModalClotureProgramme({ programme, onClose, onSave }) {
           <EtoilesNote label="Repères tactiques" valeur={form.note_reperes_tactiques} onChange={n => setForm(f => ({ ...f, note_reperes_tactiques: n }))} st={st} />
           <EtoilesNote label="Qualité technique" valeur={form.note_qualite_technique} onChange={n => setForm(f => ({ ...f, note_qualite_technique: n }))} st={st} />
         </div>
+        {erreur && <p role="alert" style={{ color: st.text, fontSize: 13, fontWeight: 600, marginTop: 16, padding: '10px 12px', borderRadius: 6, border: `1px solid ${st.border}`, boxShadow: `inset 3px 0 0 ${st.brand}` }}>{erreur}</p>}
         <div style={{ display: 'flex', gap: 12, marginTop: 24, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={{ padding: '10px 20px', background: st.card2, border: `1px solid ${st.border}`, borderRadius: 6, color: st.text, cursor: 'pointer' }}>Annuler</button>
           <button onClick={handleCloturer} disabled={loading} style={{ padding: '10px 20px', background: st.brand, border: '1px solid transparent', borderRadius: 6, color: st.surBrand, fontWeight: 700, cursor: 'pointer' }}>{loading ? '...' : 'Clôturer'}</button>
