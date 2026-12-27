@@ -33,8 +33,9 @@ function chargerImage(url) {
   })
 }
 
-function versBlob(canvas, qualite) {
-  return new Promise(resolve => canvas.toBlob(resolve, 'image/webp', qualite))
+// WebP quand le navigateur sait le produire ; sinon (Safari) JPEG. Les deux sont autorisés par le stockage.
+function versBlob(canvas, qualite, type) {
+  return new Promise(resolve => canvas.toBlob(resolve, type, qualite))
 }
 
 export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, onFermer, onChange }) {
@@ -168,11 +169,16 @@ export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, o
       const c = document.createElement('canvas')
       c.width = LARGEUR_SORTIE; c.height = HAUTEUR_SORTIE
       c.getContext('2d').drawImage(image.img, z.sx, z.sy, z.sw, z.sh, 0, 0, LARGEUR_SORTIE, HAUTEUR_SORTIE)
-      let blob = await versBlob(c, 0.85)
-      if (blob && blob.type !== 'image/webp') throw new Error('format')
+      let type = 'image/webp'
+      let blob = await versBlob(c, 0.85, type)
+      if (blob && blob.type !== 'image/webp') {
+        type = 'image/jpeg'
+        blob = await versBlob(c, 0.85, type)
+      }
+      if (blob && blob.type !== type) throw new Error('format')
       for (const q of [0.7, 0.55]) {
         if (blob && blob.size <= TAILLE_MAX_SORTIE) break
-        blob = await versBlob(c, q)
+        blob = await versBlob(c, q, type)
       }
       if (!blob || blob.size > TAILLE_MAX_SORTIE) throw new Error('taille')
       await envoyerBanniere(chemin, blob)

@@ -32,7 +32,7 @@ export async function urlBanniere(chemin, { forcer = false } = {}) {
 }
 
 export async function envoyerBanniere(chemin, blob) {
-  const { error } = await supabase.storage.from(BUCKET).upload(chemin, blob, { contentType: 'image/webp', upsert: true, cacheControl: '3600' })
+  const { error } = await supabase.storage.from(BUCKET).upload(chemin, blob, { contentType: blob.type || 'image/webp', upsert: true, cacheControl: '3600' })
   memoire.delete(chemin)
   if (error) throw error
 }
