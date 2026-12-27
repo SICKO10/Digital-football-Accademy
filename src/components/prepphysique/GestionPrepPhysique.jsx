@@ -5,6 +5,8 @@ import { useStPalette as useSt } from '../../lib/useStFinance'
 import { TitreEcran, Etiquette, Icone } from '../identite'
 import { CLASSE_BOUTON_SECONDAIRE, CLASSE_CHAMP } from '../../lib/identite'
 import ChargeTravailEquipe from './ChargeTravailEquipe'
+import AccueilPrepPhysique from './AccueilPrepPhysique'
+import { useChargeEquipe } from './useChargeEquipe'
 
 import { Star, Check, X, ArrowLeft, Lock } from 'lucide-react'
 
@@ -279,9 +281,9 @@ function NavBarVues({ vue, programmeTitre, onBack, onSuivi, onStats, onClassemen
   )
 }
 
-export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveId, equipeUnique = true, equipeActiveNom = null, chargeAcces = false, readOnly = false, isMobile = false, lang = 'fr' }) {
+export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveId, equipeUnique = true, equipeActiveNom = null, chargeAcces = false, readOnly = false, isMobile = false, lang = 'fr', ressenti = null, ouverture = null }) {
   const st = useSt()
-  const [vue, setVue] = useState('programmes')
+  const [vue, setVue] = useState('accueil') // accueil (3 blocs) | programmes | tests | charge | detail | suivi | stats | classement
   const [programmes, setProgrammes] = useState([])
   const [selectedProgramme, setSelectedProgramme] = useState(null)
   const [seances, setSeances] = useState([])
@@ -298,6 +300,19 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
   const [scanLoading, setScanLoading] = useState(false)
   const [scanResultat, setScanResultat] = useState(null)
   const [joueurOuvert, setJoueurOuvert] = useState(null) // id du joueur déplié dans l'onglet Stats
+  // Lecture unique de la charge : chiffre clé de l'accueil et vue Charge de travail.
+  const charge = useChargeEquipe(equipeActiveId, chargeAcces && !readOnly)
+  // Vue Charge de travail : Par joueur ou Par séance (ressenti RPE), mémorisée pendant la session.
+  const [chargeMode, setChargeModeBrut] = useState(() => { try { return sessionStorage.getItem('df_charge_mode') === 'seance' ? 'seance' : 'joueur' } catch { return 'joueur' } })
+  const setChargeMode = (m) => { setChargeModeBrut(m); try { sessionStorage.setItem('df_charge_mode', m) } catch { /* stockage indisponible : pas grave */ } }
+  // Lien profond (ex. « Voir le détail » d'une séance) : ouvre Charge de travail sur la vue demandée.
+  const [demandeIdOuverte, setDemandeIdOuverte] = useState(null)
+  useEffect(() => {
+    if (!ouverture || ouverture.vue !== 'charge' || !chargeAcces) return
+    setChargeMode(ouverture.mode === 'seance' ? 'seance' : 'joueur')
+    setDemandeIdOuverte(ouverture.demandeId || null)
+    setVue('charge')
+  }, [ouverture, chargeAcces]) // eslint-disable-line react-hooks/exhaustive-deps
   const [testForm, setTestForm] = useState({ joueur_id: '', date_test: new Date().toISOString().split('T')[0], cmj_cm: '', sprint_10m_s: '', sprint_30m_s: '', test_30_15_kmh: '', notes: '' })
   const [savingTest, setSavingTest] = useState(false)
   const [testEnEdition, setTestEnEdition] = useState(null) // ligne tests_physiques en cours d'édition, ou null
@@ -366,6 +381,9 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
       : (data || [])
     setTests(filtres)
   }
+
+  // Chiffre clé « Tests physiques » de l'accueil : même lecture que la vue Tests, faite plus tôt.
+  useEffect(() => { loadTests() }, [equipeActiveId])
 
   const ouvrirProgramme = async (p) => {
     setSelectedProgramme(p); setVue('detail')
@@ -584,85 +602,9 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
     </div>
   )
 
-  // VUE PROGRAMMES
-  if (vue === 'programmes') return (
-    <div style={{ padding: 16 }}>
-      <TitreEcran titre={t('phys_titre', lang)} sousTitre={t('phys_programmes_joueurs', lang)} actions={(
-        <>
-          <button onClick={ouvrirTests} style={{ padding: '10px 20px', background: st.card2, border: `1px solid ${st.border}`, borderRadius: 6, color: st.text, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>Tests physiques</button>
-          {chargeAcces && !readOnly && (
-            <button onClick={() => setVue('charge')} style={{ padding: '10px 20px', background: st.card2, border: `1px solid ${st.border}`, borderRadius: 6, color: st.text, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>{t('charge_bouton', lang)}</button>
-          )}
-          {!readOnly && (
-            <>
-              <label style={{
-                minHeight: 44, padding: '0 20px', background: 'transparent', border: `1px solid ${st.border}`,
-                borderRadius: 6, color: st.text, fontWeight: 700, fontSize: 13,
-                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
-              }}>
-                {t('phys_scanner_programme', lang)}
-                <input type="file" accept="image/*,application/pdf" style={{ display: 'none' }}
-                  onChange={handleScanProgramme} disabled={scanLoading} />
-              </label>
-              <button onClick={() => setShowCreerProgramme(true)} style={{ padding: '10px 20px', background: st.brand, border: '1px solid transparent', borderRadius: 6, color: st.surBrand, fontWeight: 700, cursor: 'pointer' }}>+ {t('phys_nouveau_programme', lang)}</button>
-            </>
-          )}
-        </>
-      )} />
-      {readOnly && (
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: st.card2, border: `1px solid ${st.border}`, boxShadow: `inset 3px 0 0 ${st.blue}`, color: st.text, fontSize: 13, fontWeight: 600, padding: '4px 12px', borderRadius: 4, marginBottom: 16 }}>
-          {t('equipe_mode_lecture', lang)}
-        </div>
-      )}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-        {[
-          { id: 'en_cours', label: `En cours (${programmes.filter(p => p.statut === 'actif').length})` },
-          { id: 'archivees', label: `Archivées (${programmes.filter(p => p.statut !== 'actif').length})` },
-        ].map(o => (
-          <button key={o.id} onClick={() => setFiltreProgrammes(o.id)}
-            aria-pressed={filtreProgrammes === o.id}
-            style={{ minHeight: 44, padding: '0 16px', borderRadius: 6, border: `1px solid ${filtreProgrammes === o.id ? st.brand : st.border}`, background: filtreProgrammes === o.id ? st.brand : 'transparent', color: filtreProgrammes === o.id ? st.surBrand : st.text, fontSize: 14, fontWeight: filtreProgrammes === o.id ? 700 : 500, cursor: 'pointer' }}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-      {(() => {
-        const programmesFiltres = programmes.filter(p => filtreProgrammes === 'en_cours' ? p.statut === 'actif' : p.statut !== 'actif')
-        return programmesFiltres.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 20px', color: st.muted }}>
-          <div style={{ color: st.text, marginBottom: 8 }}>{filtreProgrammes === 'archivees' ? 'Aucun programme archivé pour l\'instant.' : t('phys_aucun_programme', lang)}</div>
-          {filtreProgrammes === 'en_cours' && <div style={{ fontSize: 14 }}>{t('phys_creer_premier', lang)}</div>}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {programmesFiltres.map(p => (
-            <div key={p.id} onClick={() => ouvrirProgramme(p)} style={{ background: st.card, border: `1px solid ${st.border}`, borderRadius: 6, padding: 20, cursor: 'pointer' }}
-              onMouseEnter={e => e.currentTarget.style.borderColor = st.brand}
-              onMouseLeave={e => e.currentTarget.style.borderColor = st.border}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
-                  <div style={{ color: st.text, fontWeight: 700, fontSize: 16, marginBottom: 4 }}>{p.titre}</div>
-                  {p.description && <div style={{ color: st.muted, fontSize: 13, marginBottom: 8 }}>{p.description}</div>}
-                  <div style={{ color: st.muted, fontSize: 12 }}>{new Date(p.date_debut).toLocaleDateString('fr-FR')} → {new Date(p.date_fin).toLocaleDateString('fr-FR')} · {p.nb_semaines} semaine{p.nb_semaines > 1 ? 's' : ''}</div>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
-                  <span style={{ background: st.card2, border: `1px solid ${st.border}`, color: st.text, padding: '4px 10px', borderRadius: 4, fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 1, background: p.statut === 'actif' ? st.green : st.border }} />
-                    {p.statut === 'actif' ? t('phys_actif', lang) : t('phys_termine', lang)}
-                  </span>
-                  {!readOnly && (
-                    <button onClick={e => { e.stopPropagation(); supprimerProgramme(p.id) }}
-                      className={CLASSE_BOUTON_SECONDAIRE} style={{ minHeight: 44, padding: '0 14px', background: 'transparent', border: `1px solid ${st.red}`, borderRadius: 6, color: st.text, cursor: 'pointer', fontSize: 14 }}>
-                      Supprimer
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )
-      })()}
+  // Fenêtres communes à l'accueil et à la liste des programmes (création, résultat du scan, analyse en cours).
+  const modalesProgrammes = (
+    <>
       {showCreerProgramme && (
         <ModalCreerProgramme educateurId={educateurId} equipeActiveId={equipeActiveId} onClose={() => setShowCreerProgramme(false)}
           onSave={(p) => { setProgrammes(prev => [p, ...prev]); setShowCreerProgramme(false); ouvrirProgramme(p) }} />
@@ -738,18 +680,112 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
           </div>
         </div>
       )}
+    </>
+  )
+
+  // ACCUEIL : 3 blocs (Programmes, Tests, Charge de travail)
+  if (vue === 'accueil') return (
+    <>
+      <AccueilPrepPhysique programmes={programmes} tests={tests} charge={charge} chargeAcces={chargeAcces} readOnly={readOnly}
+        scanLoading={scanLoading} isMobile={isMobile} lang={lang}
+        onProgrammes={() => { setFiltreProgrammes('en_cours'); setVue('programmes') }}
+        onCreer={() => setShowCreerProgramme(true)}
+        onScanner={handleScanProgramme}
+        onTests={ouvrirTests}
+        onCharge={() => setVue('charge')} />
+      {modalesProgrammes}
+    </>
+  )
+
+  // VUE PROGRAMMES
+  if (vue === 'programmes') return (
+    <div style={{ padding: 16 }}>
+      <TitreEcran titre={t('prepa_prog_titre', lang)} sousTitre={t('phys_programmes_joueurs', lang)} actions={(
+        <>
+          <button onClick={() => setVue('accueil')} className={CLASSE_BOUTON_SECONDAIRE} style={{ minHeight: 44, padding: '0 16px', background: 'transparent', border: `1px solid ${st.border}`, borderRadius: 6, color: st.text, cursor: 'pointer', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icone icone={ArrowLeft} />{t('phys_retour', lang)}</button>
+          {!readOnly && (
+            <>
+              <label style={{
+                minHeight: 44, padding: '0 20px', background: 'transparent', border: `1px solid ${st.border}`,
+                borderRadius: 6, color: st.text, fontWeight: 700, fontSize: 13,
+                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                {t('phys_scanner_programme', lang)}
+                <input type="file" accept="image/*,application/pdf" style={{ display: 'none' }}
+                  onChange={handleScanProgramme} disabled={scanLoading} />
+              </label>
+              <button onClick={() => setShowCreerProgramme(true)} style={{ padding: '10px 20px', background: st.brand, border: '1px solid transparent', borderRadius: 6, color: st.surBrand, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>{t('prepa_prog_creer', lang)}</button>
+            </>
+          )}
+        </>
+      )} />
+      {readOnly && (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: st.card2, border: `1px solid ${st.border}`, boxShadow: `inset 3px 0 0 ${st.blue}`, color: st.text, fontSize: 13, fontWeight: 600, padding: '4px 12px', borderRadius: 4, marginBottom: 16 }}>
+          {t('equipe_mode_lecture', lang)}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+        {[
+          { id: 'en_cours', label: `En cours (${programmes.filter(p => p.statut === 'actif').length})` },
+          { id: 'archivees', label: `Archivées (${programmes.filter(p => p.statut !== 'actif').length})` },
+        ].map(o => (
+          <button key={o.id} onClick={() => setFiltreProgrammes(o.id)}
+            aria-pressed={filtreProgrammes === o.id}
+            style={{ minHeight: 44, padding: '0 16px', borderRadius: 6, border: `1px solid ${filtreProgrammes === o.id ? st.brand : st.border}`, background: filtreProgrammes === o.id ? st.brand : 'transparent', color: filtreProgrammes === o.id ? st.surBrand : st.text, fontSize: 14, fontWeight: filtreProgrammes === o.id ? 700 : 500, cursor: 'pointer' }}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {(() => {
+        const programmesFiltres = programmes.filter(p => filtreProgrammes === 'en_cours' ? p.statut === 'actif' : p.statut !== 'actif')
+        return programmesFiltres.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '60px 20px', color: st.muted }}>
+          <div style={{ color: st.text, marginBottom: 8 }}>{filtreProgrammes === 'archivees' ? 'Aucun programme archivé pour l\'instant.' : t('phys_aucun_programme', lang)}</div>
+          {filtreProgrammes === 'en_cours' && <div style={{ fontSize: 14 }}>{t('phys_creer_premier', lang)}</div>}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {programmesFiltres.map(p => (
+            <div key={p.id} onClick={() => ouvrirProgramme(p)} style={{ background: st.card, border: `1px solid ${st.border}`, borderRadius: 6, padding: 20, cursor: 'pointer' }}
+              onMouseEnter={e => e.currentTarget.style.borderColor = st.brand}
+              onMouseLeave={e => e.currentTarget.style.borderColor = st.border}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div>
+                  <div style={{ color: st.text, fontWeight: 700, fontSize: 16, marginBottom: 4 }}>{p.titre}</div>
+                  {p.description && <div style={{ color: st.muted, fontSize: 13, marginBottom: 8 }}>{p.description}</div>}
+                  <div style={{ color: st.muted, fontSize: 12 }}>{new Date(p.date_debut).toLocaleDateString('fr-FR')} → {new Date(p.date_fin).toLocaleDateString('fr-FR')} · {p.nb_semaines} semaine{p.nb_semaines > 1 ? 's' : ''}</div>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+                  <span style={{ background: st.card2, border: `1px solid ${st.border}`, color: st.text, padding: '4px 10px', borderRadius: 4, fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 1, background: p.statut === 'actif' ? st.green : st.border }} />
+                    {p.statut === 'actif' ? t('phys_actif', lang) : t('phys_termine', lang)}
+                  </span>
+                  {!readOnly && (
+                    <button onClick={e => { e.stopPropagation(); supprimerProgramme(p.id) }}
+                      className={CLASSE_BOUTON_SECONDAIRE} style={{ minHeight: 44, padding: '0 14px', background: 'transparent', border: `1px solid ${st.red}`, borderRadius: 6, color: st.text, cursor: 'pointer', fontSize: 14 }}>
+                      Supprimer
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )
+      })()}
+      {modalesProgrammes}
     </div>
   )
 
   // VUE TESTS PHYSIQUES — autonome, pas liée à un programme
   if (vue === 'charge') return (
-    <ChargeTravailEquipe equipeId={equipeActiveId} equipeNom={equipeActiveNom} educateurId={educateurId} isMobile={isMobile} lang={lang} onRetour={() => setVue('programmes')} />
+    <ChargeTravailEquipe equipeId={equipeActiveId} equipeNom={equipeActiveNom} educateurId={educateurId} donnees={charge} ressenti={ressenti ? { ...ressenti, demandeIdOuverte } : null} mode={chargeMode} onMode={setChargeMode} equipeUnique={equipeUnique} isMobile={isMobile} lang={lang} onRetour={() => setVue('accueil')} />
   )
 
   if (vue === 'tests') return (
     <div style={{ padding: 16 }}>
-      <TitreEcran titre="Tests physiques" actions={(
-        <button onClick={() => setVue('programmes')} className={CLASSE_BOUTON_SECONDAIRE} style={{ minHeight: 44, padding: '0 16px', background: 'transparent', border: `1px solid ${st.border}`, borderRadius: 6, color: st.text, cursor: 'pointer', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icone icone={ArrowLeft} />Retour</button>
+      <TitreEcran titre={t('prepa_tests_titre', lang)} actions={(
+        <button onClick={() => setVue('accueil')} className={CLASSE_BOUTON_SECONDAIRE} style={{ minHeight: 44, padding: '0 16px', background: 'transparent', border: `1px solid ${st.border}`, borderRadius: 6, color: st.text, cursor: 'pointer', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icone icone={ArrowLeft} />Retour</button>
       )} />
 
       {!readOnly && (

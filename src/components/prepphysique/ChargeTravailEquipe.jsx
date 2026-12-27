@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../supabase'
 import { t, localeOf } from '../../lib/translations'
 import { useSt, useStPalette } from '../../lib/useStFinance'
@@ -9,16 +9,14 @@ import ChargeTravailJoueur from './ChargeTravailJoueur'
 import BoutonTutoriel from '../tutoriels/BoutonTutoriel'
 import { TutorielCharge } from '../tutoriels/TutorielsEducateur'
 import { tutorielDejaVu, marquerTutorielVu, useTutorielsVus } from '../../lib/tutoriels'
-import { syntheseJoueur, trierParPreoccupation, activeParDefaut } from '../../lib/chargeTravail'
+import { activeParDefaut } from '../../lib/chargeTravail'
+import { jourLocal } from './useChargeEquipe'
+import RessentiParSeance from './RessentiParSeance'
 
 // Vue « Charge de travail » d'une équipe (Préparation physique).
 // Les données viennent de la fonction SQL charge_travail_equipe (une ligne par
 // joueur visé et par séance ou match) ; tous les calculs sont dans
 // src/lib/chargeTravail.js. Le joueur ne voit jamais cet écran.
-
-const JOURS_HISTORIQUE = 60
-
-const jourLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 // Un chiffre arrondi, séparateur décimal selon la langue ; null -> « – ».
 const fmt = (n, lang, decimales = 0) => n == null || !Number.isFinite(n)
@@ -28,11 +26,11 @@ const fmt = (n, lang, decimales = 0) => n == null || !Number.isFinite(n)
 const ORDRE_LEGENDE = ['pas_assez', 'sous_charge', 'rythme_habituel', 'a_surveiller', 'montee_trop_rapide']
 const COULEUR_PAR_CLE = { pas_assez: 'gris', sous_charge: 'bleu', rythme_habituel: 'vert', a_surveiller: 'orange', montee_trop_rapide: 'rouge' }
 
-export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, isMobile = false, lang = 'fr', onRetour }) {
+export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, donnees, ressenti, mode = 'joueur', onMode, equipeUnique = true, isMobile = false, lang = 'fr', onRetour }) {
   const st = useSt()
   const pal = useStPalette()
-  const [lignes, setLignes] = useState(null) // null = chargement
-  const [erreur, setErreur] = useState(false)
+  // Lignes de la fonction SQL : lues une seule fois par l'accueil (useChargeEquipe).
+  const { lignes, erreur, recharger, analyse } = donnees
   const [reglage, setReglage] = useState(null) // ligne charge_travail_reglages ou null
   const [reglageCharge, setReglageCharge] = useState(false)
   const [form, setForm] = useState({ actif: true, envoi_auto_match: true, duree: '' })
@@ -48,15 +46,10 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
 
   const parDefaut = activeParDefaut(equipeNom)
 
+  // Réglages de l'équipe (lecture légère) ; les lignes de charge viennent de l'accueil.
   const charger = useCallback(async () => {
-    if (!equipeId) { setLignes([]); setReglageCharge(true); return }
-    setLignes(null); setErreur(false)
-    const depuis = new Date(); depuis.setDate(depuis.getDate() - JOURS_HISTORIQUE)
-    const [rpc, reg] = await Promise.all([
-      supabase.rpc('charge_travail_equipe', { p_club_categorie_id: equipeId, p_depuis: jourLocal(depuis) }),
-      supabase.from('charge_travail_reglages').select('id, actif, envoi_auto_match, duree_seance_defaut').eq('club_categorie_id', equipeId).maybeSingle(),
-    ])
-    if (rpc.error) { setErreur(true); setLignes([]) } else setLignes(rpc.data || [])
+    if (!equipeId) { setReglageCharge(true); return }
+    const reg = await supabase.from('charge_travail_reglages').select('id, actif, envoi_auto_match, duree_seance_defaut').eq('club_categorie_id', equipeId).maybeSingle()
     const r = reg.error ? null : reg.data
     setReglage(r)
     setForm({
@@ -71,39 +64,6 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
 
   const aujourdhui = jourLocal(new Date())
 
-  const analyse = useMemo(() => {
-    const parJoueur = new Map()
-    for (const l of lignes || []) {
-      if (!parJoueur.has(l.joueur_id)) parJoueur.set(l.joueur_id, { id: l.joueur_id, prenom: l.prenom, nom: l.nom, lignes: [] })
-      parJoueur.get(l.joueur_id).lignes.push(l)
-    }
-    const joueurs = [...parJoueur.values()].map(j => {
-      const s = syntheseJoueur(j.lignes, aujourdhui)
-      return { ...j, ...s }
-    })
-    // Dernier match demandé : celui dont la date est la plus récente.
-    let dernierMatch = null
-    for (const l of lignes || []) {
-      if (l.type_activite !== 'match') continue
-      if (!dernierMatch || l.date_activite > dernierMatch.date || (l.date_activite === dernierMatch.date && l.demande_id > dernierMatch.demande)) {
-        dernierMatch = { date: l.date_activite, demande: l.demande_id }
-      }
-    }
-    const sansReponseMatch = dernierMatch
-      ? new Set((lignes || []).filter(l => l.demande_id === dernierMatch.demande && l.statut === 'sans_reponse').map(l => l.joueur_id))
-      : new Set()
-    let repondu = 0, demande = 0
-    for (const j of joueurs) { if (j.taux) { repondu += j.taux.repondu; demande += j.taux.demande } }
-    const tries = trierParPreoccupation(joueurs.map(j => ({ ...j, sansReponseMatch: sansReponseMatch.has(j.id) })))
-    return {
-      joueurs: tries,
-      repondu, demande,
-      nbMontee: tries.filter(j => j.feu.couleur === 'rouge').length,
-      nbSurveiller: tries.filter(j => j.feu.couleur === 'orange').length,
-      nbSansReponse: sansReponseMatch.size,
-    }
-  }, [lignes, aujourdhui])
-
   const debutSemaine = (() => { const d = new Date(); d.setDate(d.getDate() - 6); return d })()
   const dateCourte = (d) => d.toLocaleDateString(localeOf(lang), { day: 'numeric', month: 'short' })
   const titreSemaine = t('charge_semaine_du', lang).replace('{a}', dateCourte(debutSemaine)).replace('{b}', dateCourte(new Date()))
@@ -113,7 +73,7 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
 
   const couleurFeu = (couleur) => ({ rouge: pal.red, orange: pal.yellow, vert: pal.green, bleu: pal.blue, gris: pal.muted }[couleur])
 
-  const ficheJoueur = joueurOuvert ? analyse.joueurs.find(j => j.id === joueurOuvert) : null
+  const ficheJoueur = joueurOuvert && analyse ? analyse.joueurs.find(j => j.id === joueurOuvert) : null
   if (ficheJoueur) {
     return <ChargeTravailJoueur joueur={ficheJoueur} aujourdhui={aujourdhui} couleurFeu={couleurFeu} isMobile={isMobile} lang={lang} onRetour={() => setJoueurOuvert(null)} />
   }
@@ -141,6 +101,7 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
     if (error) { setMessage({ ok: false, texte: t('charge_erreur_enreg', lang) }); return }
     setMessage({ ok: true, texte: t('charge_enregistre', lang) })
     charger()
+    recharger() // la durée habituelle change les durées estimées
   }
 
   const equipeActive = reglage ? (reglage.actif ?? parDefaut) : parDefaut
@@ -165,6 +126,22 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
         </>
       )} />
 
+      {/* Deux vues : Par joueur (feux, fiches, réglages) et Par séance (ressenti RPE des séances et matchs) */}
+      <div role="group" aria-label={t('charge_vue_aria', lang)} style={{ display: 'flex', gap: 6, background: pal.card2, borderRadius: 6, padding: 4, marginBottom: 16 }}>
+        {[['joueur', t('charge_vue_joueur', lang)], ['seance', t('charge_vue_seance', lang)]].map(([cle, libelle]) => (
+          <button key={cle} type="button" onClick={() => onMode?.(cle)} aria-pressed={mode === cle}
+            style={{ flex: 1, minHeight: 44, borderRadius: 4, border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 14,
+              background: mode === cle ? pal.brand : 'transparent', color: mode === cle ? pal.surBrand : pal.text, transition: 'all 0.15s' }}>
+            {libelle}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'seance' ? (
+        <RessentiParSeance demandes={ressenti?.demandes} reponses={ressenti?.reponses} absences={ressenti?.absences}
+          equipeActiveId={equipeId} equipeUnique={equipeUnique} demandeIdOuverte={ressenti?.demandeIdOuverte} isMobile={isMobile} lang={lang} />
+      ) : (
+      <>
       {!equipeId && <div style={{ ...carte, color: pal.muted }}>{t('charge_pas_equipe', lang)}</div>}
 
       {equipeId && (lignes === null || !reglageCharge) && <div style={{ color: pal.muted, padding: 24 }}>{t('charge_chargement', lang)}</div>}
@@ -280,6 +257,8 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
             </div>
           </div>
         </>
+      )}
+      </>
       )}
     </div>
   )

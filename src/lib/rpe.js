@@ -2,7 +2,7 @@
 // donnée par le joueur environ 30 minutes après la séance, qui combine
 // fatigue musculaire, souffle et stress mental. Échelle et libellés fournis
 // par l'utilisateur — partagés par le formulaire joueur (NoteSeanceForm) et
-// la page Ressenti RPE de l'éducateur, pour que les deux parlent la même
+// l'écran Par séance de Charge de travail (Préparation physique), pour que les deux parlent la même
 // langue. couleur = clé de colors.accent (cf. tokens.js).
 export const ZONES_RPE = [
   { min: 0, max: 1, label: 'Repos total ou effort très léger', exemple: '', couleur: 'blue' },

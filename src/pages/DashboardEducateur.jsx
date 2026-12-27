@@ -103,6 +103,7 @@ import { notifierJoueur } from '../lib/notifications'
 import { estReconduction, NOTIF_RECONDUCTION } from '../lib/finSaisonJoueur'
 import { statutPresenceEffectif, seanceComptable } from '../lib/presence'
 import { fetchToutesLignes, fetchToutesLignesIn } from '../lib/supabasePagination'
+import { chargerRessentiRpe, resumeDemande } from '../lib/ressentiRpe'
 import { colors, alpha, police, forme } from '../tokens'
 import { construireSt } from '../lib/useStFinance'
 import { useColors } from '../lib/theme'
@@ -1881,13 +1882,23 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [statsSubTabBrut, setStatsSubTab] = useState('tableau')
   // Sans l'outil Suivi des joueurs, seul l'onglet Présences est ouvert.
   const ongletsStatsBase = outils.ongletsStats()
-  // « Discipline » (bilan fair-play) vient avec le suivi des joueurs, après Ressenti RPE.
+  // « Discipline » (bilan fair-play) vient avec le suivi des joueurs. Le ressenti RPE est passé dans Préparation physique > Charge de travail > Par séance.
   const ongletsStatsOk = ongletsStatsBase.length > 1 ? [...ongletsStatsBase, 'discipline'] : ongletsStatsBase
   const statsSubTab = ongletsStatsOk.includes(statsSubTabBrut) ? statsSubTabBrut : ongletsStatsOk[0]
+  // Ouverture ciblée de Préparation physique (Charge de travail > Par séance, éventuellement sur une demande).
+  const [ouverturePrepa, setOuverturePrepa] = useState(null)
+  const ouvrirRessentiSeance = (demandeId = null) => { setOuverturePrepa({ vue: 'charge', mode: 'seance', demandeId, n: Date.now() }); setActiveSection('prep_physique') }
+  // L'ouverture ciblée ne vaut que pour la visite en cours : en quittant la section, on l'oublie.
+  useEffect(() => { if (activeSection !== 'prep_physique') setOuverturePrepa(null) }, [activeSection])
+  // Garde : l'ancien onglet « Ressenti RPE » n'existe plus, on redirige vers sa nouvelle place.
+  useEffect(() => {
+    if (statsSubTabBrut !== 'notes') return
+    setStatsSubTab('tableau')
+    ouvrirRessentiSeance()
+  }, [statsSubTabBrut]) // eslint-disable-line react-hooks/exhaustive-deps
   const [moisPointsSeanceSelectionne, setMoisPointsSeanceSelectionne] = useState(null) // clé 'YYYY-MM' choisie dans l'historique (onglet Mois) — null = mois en cours
   const [biblioVideoTab, setBiblioVideoTab] = useState('df') // 'favoris' | 'df'
   const [statsTri, setStatsTri] = useState('buts') // pour classement
-  const [ressentiOuverts, setRessentiOuverts] = useState({}) // Stats > Ressenti joueurs : séances dépliées (la plus récente l'est par défaut)
   const [graphDeplies, setGraphDeplies] = useState({}) // Stats > Graphiques : cartes dépliées (« Voir tous »)
 
   // Équipe
@@ -2535,27 +2546,17 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
     const { data: demandes } = await supabase.from('seances_notes_demandes').select('*').eq('educateur_id', uid)
     // Une demande porte soit une séance (entrainement_id), soit un match (match_id) :
-    // les ranger ensemble mélangerait les deux dans Stats Équipe → Notes joueurs.
+    // les ranger ensemble mélangerait les deux (menu « Demander le RPE » séance / match).
     const demandesMap = {}
     const demandesMatchMap = {}
     demandes?.forEach(d => { if (d.match_id) demandesMatchMap[d.match_id] = d; else demandesMap[d.entrainement_id] = d })
     setDemandesNote(demandesMap)
     setDemandesMatch(demandesMatchMap)
 
-    const demandeIds = (demandes || []).map(d => d.id)
-    if (demandeIds.length > 0) {
-      // ~25 réponses par demande : dépasse 1000 en une saison.
-      const { data: reponses } = await fetchToutesLignesIn(demandeIds, ids => supabase.from('seances_notes_joueurs')
-        .select('*, profiles:profiles_public!seances_notes_joueurs_joueur_id_fkey(prenom, nom, avatar_url)').in('demande_id', ids).order('id'))
-      setReponsesNote(reponses || [])
-      // Absences déclarées : un échec ici (table absente) ne doit pas bloquer les réponses.
-      const { data: absences } = await supabase.from('seances_notes_absences')
-        .select('demande_id, joueur_id, profiles:profiles_public!seances_notes_absences_joueur_id_fkey(prenom, nom)').in('demande_id', demandeIds)
-      setAbsencesNote(absences || [])
-    } else {
-      setReponsesNote([])
-      setAbsencesNote([])
-    }
+    // Réponses et absences déclarées : lecture partagée (lib/ressentiRpe).
+    const { reponses, absences } = await chargerRessentiRpe(supabase, demandes)
+    setReponsesNote(reponses)
+    setAbsencesNote(absences)
   }
 
   // Demande une note de séance aux seuls joueurs présents à la séance — un
@@ -8176,9 +8177,20 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
           <>
             <TitreEcran titre={t('nav_stats', lang)} />
 
+            {outils.outilActif('suivi_joueurs') && !outils.outilActif('prep_physique') && (
+              <div style={{ ...styleCarte(colors), display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '14px 18px', marginBottom: '16px' }}>
+                <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+                  <p style={{ margin: 0, fontWeight: 700, fontSize: '14px', color: colors.text.primary }}>{t('ressenti_deplace_titre', lang)}</p>
+                  <p style={{ margin: '4px 0 0', fontSize: '13px', color: colors.text.secondary }}>{t('ressenti_deplace_texte', lang)}</p>
+                </div>
+                <button type="button" className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonSecondaire(colors), minHeight: '44px', padding: '0 16px' }}
+                  onClick={() => setOutilPayantOuvert({ outilId: 'prep_physique', detail: t('ressenti_deplace_detail', lang) })}>{t('ressenti_deplace_bouton', lang)}</button>
+              </div>
+            )}
+
             {/* Sous-onglets */}
             <div className="df-onglets" role="tablist" aria-label={t('nav_stats', lang)} style={{ ...coqueVars(colors), marginBottom: '20px' }}>
-              {[['tableau',t('stats_tab_tableau', lang)],['classement',t('stats_tab_classement', lang)],['graphiques',t('stats_tab_graphiques', lang)],['presence',t('stats_tab_presences', lang)],['mois',t('stats_tab_mois', lang)],['notes',t('stats_tab_notes', lang)],['discipline','Discipline']].filter(([k]) => ongletsStatsOk.includes(k)).map(([k, label]) => (
+              {[['tableau',t('stats_tab_tableau', lang)],['classement',t('stats_tab_classement', lang)],['graphiques',t('stats_tab_graphiques', lang)],['presence',t('stats_tab_presences', lang)],['mois',t('stats_tab_mois', lang)],['discipline','Discipline']].filter(([k]) => ongletsStatsOk.includes(k)).map(([k, label]) => (
                 <button key={k} type="button" role="tab" aria-selected={statsSubTab === k} className="df-onglet" onClick={() => setStatsSubTab(k)}>{label}</button>
               ))}
             </div>
@@ -8957,7 +8969,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               )
             })()}
 
-            {/* ─ Notes de séance (ressenti joueurs) ─ */}
+            {/* ─ Discipline (bilan fair-play) ─ */}
             {statsSubTab === 'discipline' && (
               <div style={{ marginBottom: 22 }}>
                 <h3 style={{ margin: '0 0 10px', color: colors.text.primary, fontSize: 16, fontWeight: 800 }}>Bilan fair-play</h3>
@@ -8965,207 +8977,6 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               </div>
             )}
 
-            {statsSubTab === 'notes' && (() => {
-              const demandesTriees = filtrerParSaison(Object.values(demandesNote), saisonActuelle(), d => d.date_seance).sort((a, b) => (b.date_seance || '').localeCompare(a.date_seance || ''))
-              // Légende de l'échelle RPE (cf. lib/rpe) — repliable, ouverte
-              // tant que l'éducateur n'a encore aucune demande de ressenti.
-              const legendeRpe = (
-                <details open={demandesTriees.length === 0} style={{ ...styleCarte(colors), margin: '0 0 12px', padding: '14px 18px' }}>
-                  <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', listStyle: 'none' }}>
-                    <span>
-                      <Etiquette as="span" style={{ display: 'block' }}>Échelle RPE · effort perçu</Etiquette>
-                      <span style={{ display: 'block', marginTop: '4px', fontSize: '13px', color: colors.text.secondary, lineHeight: 1.5 }}>{DEFINITION_RPE}</span>
-                    </span>
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: colors.text.primary, textDecoration: 'underline', whiteSpace: 'nowrap' }}>Légende</span>
-                  </summary>
-                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: '8px', marginTop: '12px' }}>
-                    {ZONES_RPE.map(z => {
-                      const c = colors.accent[z.couleur]
-                      return (
-                        <div key={z.min} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: forme.rayonCarte, background: colors.background.sunken, border: `1px solid ${couleurCraie(colors)}` }}>
-                          <span style={{ minWidth: '42px', padding: '2px 0', textAlign: 'center', borderRadius: forme.rayonPastille, background: c, color: texteSur(c), fontFamily: police.titre, fontWeight: 700, fontSize: '16px', fontVariantNumeric: 'tabular-nums' }}>{z.min === z.max ? z.min : `${z.min}-${z.max}`}</span>
-                          <span style={{ minWidth: 0 }}>
-                            <span style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: colors.text.primary }}>{z.label}</span>
-                            {z.exemple && <span style={{ display: 'block', fontSize: '12px', color: colors.text.secondary }}>{z.exemple}</span>}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                  <p style={{ margin: '10px 0 0', fontSize: '12px', color: colors.text.secondary }}>Le plaisir reste noté de 1 à 5. Les réponses données avant le passage au RPE (charge de travail sur 5) sont converties sur 10 et marquées « ≈ ».</p>
-                </details>
-              )
-              if (demandesTriees.length === 0) {
-                return (
-                  <>
-                  <Etiquette as="p" style={{ marginBottom: '12px' }}>Saison {libelleSaison(saisonActuelle())}</Etiquette>
-                  {legendeRpe}
-                  <div style={{ ...styleCarte(colors), textAlign: 'center', padding: '40px 20px' }}>
-                    <p style={{ margin: 0, color: colors.text.primary, fontSize: '15px', fontWeight: 600 }}>Aucune demande de ressenti envoyée cette saison</p>
-                    <p style={{ margin: '6px 0 0', color: colors.text.secondary, fontSize: '13px' }}>Demande le ressenti RPE depuis une séance, dans l'onglet Entraînements.</p>
-                  </div>
-                  </>
-                )
-              }
-              // Pas de colonne "humeur" en base (seances_notes_joueurs n'a que
-              // rpe (ou charge_travail avant le RPE)/notion_plaisir/mots_cles) — dérivée du plaisir,
-              // nuancée à la baisse quand la séance était à la fois dure et peu
-              // appréciée (charge haute + plaisir moyen/bas), plutôt qu'une
-              // simple redite du chiffre déjà affiché dans la colonne Plaisir.
-              const NIVEAUX_RESSENTI = [
-                { label: 'Très bien', color: colors.accent.success },
-                { label: 'Bien', color: colors.accent.amber },
-                { label: 'Moyen', color: colors.accent.orange },
-                { label: 'Difficile', color: colors.accent.red },
-              ]
-              const ressenti = (r) => {
-                const score = r.notion_plaisir - ((rpeDeReponse(r)?.valeur ?? 0) >= 8 && r.notion_plaisir <= 3 ? 1 : 0)
-                return NIVEAUX_RESSENTI[score >= 4 ? 0 : score >= 3 ? 1 : score >= 2 ? 2 : 3]
-              }
-              const couleurRpe = (v) => colors.accent[zoneRpe(v)?.couleur] || colors.text.dim
-              // RPE d'une réponse : jauge sur 10 colorée selon la zone de
-              // l'échelle (la couleur reste sur les segments), « ≈ » si convertie
-              // depuis l'ancienne charge sur 5.
-              const jaugeRpe = (r) => {
-                const rp = rpeDeReponse(r)
-                if (!rp) return <span style={{ color: colors.text.dim, fontSize: '13px' }}>—</span>
-                const c = couleurRpe(rp.valeur)
-                return (
-                  <div title={rp.estime ? 'Converti depuis l’ancienne charge de travail sur 5' : zoneRpe(rp.valeur)?.label} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ display: 'flex', gap: '2px' }}>
-                      {Array.from({ length: 10 }, (_, k) => <span key={k} style={{ width: '5px', height: '8px', borderRadius: '1px', background: k < rp.valeur ? c : colors.background.sunken }} />)}
-                    </div>
-                    <span style={styleChiffreCond(colors, 16)}>{rp.estime ? '≈' : ''}{rp.valeur}</span>
-                  </div>
-                )
-              }
-              const couleurPlaisir = (v) => v >= 4 ? colors.accent.success : v >= 3 ? colors.accent.amber : colors.accent.red
-              const jauge = (val, color) => (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ display: 'flex', gap: '2px' }}>
-                    {[1, 2, 3, 4, 5].map(n => <span key={n} style={{ width: '9px', height: '8px', borderRadius: '1px', background: n <= val ? color : colors.background.sunken }} />)}
-                  </div>
-                  <span style={styleChiffreCond(colors, 16)}>{val}</span>
-                </div>
-              )
-              const GRID_RESSENTI = 'minmax(170px, 1.1fr) minmax(0, 1.6fr) 110px 110px 104px'
-              const craieRessenti = `1px solid ${couleurCraie(colors)}`
-              const ouvertParDefaut = demandesTriees[0].id
-              return (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <Etiquette as="p">Saison {libelleSaison(saisonActuelle())}</Etiquette>
-                  {legendeRpe}
-                  {demandesTriees.map(d => {
-                    const reponses = reponsesNote.filter(r => r.demande_id === d.id)
-                    const absents = absencesNote.filter(a => a.demande_id === d.id)
-                    const moy = (cle) => reponses.length ? (reponses.reduce((acc, r) => acc + r[cle], 0) / reponses.length) : null
-                    const mPlaisir = moy('notion_plaisir')
-                    const rpes = reponses.map(rpeDeReponse).filter(Boolean)
-                    const mRpe = rpes.length ? rpes.reduce((acc, x) => acc + x.valeur, 0) / rpes.length : null
-                    const rpeEstime = rpes.some(x => x.estime)
-                    const ouvert = ressentiOuverts[d.id] ?? d.id === ouvertParDefaut
-                    const dateD = new Date(`${d.date_seance}T12:00:00`)
-                    const repartition = NIVEAUX_RESSENTI.map(n => ({ ...n, nb: reponses.filter(r => ressenti(r).label === n.label).length }))
-                    const ouverte = d.statut === 'ouverte'
-                    return (
-                      <div key={d.id} style={{ ...styleCarte(colors), padding: 0, overflow: 'hidden' }}>
-                        <button type="button" aria-expanded={ouvert} className={CLASSE_CLIQUABLE} onClick={() => setRessentiOuverts(prev => ({ ...prev, [d.id]: !ouvert }))}
-                          style={{ width: '100%', display: 'grid', gridTemplateColumns: isMobile ? 'auto minmax(0,1fr) auto' : 'auto minmax(0,1fr) auto auto', alignItems: 'center', gap: isMobile ? '12px' : '20px', padding: isMobile ? '12px 14px' : '14px 18px', background: 'transparent', border: 'none', color: 'inherit', textAlign: 'left', cursor: 'pointer', fontFamily: police.texte }}>
-                          <div style={{ width: '52px', textAlign: 'center', border: `1px solid ${colors.border.strong}`, borderRadius: forme.rayonCarte, overflow: 'hidden', flexShrink: 0 }}>
-                            <p style={{ ...styleEtiquette(colors), margin: 0, padding: '2px 0', fontSize: '10px', color: ouverte ? texteSur(colors.accent.success) : colors.text.dim, background: ouverte ? colors.accent.success : colors.background.raised }}>{dateD.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')}</p>
-                            <p style={{ ...styleChiffreCond(colors, 24), margin: 0, padding: '4px 0 0', lineHeight: 1 }}>{dateD.getDate()}</p>
-                            <p style={{ ...styleEtiquette(colors), margin: 0, padding: '1px 0 4px', fontSize: '10px' }}>{dateD.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</p>
-                          </div>
-                          <div style={{ minWidth: 0 }}>
-                            <p style={{ margin: 0, fontWeight: 700, fontSize: '15px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.titre}</p>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
-                              <EtiquetteStatut couleur={ouverte ? colors.accent.success : colors.text.dim}>{ouverte ? 'En cours' : 'Fermée'}</EtiquetteStatut>
-                              <span style={{ fontSize: '13px', color: colors.text.secondary }}>{reponses.length} réponse{reponses.length !== 1 ? 's' : ''}{(d.joueurs_cibles?.length || joueurs.length) ? ` / ${d.joueurs_cibles?.length || joueurs.length}` : ''}{absents.length > 0 ? ` · ${absents.length} absent${absents.length > 1 ? 's' : ''}` : ''}</span>
-                            </div>
-                            {reponses.length > 0 && (
-                              <Jauge hauteur={5} legende={false} style={{ marginTop: '8px', maxWidth: '260px' }}
-                                segments={repartition.map(n => ({ libelle: n.label, valeur: n.nb, couleur: n.color }))} />
-                            )}
-                          </div>
-                          {!isMobile && reponses.length > 0 && (
-                            <div style={{ display: 'flex', gap: '18px' }}>
-                              {[['RPE', mRpe, 10, rpeEstime], ['Plaisir', mPlaisir, 5, false]].filter(([, val]) => val != null).map(([lab, val, sur, estime]) => (
-                                <div key={lab} style={{ textAlign: 'center' }}>
-                                  <p style={{ ...styleChiffreHeros(colors, 26), margin: 0 }}>{estime ? '≈' : ''}{val.toFixed(1)}<span style={{ fontFamily: police.texte, fontSize: '12px', color: colors.text.secondary, fontWeight: 600 }}>/{sur}</span></p>
-                                  <Etiquette as="p" style={{ marginTop: '4px', fontSize: '11px' }}>{lab}</Etiquette>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          <span aria-hidden="true" style={{ color: colors.text.dim, display: 'inline-flex' }}><IcoChevronBas ouvert={ouvert} /></span>
-                        </button>
-
-                        {ouvert && absents.length > 0 && (
-                          <p style={{ margin: 0, padding: '12px 18px', borderTop: craieRessenti, fontSize: '13px', color: colors.text.secondary }}>
-                            <strong style={{ color: colors.text.primary }}>Absents déclarés :</strong> {absents.map(a => `${a.profiles?.prenom || ''} ${a.profiles?.nom || ''}`.trim()).filter(Boolean).join(', ')}
-                          </p>
-                        )}
-
-                        {ouvert && (
-                          reponses.length === 0 ? (
-                            <p style={{ margin: 0, padding: '16px 18px', borderTop: craieRessenti, fontSize: '14px', color: colors.text.secondary }}>Aucune réponse pour l'instant.</p>
-                          ) : isMobile ? (
-                            <div style={{ borderTop: craieRessenti }}>
-                              <div style={{ display: 'flex', gap: '18px', padding: '12px 14px', borderBottom: craieRessenti }}>
-                                {mRpe != null && <span style={{ fontSize: '13px', color: colors.text.secondary }}>RPE moy. <strong style={{ color: colors.text.primary }}>{rpeEstime ? '≈' : ''}{mRpe.toFixed(1)}/10</strong></span>}
-                                <span style={{ fontSize: '13px', color: colors.text.secondary }}>Plaisir moy. <strong style={{ color: colors.text.primary }}>{mPlaisir.toFixed(1)}</strong></span>
-                              </div>
-                              {reponses.map(r => {
-                                const res = ressenti(r)
-                                return (
-                                  <div key={r.joueur_id} style={{ padding: '12px 14px', borderBottom: craieRessenti, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                      <Avatar person={r.profiles || {}} size={30} />
-                                      <span style={{ flex: 1, minWidth: 0, fontSize: '14px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.profiles?.prenom} {r.profiles?.nom}</span>
-                                      <EtiquetteStatut couleur={res.color}>{res.label}</EtiquetteStatut>
-                                    </div>
-                                    {r.mots_cles && r.mots_cles.replace(/[\s./]/g, '') && <p style={{ margin: 0, fontSize: '13px', color: colors.text.secondary, fontStyle: 'italic' }}>« {r.mots_cles} »</p>}
-                                    <div style={{ display: 'flex', gap: '18px' }}>
-                                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: colors.text.secondary }}>RPE {jaugeRpe(r)}</span>
-                                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: colors.text.secondary }}>Plaisir {jauge(r.notion_plaisir, couleurPlaisir(r.notion_plaisir))}</span>
-                                    </div>
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          ) : (
-                            <div style={{ borderTop: craieRessenti }}>
-                              <div style={{ padding: '10px 18px', display: 'grid', gridTemplateColumns: GRID_RESSENTI, gap: '14px', background: colors.background.raised, borderBottom: craieRessenti }}>
-                                {['Joueur', 'Thème retenu', 'RPE', 'Plaisir', 'Ressenti'].map(h => (
-                                  <Etiquette key={h} style={{ fontSize: '11px' }}>{h}</Etiquette>
-                                ))}
-                              </div>
-                              {reponses.map(r => {
-                                const res = ressenti(r)
-                                const motsUtiles = r.mots_cles && r.mots_cles.replace(/[\s./]/g, '')
-                                return (
-                                  <div key={r.joueur_id} className="ressenti-ligne" style={{ padding: '10px 18px', display: 'grid', gridTemplateColumns: GRID_RESSENTI, alignItems: 'center', gap: '14px', borderBottom: craieRessenti }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                                      <Avatar person={r.profiles || {}} size={30} />
-                                      <span style={{ fontSize: '14px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.profiles?.prenom} {r.profiles?.nom}</span>
-                                    </div>
-                                    <span title={r.mots_cles || ''} style={{ color: motsUtiles ? colors.text.secondary : colors.text.dim, fontSize: '13px', fontStyle: motsUtiles ? 'italic' : 'normal', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{motsUtiles ? r.mots_cles : '–'}</span>
-                                    {jaugeRpe(r)}
-                                    {jauge(r.notion_plaisir, couleurPlaisir(r.notion_plaisir))}
-                                    <EtiquetteStatut couleur={res.color} style={{ justifySelf: 'start' }}>{res.label}</EtiquetteStatut>
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          )
-                        )}
-                      </div>
-                    )
-                  })}
-                  <style>{`.ressenti-ligne:hover { background: ${colors.background.raised}; }`}</style>
-                </div>
-              )
-            })()}
           </>
         )}
 
@@ -11034,6 +10845,37 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                               </div>
                             </div>
                           )}
+
+                          {/* Résumé du ressenti RPE : seulement si une demande existe pour cette séance */}
+                          {ouvert && demandesNote[e.id] && (() => {
+                            const demande = demandesNote[e.id]
+                            const resume = resumeDemande(demande, reponsesNote, absencesNote)
+                            const n = resume.nbReponses
+                            const peutVoirDetail = outils.outilActif('suivi_joueurs') && outils.outilActif('prep_physique') && !educateurIdOverride
+                            const reponsesTxt = t(n > 1 ? 'ressenti_reponses_n' : 'ressenti_reponses_un', lang).replace('{n}', n)
+                              + (resume.total != null ? ` / ${resume.total} ${t('ressenti_presents', lang)}` : '')
+                            return (
+                              <div style={{ marginTop: '14px', borderTop: `1px solid ${couleurCraie(colors)}`, paddingTop: '14px' }}>
+                                <p style={{ ...styleEtiquette(colors), margin: '0 0 8px' }}>{t('ressenti_resume_titre', lang)}</p>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 20px' }}>
+                                  {n > 0 && resume.rpe && (
+                                    <span style={{ fontSize: '13px', color: colors.text.secondary }}>{t('ressenti_rpe_moy', lang)} <strong style={{ color: colors.text.primary, fontVariantNumeric: 'tabular-nums' }}>{resume.rpe.estime ? <span title={t('ressenti_approx_aide', lang)}>≈</span> : ''}{resume.rpe.valeur.toFixed(1)}/10</strong></span>
+                                  )}
+                                  {n > 0 && resume.plaisir != null && (
+                                    <span style={{ fontSize: '13px', color: colors.text.secondary }}>{t('ressenti_plaisir_moy', lang)} <strong style={{ color: colors.text.primary, fontVariantNumeric: 'tabular-nums' }}>{resume.plaisir.toFixed(1)}/5</strong></span>
+                                  )}
+                                  <span style={{ fontSize: '13px', color: colors.text.secondary }}>{reponsesTxt}{demande.statut === 'ouverte' ? '' : ` · ${t('ressenti_fermee', lang)}`}</span>
+                                </div>
+                                {n > 0 && resume.rpe?.estime && <p role="note" style={{ margin: '8px 0 0', fontSize: '12px', color: colors.text.secondary }}>≈ {t('ressenti_approx_aide', lang)}</p>}
+                                {resume.themes.length > 0 && (
+                                  <p style={{ margin: '8px 0 0', fontSize: '13px', color: colors.text.secondary }}>{t('ressenti_themes', lang)} : <em>{resume.themes.join(', ')}</em></p>
+                                )}
+                                {peutVoirDetail && (
+                                  <button type="button" onClick={() => ouvrirRessentiSeance(demande.id)} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonSecondaire(colors), marginTop: '10px', minHeight: '44px' }}>{t('ressenti_voir_detail', lang)}</button>
+                                )}
+                              </div>
+                            )
+                          })()}
                         </div>
                       )
                     })}
@@ -13078,7 +12920,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         )}
 
         {activeSection === 'prep_physique' && (
-          <Suspense fallback={<SectionLoader />}><GestionPrepPhysique educateurId={userId} clubId={clubAffiliation?.club_id} equipeActiveId={equipeActive?.id} equipeUnique={mesEquipes.length <= 1} equipeActiveNom={equipeActive?.nom} chargeAcces={outils.outilActif('suivi_joueurs') && !educateurIdOverride} readOnly={!canEdit('prep_physique')} isMobile={isMobile} lang={lang} /></Suspense>
+          <Suspense fallback={<SectionLoader />}><GestionPrepPhysique educateurId={userId} clubId={clubAffiliation?.club_id} equipeActiveId={equipeActive?.id} equipeUnique={mesEquipes.length <= 1} equipeActiveNom={equipeActive?.nom} chargeAcces={outils.outilActif('suivi_joueurs') && !educateurIdOverride} readOnly={!canEdit('prep_physique')} isMobile={isMobile} lang={lang} ressenti={{ demandes: [...Object.values(demandesNote), ...Object.values(demandesMatch)], reponses: reponsesNote, absences: absencesNote }} ouverture={ouverturePrepa} /></Suspense>
         )}
 
         {activeSection === 'ma_fiche' && (

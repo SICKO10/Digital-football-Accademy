@@ -202,3 +202,38 @@ export function syntheseJoueur(lignes, jusquAu) {
     feu: feu(ratio, hist, taux?.taux ?? null),
   }
 }
+
+// Analyse d'une équipe à partir des lignes de la fonction SQL charge_travail_equipe :
+// une synthèse par joueur (feu, ratio, taux de réponse), triée par préoccupation,
+// plus les compteurs de l'écran. Partagée par l'accueil de Préparation physique
+// (chiffre clé) et par la vue Charge de travail (un seul calcul).
+export function analyserEquipe(lignes, jusquAu) {
+  const parJoueur = new Map()
+  for (const l of lignes || []) {
+    if (!parJoueur.has(l.joueur_id)) parJoueur.set(l.joueur_id, { id: l.joueur_id, prenom: l.prenom, nom: l.nom, lignes: [] })
+    parJoueur.get(l.joueur_id).lignes.push(l)
+  }
+  const joueurs = [...parJoueur.values()].map(j => ({ ...j, ...syntheseJoueur(j.lignes, jusquAu) }))
+  // Dernier match demandé : celui dont la date est la plus récente.
+  let dernierMatch = null
+  for (const l of lignes || []) {
+    if (l.type_activite !== 'match') continue
+    if (!dernierMatch || l.date_activite > dernierMatch.date || (l.date_activite === dernierMatch.date && l.demande_id > dernierMatch.demande)) {
+      dernierMatch = { date: l.date_activite, demande: l.demande_id }
+    }
+  }
+  const sansReponseMatch = dernierMatch
+    ? new Set((lignes || []).filter(l => l.demande_id === dernierMatch.demande && l.statut === 'sans_reponse').map(l => l.joueur_id))
+    : new Set()
+  let repondu = 0, demande = 0
+  for (const j of joueurs) { if (j.taux) { repondu += j.taux.repondu; demande += j.taux.demande } }
+  const tries = trierParPreoccupation(joueurs.map(j => ({ ...j, sansReponseMatch: sansReponseMatch.has(j.id) })))
+  return {
+    joueurs: tries,
+    repondu, demande,
+    nbMontee: tries.filter(j => j.feu.couleur === 'rouge').length,
+    nbSurveiller: tries.filter(j => j.feu.couleur === 'orange').length,
+    nbFiables: tries.filter(j => j.feu.couleur !== 'gris').length,
+    nbSansReponse: sansReponseMatch.size,
+  }
+}

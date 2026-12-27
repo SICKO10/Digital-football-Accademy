@@ -9,7 +9,7 @@ import { SOCLE, OUTILS, outilsVisibles, outilsDuRole, trouverOutil, joursRestant
 // présence (et le taux de présence qu'elle contient) reste dans le socle ;
 // Graphiques appartient à l'outil Stats collectives ; les autres onglets
 // appartiennent à l'outil Suivi des joueurs.
-export const ONGLETS_STATS = ['tableau', 'classement', 'graphiques', 'presence', 'mois', 'notes']
+export const ONGLETS_STATS = ['tableau', 'classement', 'graphiques', 'presence', 'mois']
 const ONGLETS_STATS_SOCLE = { presence: 'presences_joueurs' }
 const ONGLETS_STATS_COLLECTIFS = ['graphiques']
 

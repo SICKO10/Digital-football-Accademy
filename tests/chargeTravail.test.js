@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   chargeSeance, chargesJournalieres, chargeSemaine, ratioAiguChronique, monotonie,
   contrainte, tauxReponse, historiqueJours, feu, semainesGraphique,
-  trierParPreoccupation, activeParDefaut, syntheseJoueur,
+  trierParPreoccupation, activeParDefaut, syntheseJoueur, analyserEquipe,
 } from '../src/lib/chargeTravail.js'
 
 const FIN = '2026-12-27'
@@ -137,4 +137,23 @@ test('syntheseJoueur : joueur régulier = vert, peu de données = gris', () => {
   assert.equal(s.feu.couleur, 'vert')
   assert.equal(s.chargeSemaine, 500)
   assert.equal(syntheseJoueur([ligne(1, 5)], FIN).feu.couleur, 'gris')
+})
+
+test('analyserEquipe : équipe sans réponse = aucun joueur fiable, compteurs à 0', () => {
+  const a = analyserEquipe([], FIN)
+  assert.equal(a.joueurs.length, 0)
+  assert.equal(a.nbFiables, 0)
+  assert.equal(a.demande, 0)
+  assert.equal(a.nbMontee, 0)
+})
+
+test('analyserEquipe : un joueur régulier (vert) et un joueur sans historique (gris)', () => {
+  const lignes = []
+  for (let s = 0; s < 4; s++) lignes.push({ ...ligne(s * 7 + 1, 5, 100), joueur_id: 'a', prenom: 'A', nom: 'A', demande_id: `d${s}`, type_activite: 'seance' })
+  lignes.push({ ...ligne(1, 5, 90), joueur_id: 'b', prenom: 'B', nom: 'B', demande_id: 'd0', type_activite: 'seance' })
+  const a = analyserEquipe(lignes, FIN)
+  assert.equal(a.joueurs.length, 2)
+  assert.equal(a.nbFiables, 1)
+  assert.equal(a.nbMontee, 0)
+  assert.equal(a.nbSurveiller, 0)
 })

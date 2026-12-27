@@ -347,7 +347,7 @@ export function TutorielPlanning({ onFermer }) {
       titre: 'Les actions sur une séance',
       texte: 'Sur chaque séance :',
       points: [
-        'Étoile : demander le ressenti RPE des joueurs : effort perçu noté de 0 à 10, plaisir de 1 à 5 et quelques mots sur ce qu’ils ont appris. Résultats dans Mon équipe → Stats équipe → Ressenti RPE.',
+        'Étoile : demander le ressenti RPE des joueurs : effort perçu noté de 0 à 10, plaisir de 1 à 5 et quelques mots sur ce qu’ils ont appris. Résultats dans Préparation physique → Charge de travail → Par séance.',
         '« Voir la fiche » : ouvrir la fiche rattachée (la croix la détache).',
         'Crayon : modifier la séance. Corbeille : la supprimer.',
         'Flèche : afficher le détail des présences.',
@@ -851,11 +851,12 @@ export function TutorielCharge({ onFermer }) {
     },
     {
       titre: 'Lire le tableau',
-      texte: 'Préparation physique → « Charge de travail ». Chaque joueur a un feu, calculé avec le ratio : charge des 7 derniers jours ÷ moyenne par semaine des 28 derniers jours.',
+      texte: 'Préparation physique → « Charge de travail » → « Par joueur ». Chaque joueur a un feu, calculé avec le ratio : charge des 7 derniers jours ÷ moyenne par semaine des 28 derniers jours.',
       points: [
         'Les joueurs à surveiller sont en haut de la liste.',
         'Gris « Pas assez de réponses » : moins de 3 semaines d’historique, ou moins de la moitié des réponses reçues. C’est normal au début.',
         'Ce sont des repères, pas un avis médical : ils t’aident à décider, ils ne décident pas à ta place.',
+        '« Par séance » : le ressenti RPE de chaque séance et de chaque match, joueur par joueur (RPE, plaisir, thème retenu, absents déclarés).',
       ],
       visuel: (
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
