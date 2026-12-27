@@ -961,12 +961,13 @@ export default function PlanningTerrains({ clubId, mode = 'dirigeant', userId, e
           ) : (
             <>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '1rem' }}>
-                <div style={{ display: 'flex', gap: '2px', padding: '3px', borderRadius: '6px', background: st.bg, border: `1px solid ${st.border}`, overflowX: 'auto', scrollbarWidth: 'none', maxWidth: '100%' }}>
+                {/* Ordinateur : les boutons terrain prennent toute la largeur disponible et sont plus grands. */}
+                <div style={{ display: 'flex', gap: isMobile ? '2px' : '8px', padding: isMobile ? '3px' : '6px', borderRadius: '6px', background: st.bg, border: `1px solid ${st.border}`, overflowX: 'auto', scrollbarWidth: 'none', maxWidth: '100%', ...(isMobile ? {} : { flex: '1 1 100%' }) }}>
                   {terrains.map(t => {
                     const actif = terrainActif === t.id
                     return (
                       <button key={t.id} onClick={() => setTerrainActif(t.id)}
-                        className={CLASSE_CLIQUABLE} aria-pressed={actif} style={{ ...boutonChoix(actif), opacity: t.actif ? 1 : 0.7 }}>
+                        className={CLASSE_CLIQUABLE} aria-pressed={actif} style={{ ...boutonChoix(actif), opacity: t.actif ? 1 : 0.7, ...(isMobile ? {} : { flex: '1 1 0', minHeight: '56px', padding: '0 22px', fontSize: '17px', fontWeight: 700 }) }}>
                         {t.nom}{!t.actif ? ' (inactif)' : ''}
                       </button>
                     )
