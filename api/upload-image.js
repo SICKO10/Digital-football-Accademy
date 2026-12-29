@@ -19,6 +19,8 @@ import { donneesSupabase, peutEditerPourClub, estUuid } from './_droits.js'
 //     · un club : le club lui-même, un membre staff_club ayant le droit
 //       d'édition sur la section (même règle que canEditSection), ou — pour
 //       le projet sportif — un éducateur affilié autorisé par le club ;
+//       ou un admin Digital Football (table admins_coach) pour le seul logo
+//       « avatar_club », pour un club payant (outil Bannières clubs) ;
 // - tout le reste => 403, sans signature.
 
 export const USAGES = {
@@ -30,7 +32,7 @@ export const USAGES = {
   // Schémas tactiques (Tactipad) : image seule, dossier personnel — remplace
   // le stockage du PNG en base (data URL de plusieurs centaines de Ko).
   schema: { formats: FORMATS_IMAGE, cible: ['soi'] },
-  avatar_club: { formats: FORMATS_IMAGE, cible: ['club'], section: 'profil' },
+  avatar_club: { formats: FORMATS_IMAGE, cible: ['club'], section: 'profil', adminPeutEnvoyer: true },
   theme: { formats: FORMATS_IMAGE, cible: ['club'], section: 'profil' },
   principe_photo: { formats: FORMATS_IMAGE, cible: ['club'], section: 'sportif', educateursProjet: true },
   terrain_fond: { formats: FORMATS_IMAGE, cible: ['club'], section: 'sportif', educateursProjet: true },
@@ -48,7 +50,13 @@ export const USAGES = {
 export const peutAgirPourClub = async ({ donnees, userId, clubId, usage }) => {
   const regle = USAGES[usage]
   if (await peutEditerPourClub({ donnees, userId, clubId, section: regle.section, educateursProjet: !!regle.educateursProjet })) return true
-  if (regle.educateursAcceptes) return !!(await donnees.affiliationEducateur(userId, clubId))
+  if (regle.educateursAcceptes && await donnees.affiliationEducateur(userId, clubId)) return true
+  // Service Digital Football (PLAN-bannieres-club.md, bloc 8) : un admin pose le logo d'un club
+  // payant, depuis /coach. Cet usage seulement ; la base garde le dernier mot (admin_logo_club).
+  if (regle.adminPeutEnvoyer && await donnees.estAdmin(userId)) {
+    const club = await donnees.profil(clubId)
+    return club?.plan === 'club'
+  }
   return false
 }
 

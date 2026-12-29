@@ -102,7 +102,7 @@ Demande de Kevin : pouvoir ajouter ou remplacer le logo d'un club depuis l'outil
 Marche à suivre : `/clear`, `/model opus`, `/effort medium`, `/bloc 7 PLAN-bannieres-club.md`, puis (après l'exécution du SQL et la vérification) `/clear`, `/model sonnet`, `/effort medium`, `/bloc 8 PLAN-bannieres-club.md`.
 
 ### Bloc 7 : détail
-- Statut : à faire
+- Statut : FAIT, EN PROD (2026-12-29, Opus 5.5) : vérification 9/9, tests 42/42 lancés par Kevin
 - Objectif : un admin Digital Football peut écrire le logo d'un club payant par une fonction protégée, et personne d'autre.
 - Résultat testable : vérification en lecture au vert ; tests SQL au vert (visiteur, club, staff, éducateur, joueur refusés ; admin accepté ; autre club intact ; adresses hors dossier du club, autre dossier, autre usage, http, avec requête, vides : refusées ; compte non club et inexistant refusés ; rien ne reste en base).
 - Modèle : Opus 5.5 · Effort : medium · Coût estimé : moyen
@@ -112,11 +112,17 @@ Marche à suivre : `/clear`, `/model opus`, `/effort medium`, `/bloc 7 PLAN-bann
 - Prérequis : sauvegarde Supabase (`~/Sauvegardes-DigitalFootball/sauvegarder.sh`) avant exécution par Kevin ; relire `profiles_proteger_colonnes` (le garde-fou doit laisser passer `avatar_url` devant une fonction protégée, comme pour les couleurs).
 - Étapes : (1) SELECT en prod : format réel des `avatar_url` des clubs, déclencheurs de `profiles`, fonction absente ; (2) écrire les 4 fichiers SQL sur le modèle de `supabase_bannieres_reglages.sql` ; (3) tester sur base jetable (rejouable, tests, annulation, fuite détectée avec une règle trop large) ; (4) Kevin sauvegarde puis exécute ; (5) Claude vérifie en lecture ; (6) Kevin lance les tests.
 - Ce que Kevin teste : sauvegarde, exécution du fichier principal, puis du fichier de tests (tout au vert, ligne R00 « rien ne reste »).
-- Reste à finir : (vide au départ)
-- Journal : (date, modèle réel, écarts, décisions)
+- Reste à finir : rien pour ce bloc. Les 4 fichiers SQL ne sont pas encore commités (à commiter avec le bloc 8, sur le « ok » de Kevin).
+- Journal :
+  - 2026-12-29, Opus 5.5, effort medium. Fichiers : `supabase_logo_club.sql`, `..._verification.sql` (9 contrôles + 1 info, lecture seule), `..._tests.sql` (42 tests, s'annule tout seul), `..._ANNULATION_NE_PAS_EXECUTER.sql` (bloqué par une 1re ligne).
+  - Lu en prod avant : 7 clubs, 3 avec logo ; **écart** : ces 3 logos sont dans l'ancien dossier `certifications/` (envois d'avant la séparation des usages), aucun dans `avatar_club/`. Le format actuel `digital-football/<id>/<usage>/<usage>_<horodatage>_<aléatoire>.<ext>` est confirmé sur des envois récents (stages, terrains). Compte Cloudinary `dkz9ozvgc`. 3 déclencheurs sur `profiles` ; `profiles_proteger_colonnes` ne touche pas `avatar_url` et s'efface devant une fonction protégée ; 5 règles sur `profiles`, aucune ne laisse un admin écrire le profil d'un autre ; `admin_logo_club` absente.
+  - Décisions : adresse acceptée = `https://res.cloudinary.com/dkz9ozvgc/image/upload/[v<n>/]digital-football/<id du club>/avatar_club/avatar_club_<chiffres>_<lettres-chiffres>.<png|jpg|jpeg|webp>`, espaces autour retirés. **gif et heic refusés** (heic illisible dans Chrome, gif inutile pour un écusson) : le bloc 8 doit filtrer ces formats à l'écran. Compte Cloudinary écrit en dur : si le compte change un jour, la fonction est à mettre à jour. La fonction ne vérifie pas que l'image existe chez Cloudinary (impossible en SQL) : sans danger, le bloc 8 n'écrit qu'après un envoi réussi.
+  - Testé sur une base Postgres 17 jetable (copies de `est_admin_coach`, des 4 règles de `profiles`, du point utile du garde-fou) : fichier appliqué 2 fois, tests 42/42 ; avec une fonction volontairement trop ouverte (sans contrôle admin ni d'adresse, ouverte aux visiteurs), 28 tests et 3 contrôles échouent ; annulation bloquée telle quelle, puis sans sa ligne elle retire la fonction (couleurs du bloc 4 intactes), tests arrêtés en T00 sans la fonction, réapplication 42/42 ; arrêt propre du fichier principal si `est_admin_coach` manque.
+  - Vérification lancée en prod en lecture AVANT exécution : 01 à 06 faux (fonction absente, normal), 07 à 09 vrais (empreinte des règles de `profiles` confirmée).
+  - **Exécuté par Kevin ; vérifié par Claude en lecture : 9/9 au vert, 3 clubs sur 7 avec un logo (inchangé). Tests lancés par Kevin sur la vraie base : 42/42 au vert, R00 « rien ne reste » OK (2026-12-29).**
 
 ### Bloc 8 : détail
-- Statut : à faire
+- Statut : FAIT côté Claude (2026-12-29, Sonnet 5.5), pas commité ; reste le parcours écran de Kevin
 - Objectif : depuis `/coach`, Bannières clubs, Kevin choisit un club, importe un logo, voit l'aperçu et l'enregistre.
 - Résultat testable : sur un club de test, le logo change dans l'outil, puis chez le club après rechargement ; un compte non admin reste refusé par l'API.
 - Modèle : Sonnet 5.5 · Effort : medium · Coût estimé : moyen
@@ -126,8 +132,14 @@ Marche à suivre : `/clear`, `/model opus`, `/effort medium`, `/bloc 7 PLAN-bann
 - Prérequis : fonction `admin_logo_club` en prod (vérification au vert).
 - Étapes : (1) `api/_droits.js` ou `api/upload-image.js` : un admin (ligne dans `admins_coach`) est accepté pour l'usage `avatar_club` uniquement, pour n'importe quel club ; tests dans les tests existants de l'API ; (2) `src/lib/banniereClub.js` : `enregistrerLogoClub(clubId, url)` (fonction SQL) et envoi signé avec `demanderSignatureImage({ usage: 'avatar_club', clubId })` ; (3) section « Logo » dans `BannieresClubsReglages.jsx` (ou fichier voisin) : logo actuel, choix du fichier, contrôle de format et de taille, aperçu dans `BanniereEcran`, bouton Enregistrer, messages clairs ; (4) la liste des clubs reprend le logo écrit ; (5) tests, build, rendu serveur, refus visiteur en prod.
 - Ce que Kevin teste : sur un club de test, importer un logo carré puis un logo mal formaté (refusé ou signalé) ; vérifier l'aperçu ; recharger le dashboard du club ; vérifier qu'un compte club ou éducateur ne peut toujours pas envoyer pour un autre club.
-- Reste à finir : (vide au départ)
-- Journal : (date, modèle réel, écarts, décisions)
+- Reste à finir : (1) parcours écran par Kevin (voir « Ce que Kevin teste ») ; (2) commit : les fichiers du bloc 8 + les 4 fichiers SQL du bloc 7, sur le « ok » de Kevin ; push = production (l'API `upload-image` ne change qu'après le déploiement), sur le « push » de Kevin ; (3) le compte club garde son crayon sur l'écusson et peut remplacer le logo posé (limite connue, décidée).
+- Journal :
+  - 2026-12-29, Sonnet 5.5, effort medium. Aucune sauvegarde de dossier nécessaire (aucun gros fichier existant réécrit, tout est suivi par Git).
+  - Serveur : `api/_droits.js` gagne `estAdmin(id)` (lecture de `admins_coach` avec la clé de service, comme `api/outils.js`). `api/upload-image.js` : l'usage `avatar_club` porte `adminPeutEnvoyer: true` ; un admin est accepté seulement APRÈS les règles habituelles (le chemin du club, du staff et de l'éducateur ne change pas et ne fait aucune lecture de plus), et seulement si le compte visé est `plan = 'club'`. Dossier imposé inchangé : `digital-football/<id du club>/avatar_club`. Écart avec le plan : pour `educateursAcceptes` (stages), la règle devient « si affilié, accepté, sinon on continue » au lieu de « return » direct, sans changement de résultat pour les stages.
+  - Écran : `src/pages/coach/BannieresClubsLogo.jsx` (section « Logo du club » au-dessus de l'identité) : logo actuel, choix du fichier (png, jpg, webp), contrôles avant envoi, aperçu dans la vraie bannière + sur fond clair, bouton Enregistrer (envoi chez Cloudinary puis fonction SQL), Annuler, messages clairs. Rien n'est envoyé avant le clic. `src/lib/logoClub.js` : contrôles purs (format png/jpg/webp ; poids ≤ 5 Mo ; côté ≥ 128 px bloquant ; < 512 px, image pas carrée, JPG sans transparence : avertissements). `src/lib/banniereClub.js` : `envoyerLogoClub` et `enregistrerLogoClub`. `BannieresClubs.jsx` : la liste reprend l'adresse écrite par la base (écusson de l'en-tête et aperçus).
+  - Décisions : 5 Mo max et 128 px mini choisis par moi (le plan ne chiffrait pas) ; gif/heic/svg filtrés à l'écran comme demandé par le bloc 7.
+  - Vérifié : `tests/upload-image.test.js` 25/25 (5 nouveaux : admin accepté pour 3 clubs payants avec le bon dossier ; refusé pour un compte non club, un joueur, un compte inexistant, sans clubId ; refusé pour les 6 autres usages de club ; non-admin refusés comme avant, club et staff autorisés gardent leur accès ; jeton inconnu 401, panne de lecture 500). Test de fuite : avec `theme` ouvert aux admins par erreur, le test correspondant échoue, puis fichier remis. `tests/logoClub.test.js` 5/5. Build OK. Rendu serveur de la section dans 2 états (club avec logo, club sans logo) conforme. `npm test` : 778 réussis, mêmes 10 échecs qu'avant (catalogue d'outils, Stripe), sans lien.
+  - Pas testé : clic réel dans `/coach` (compte admin requis, mon accès ne s'y connecte pas), envoi réel chez Cloudinary, appel de l'API déployée par un admin (le code n'est pas encore en production).
 
 ## Cahier des charges des photos à fabriquer pour un club
 - Format 3:1 (par exemple 2172 x 724), à la couleur du club (maillots, plots, tableau).
@@ -178,7 +190,10 @@ Marche à suivre : `/clear`, `/model opus`, `/effort medium`, `/bloc 7 PLAN-bann
   - Vérifié : build OK ; `tests/reglageBanniere.test.js` + `tests/voileBanniere.test.js` 20/20 (le test a trouvé un vrai défaut : une intensité vide était lue comme 0, corrigé) ; rendu serveur des 2 sections dans 4 états (sans réglage, avec réglages, chargement, page entière) conforme ; en prod, visiteur non connecté : lecture, écriture de la table et fonction d'identité refusées (401). `npm test` : mêmes 10 échecs qu'avant (catalogue d'outils, Stripe), sans lien.
   - Pas testé : clic réel dans `/coach` (compte admin requis, mon accès ne s'y connecte pas), enregistrement d'une couleur et d'un réglage, rendu chez le club AS Cannes.
 
+- 2026-12-29 : **bloc 8 FAIT côté Claude (Sonnet 5.5)**, pas commité : API `upload-image` ouverte aux admins pour le seul usage `avatar_club`, section « Logo du club » dans l'outil Bannières clubs. Voir le journal du bloc 8.
+
 ## Reste à finir
+- **Bloc 7 : clos** (en prod, 9/9 et 42/42). **Bloc 8 : fait côté Claude, pas commité** (parcours écran de Kevin à faire). Fichiers SQL du bloc 7 à commiter avec le bloc 8.
 - **Bloc 6, à faire par Kevin** : parcours écran (voir « Ce que Kevin teste » du bloc 6) sur AS Cannes. Les tests SQL 53/53 sont au vert (2026-12-29).
 - **Blocs 5 et 6 : commités (ee1647d) et poussés le 2026-12-29 (42ff22e), déploiement Vercel en cours.** Reste le parcours écran de Kevin.
 - Bloc 6 : l'aperçu du défaut du club utilise la photo Digital Football « Planning » ; l'aperçu d'une rubrique avec photo perso la montre. Si la liste des photos est illisible (panne réseau), l'aperçu montre la photo par défaut (même limite que le bloc 2).

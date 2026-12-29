@@ -1,5 +1,6 @@
 import { supabase } from '../supabase'
 import { filtreDeRubrique } from './voileBanniere'
+import { demanderSignatureImage, ajouterChampsSignes, urlUploadCloudinary } from './signatureUpload'
 
 // Bannières photo personnalisées du dashboard club (PLAN-bannieres-club.md, bloc 1).
 // Service Digital Football : seul un compte admin dépose les photos (outil du bloc 2),
@@ -161,4 +162,25 @@ export async function enregistrerIdentiteClub(clubId, principale, secondaire) {
   const { data, error } = await supabase.rpc('admin_identite_club', { p_club_id: clubId, p_principale: principale, p_secondaire: secondaire })
   if (error) throw error
   return data
+}
+
+// ── Logo du club posé par Digital Football (outil admin, bloc 8) ──
+// Envoi : signature demandée au serveur (l'API accepte un admin pour l'usage avatar_club), puis
+// envoi chez Cloudinary dans le dossier du club. Enregistrement : fonction SQL admin_logo_club
+// (la base refuse tout compte non admin, tout club non payant et toute adresse hors du dossier du club).
+export async function envoyerLogoClub(clubId, fichier) {
+  if (!clubId || !fichier) throw new Error('Club ou fichier manquant')
+  const sig = await demanderSignatureImage({ usage: 'avatar_club', clubId })
+  const formData = ajouterChampsSignes(new FormData(), sig)
+  formData.append('file', fichier)
+  const res = await fetch(urlUploadCloudinary(sig), { method: 'POST', body: formData })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data.secure_url) throw new Error(data?.error?.message || `Envoi refusé (${res.status})`)
+  return data.secure_url
+}
+
+export async function enregistrerLogoClub(clubId, url) {
+  const { data, error } = await supabase.rpc('admin_logo_club', { p_club_id: clubId, p_url: url })
+  if (error) throw error
+  return data?.avatar_url || url
 }

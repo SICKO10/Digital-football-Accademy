@@ -15,6 +15,7 @@ const U = {
   secretaire: id(20), directeurSportif: id(21), staffSansRole: id(22), marketing: id(23),
   eduAutorise: id(30), eduParDefaut: id(31), eduClubOuvert: id(32),
   parent: id(40), enfant: id(41), parentEnAttente: id(42),
+  admin: id(50), clubGratuit: id(13),
 }
 const JETONS = Object.fromEntries(Object.entries(U).map(([nom, uid]) => [`jeton-${nom}`, { id: uid }]))
 
@@ -24,6 +25,7 @@ function donneesTest({ erreur = false } = {}) {
     [U.autreClub]: { plan: 'club', educateurs_editent_projet_sportif: false },
     [U.clubOuvert]: { plan: 'club', educateurs_editent_projet_sportif: true },
     [U.joueur]: { plan: 'joueur_starter' },
+    [U.clubGratuit]: { plan: 'educateur' },
   }
   const staff = {
     [`${U.secretaire}|${U.club}`]: { role: 'secretaire' },
@@ -46,6 +48,7 @@ function donneesTest({ erreur = false } = {}) {
     permissionRole: garde((cid, role, section) => permissions[`${cid}|${role}|${section}`] || null),
     affiliationEducateur: garde((uid, cid) => affiliations[`${uid}|${cid}`] || null),
     parentAccepte: garde((p, j) => !!parents[`${p}|${j}`]),
+    estAdmin: garde((uid) => uid === U.admin),
   }
 }
 
@@ -209,4 +212,40 @@ test('usage stage : club, staff autorisé et éducateur accepté peuvent ; un ti
   assert.equal(await peut('staff-marketing'), false)
   assert.equal(await peut('edu-accepte'), true)
   assert.equal(await peut('inconnu'), false)
+})
+
+// ── Logo posé par un admin Digital Football (PLAN-bannieres-club.md, bloc 8) ──
+test("logo (avatar_club) : un admin peut envoyer pour n'importe quel club payant, dossier = celui du club", async () => {
+  for (const clubId of [U.club, U.autreClub, U.clubOuvert]) {
+    const res = await appeler({ qui: 'admin', corps: { usage: 'avatar_club', clubId } })
+    assert.equal(res.statut, 200)
+    assert.equal(res.corps.params.folder, `digital-football/${clubId}/avatar_club`)
+    assert.match(res.corps.params.public_id, /^avatar_club_1760000000_[a-z0-9]+$/)
+  }
+})
+test("logo : un admin ne peut pas envoyer pour un compte qui n'est pas un club payant, ni sans clubId", async () => {
+  refuse(await appeler({ qui: 'admin', corps: { usage: 'avatar_club', clubId: U.clubGratuit } }), 403)
+  refuse(await appeler({ qui: 'admin', corps: { usage: 'avatar_club', clubId: U.joueur } }), 403)
+  refuse(await appeler({ qui: 'admin', corps: { usage: 'avatar_club', clubId: id(99) } }), 403)
+  refuse(await appeler({ qui: 'admin', corps: { usage: 'avatar_club' } }), 400)
+})
+test("un admin n'obtient aucun droit de plus : thème, projet sportif, stages et autres usages de club restent refusés", async () => {
+  for (const usage of ['theme', 'principe_photo', 'terrain_fond', 'terrain_galerie', 'stage', 'tournoi_sponsor']) {
+    refuse(await appeler({ qui: 'admin', corps: { usage, clubId: U.club } }), 403)
+  }
+  // Usages personnels : le dossier reste celui de l'admin, jamais celui d'un club.
+  const res = await appeler({ qui: 'admin', corps: { usage: 'avatar', clubId: U.club } })
+  assert.equal(res.corps.params.folder, `digital-football/${U.admin}/avatar`)
+})
+test("logo : non-admin (joueur, éducateur affilié, staff sans droit, autre club) refusé comme avant", async () => {
+  for (const qui of ['joueur', 'autre', 'eduAutorise', 'marketing', 'autreClub', 'parent']) {
+    refuse(await appeler({ qui, corps: { usage: 'avatar_club', clubId: U.club } }), 403)
+  }
+  // Le club lui-même et son staff autorisé gardent leur accès.
+  assert.equal((await appeler({ qui: 'club', corps: { usage: 'avatar_club', clubId: U.club } })).statut, 200)
+  assert.equal((await appeler({ qui: 'secretaire', corps: { usage: 'avatar_club', clubId: U.club } })).statut, 200)
+})
+test('logo : admin sans jeton valide refusé ; erreur de lecture des droits admin : 500 sans signature', async () => {
+  refuse(await appeler({ auth: 'Bearer jeton-inconnu', corps: { usage: 'avatar_club', clubId: U.club } }), 401)
+  refuse(await appeler({ qui: 'admin', corps: { usage: 'avatar_club', clubId: U.club }, donnees: donneesTest({ erreur: true }) }), 500)
 })

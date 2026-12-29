@@ -23,6 +23,9 @@ export function donneesSupabase() {
     affiliationEducateurAcceptee: async (userId) => !!(await lire(db().from('club_educateurs').select('id').eq('educateur_id', userId).eq('statut', 'accepte').limit(1).maybeSingle())),
     parentAccepte: async (parentId, joueurId) => !!(await lire(db().from('parents_acces').select('id').eq('parent_id', parentId).eq('joueur_id', joueurId).eq('statut', 'accepte').maybeSingle())),
     delegationDirigeant: (dirigeantId) => lire(db().from('dirigeant_acces').select('educateur_id').eq('dirigeant_id', dirigeantId).eq('statut', 'accepte').maybeSingle()),
+    // Admin Digital Football : ligne dans admins_coach (la clé service lit la table directement,
+    // est_admin_coach() lit auth.uid() et ne marcherait pas ici).
+    estAdmin: async (id) => !!(await lire(db().from('admins_coach').select('user_id').eq('user_id', id).maybeSingle())),
     aOutil: async (compteId, outil) => !!(await lire(db().rpc('a_outil', { p_compte: compteId, p_outil: outil }))),
   }
 }

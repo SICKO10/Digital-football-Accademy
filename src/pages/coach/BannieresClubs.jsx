@@ -7,6 +7,7 @@ import {
   banniereClubUrls, banniereClubReglages, envoyerBanniereClub, supprimerBanniereClub, oublierBanniereClub,
 } from '../../lib/banniereClub'
 import { IdentiteClub, FiltreClub } from './BannieresClubsReglages'
+import LogoClub from './BannieresClubsLogo'
 
 const BanniereClubEditeur = lazy(() => import('../../components/identite/BanniereEquipeEditeur'))
 
@@ -83,6 +84,11 @@ export default function BannieresClubs() {
     setClubs(liste => (liste || []).map(x => x.id === clubId ? { ...x, couleur_principale: principale, couleur_secondaire: secondaire } : x))
   }
 
+  // Après l'enregistrement du logo : la liste (écusson de l'en-tête, aperçus) reprend l'adresse écrite par la base.
+  const majLogo = (adresse) => {
+    setClubs(liste => (liste || []).map(x => x.id === clubId ? { ...x, avatar_url: adresse } : x))
+  }
+
   const club = (clubs || []).find(x => x.id === clubId) || null
   const nbPerso = urls ? Object.keys(urls).length : 0
   const nomClub = club?.club || 'Club sans nom'
@@ -102,7 +108,7 @@ export default function BannieresClubs() {
   return (
     <div>
       <p style={{ margin: '0 0 16px', fontSize: '13px', color: c.textMuted, lineHeight: 1.6, maxWidth: '760px' }}>
-        Service Digital Football : règle l'identité (couleurs), le filtre des bannières et les photos d'en-tête du dashboard d'un club payant. Le club n'a aucun bouton de son côté et voit les changements dès qu'il recharge sa page. Une rubrique sans photo personnalisée garde la photo Digital Football ; sans réglage de filtre, le club garde le filtre standard.
+        Service Digital Football : règle le logo, l'identité (couleurs), le filtre des bannières et les photos d'en-tête du dashboard d'un club payant. Le club n'a aucun bouton de son côté et voit les changements dès qu'il recharge sa page. Une rubrique sans photo personnalisée garde la photo Digital Football ; sans réglage de filtre, le club garde le filtre standard.
         Format conseillé : 3 pour 1 (par exemple 2172 x 724), zone de gauche calme et sombre, aucun texte dans l'image.
       </p>
 
@@ -130,6 +136,7 @@ export default function BannieresClubs() {
             </div>
           </div>
 
+          <LogoClub club={club} c={c} onEnregistre={majLogo} />
           <IdentiteClub club={club} c={c} onEnregistre={majCouleurs} />
           <FiltreClub club={club} c={c} rubriques={RUBRIQUES_FILTRE} urls={urls} reglages={reglages} onChange={() => chargerReglages(club.id)} />
 
