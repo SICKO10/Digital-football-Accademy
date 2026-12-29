@@ -98,7 +98,7 @@ import { GROUPES_CLUB, sousOngletsAccessibles, entreeDeLOnglet, etapeMonClubDeLO
 // Photos qui portent déjà leur grand titre au centre : affichées seules, sans titre par-dessus.
 const PHOTO_SEULE = ['configuration', 'profil']
 const BANNIERE_PAR_ONGLET = {
-  classements: 'stats-equipe', bibliotheque: 'bibliotheque', deplacements: 'deplacements', discipline: 'discipline',
+  categories: 'categories', planning: 'planning', classements: 'stats-equipe', bibliotheque: 'bibliotheque', deplacements: 'deplacements', discipline: 'discipline',
   educateurs: 'educateurs', projet_sportif: 'projet-sportif', budget: 'finance', sponsors: 'finance',
   configuration: 'configuration', profil: 'profil',
 }
