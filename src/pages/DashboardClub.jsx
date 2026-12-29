@@ -3503,7 +3503,7 @@ export default function DashboardClub() {
   const clubOnboardingSteps = [
     { title: "Bienvenue sur Digital Football !", message: "Je suis Cedinho, ton guide. Je vais te montrer les rubriques de l'espace club, en commençant par celles à régler en premier.", targetId: null, position: "center" },
     { rubrique: 'mon_club', title: "Mon club", message: "Commence ici : c'est le centre de réglage de ton club. Identité (couleurs, logo, slogan), Staff, Organigramme et Accès du bureau." },
-    { rubrique: 'profil', title: "Profil du club", message: "Renseigne les infos du club : nom, région, ville du siège et stades. Tu y retrouves aussi ton abonnement et les avis reçus." },
+    { rubrique: 'profil', title: "Profil du club", message: "Renseigne les infos du club : nom, région, ville du siège et stades. Tu y retrouves aussi ton abonnement." },
     { rubrique: 'categories', title: "Catégories & Équipes", message: "Crée tes catégories et tes équipes (U11 A, U13 B…) et désigne l'éducateur responsable de chacune." },
     { rubrique: 'classements', title: "Stats équipe", message: "Juste sous les catégories : choisis une équipe pour voir son bilan, ses derniers résultats, le classement officiel et le classement des joueurs (buteurs, passeurs, présence)." },
     { rubrique: 'planning', title: "Planning", message: "Vue générale de toutes les équipes : matchs, entraînements, événements et projets sur un calendrier jour, semaine, mois ou année." },
@@ -5070,11 +5070,9 @@ export default function DashboardClub() {
           const lienPaiement = palierStripe ? stripeUrl(palierStripe[cycleChoisiProfil], clubId, club?.email) : null
           return (
             <div style={{ maxWidth: '1100px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <TitreEcran sousTitre="Les informations de ton club, ton abonnement et les avis reçus." style={{ marginBottom: 0 }} />
+              <TitreEcran sousTitre="Les informations de ton club et ton abonnement." style={{ marginBottom: 0 }} />
 
               <ParrainageWidget userId={clubId} accentColor={couleurClub(colors)} />
-
-              <ResponsableClub userId={monUserId} estCreateur={clubId === monUserId} nomClub={profilClubEdit.club || club?.club} emailActuel={club?.email} />
 
               {/* Écusson + nom + note moyenne */}
               <div style={{ ...carteProfil, display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
@@ -5221,32 +5219,9 @@ export default function DashboardClub() {
                 )}
               </div>
 
-              {/* Avis reçus */}
-              <div style={carteProfil}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
-                  <h3 style={titreBloc}>{t('club_avis_recus_titre', lang)}</h3>
-                  <span style={styleMontant(colors, 20)}>{avisRecus.length}</span>
-                </div>
-                {avisRecus.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '24px 20px' }}>
-                    <span style={{ display: 'inline-flex', color: colors.text.dim, marginBottom: '10px' }}><Icone icone={Star} taille={20} /></span>
-                    <p style={{ color: colors.text.primary, fontSize: '15px', margin: 0 }}>{t('club_aucun_avis_desc', lang)}</p>
-                    <p style={{ color: colors.text.secondary, fontSize: '13px', marginTop: '6px', marginBottom: 0 }}>Les joueurs et éducateurs affiliés pourront noter le club.</p>
-                  </div>
-                ) : (
-                  <div>
-                    {avisRecus.map(a => (
-                      <div key={a.id} style={{ padding: '12px 0', borderTop: `1px solid ${couleurCraie(colors)}` }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '6px', flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 600, fontSize: '15px' }}>{a.auteur?.prenom} {a.auteur?.nom}</span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><Etoiles note={a.note} /><span style={styleMontant(colors, 16)}>{a.note}/5</span></span>
-                        </div>
-                        {a.commentaire && <p style={{ margin: 0, fontSize: '14px', color: colors.text.secondary, fontStyle: 'italic' }}>"{a.commentaire}"</p>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {/* Les avis reçus sont masqués pour le moment (bloc retiré le 2026-12-29, voir l'historique git pour le rétablir). */}
+
+              <ResponsableClub userId={monUserId} estCreateur={clubId === monUserId} nomClub={profilClubEdit.club || club?.club} emailActuel={club?.email} />
             </div>
           )
         })()}
