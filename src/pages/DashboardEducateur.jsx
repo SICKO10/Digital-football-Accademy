@@ -108,7 +108,7 @@ import { chargerRessentiRpe, resumeDemande } from '../lib/ressentiRpe'
 import { colors, alpha, police, forme } from '../tokens'
 import { construireSt } from '../lib/useStFinance'
 import { useColors } from '../lib/theme'
-import { TitreEcran, BanniereEcran, BanniereImage, Etiquette, CarteChiffre, Jauge, Icone, EtiquetteStatut } from '../components/identite'
+import { TitreEcran, BanniereEcran, EnTeteProfil, Etiquette, CarteChiffre, Jauge, Icone, EtiquetteStatut } from '../components/identite'
 import ChampsFicheClub from '../components/fiches/ChampsFicheClub'
 import { jourMatchAuto } from '../lib/jourMatchFiche'
 import EcussonClub from '../components/EcussonClub'
@@ -13371,13 +13371,15 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         })()}
 
         {activeSection === 'profil' && profilEduEdit && (
-          <>
-            <BanniereImage src="/images/bannieres/profil-educateur.jpg" titre={t('profil_titre', lang)} />
+          <div style={{ maxWidth: '1200px', width: '100%', margin: '0 auto' }}>
+            <EnTeteProfil src="/images/bannieres/profil-educateur.jpg" titre={t('profil_titre', lang)}
+              prenom={profilEduEdit.prenom} nom={profilEduEdit.nom} avatarUrl={profilEduEdit.avatar_url}
+              role={t('register_educateur_type', lang)} club={clubAffiliation?.statut === 'accepte' ? (clubAffiliation.club?.club || profil?.club) : profil?.club} />
             {/* Rubriques du profil : une seule affichée à la fois */}
             <SousOngletsBar items={ongletsProfil} activeSection={ongletProfilAffiche} setActiveSection={setOngletProfil} />
 
             {ongletProfilAffiche === 'profil' && (
-            <div className="profil-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', maxWidth: '900px' }}>
+            <div className="profil-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', maxWidth: '100%' }}>
               {/* Infos principales */}
               <div className="profil-col-left" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <div className="profil-informations" style={st.card}>
@@ -13551,7 +13553,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
             {ongletProfilAffiche === 'cv' && (
             <>
-            <div className="profil-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', maxWidth: '900px' }}>
+            <div className="profil-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', maxWidth: '100%' }}>
               {/* Parcours football */}
               <div className="profil-col-left" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <div className="profil-parcours" style={st.card}>
@@ -13673,7 +13675,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               const moyGlobale = allMoys.length ? allMoys.reduce((s, v) => s + v, 0) / allMoys.length : null
 
               return (
-                <div style={{ maxWidth: '900px', marginTop: '1.5rem' }}>
+                <div style={{ maxWidth: '100%', marginTop: '1.5rem' }}>
                   {/* En-tête score global */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '1.5rem' }}>
                     <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>{icoTexte(Star)}{t('profil_evaluations_recues', lang)}</h2>
@@ -13760,7 +13762,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
             {ongletProfilAffiche === 'joueurs' && (
             <>
             {/* ── Joueurs affiliés ── */}
-            <div style={{ maxWidth: '900px', marginTop: 0 }}>
+            <div style={{ maxWidth: '100%', marginTop: 0 }}>
               <div style={st.card}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
                   <div>
@@ -13839,20 +13841,20 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
             )}
 
             {ongletProfilAffiche === 'historique' && (
-            <div style={{ maxWidth: '900px', marginTop: 0 }}>
+            <div style={{ maxWidth: '100%', marginTop: 0 }}>
               <h2 style={{ fontSize: '16px', fontWeight: 800, margin: '0 0 0.75rem' }}>Mes saisons</h2>
               <Suspense fallback={<SectionLoader />}><MesSaisonsCoach educateurId={userId} /></Suspense>
             </div>
             )}
 
             {ongletProfilAffiche === 'parrainage' && (
-            <div style={{ maxWidth: '900px', marginBottom: '1.5rem' }}>
+            <div style={{ maxWidth: '100%', marginBottom: '1.5rem' }}>
               <ParrainageWidget userId={userId} accentColor={colors.accent.blue} />
             </div>
             )}
 
             {ongletProfilAffiche === 'avantages' && (
-              <div style={{ maxWidth: '900px' }}>
+              <div style={{ maxWidth: '100%' }}>
                 {/* Toujours visible : un message clair quand la carte n'est pas encore disponible. */}
                 {(() => {
                   const message = (titre, texte, action) => (
@@ -13876,7 +13878,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                 })()}
               </div>
             )}
-          </>
+          </div>
         )}
 
       </div>

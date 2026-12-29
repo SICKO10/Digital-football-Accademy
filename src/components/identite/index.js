@@ -2,6 +2,7 @@
 export { default as TitreEcran } from './TitreEcran'
 export { default as BanniereEcran } from './BanniereEcran'
 export { default as BanniereImage } from './BanniereImage'
+export { default as EnTeteProfil } from './EnTeteProfil'
 export { default as Etiquette } from './Etiquette'
 export { default as CarteChiffre } from './CarteChiffre'
 export { default as PastilleResultat } from './PastilleResultat'
