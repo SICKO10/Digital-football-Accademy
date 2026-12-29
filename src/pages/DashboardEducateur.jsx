@@ -108,7 +108,7 @@ import { chargerRessentiRpe, resumeDemande } from '../lib/ressentiRpe'
 import { colors, alpha, police, forme } from '../tokens'
 import { construireSt } from '../lib/useStFinance'
 import { useColors } from '../lib/theme'
-import { TitreEcran, BanniereEcran, Etiquette, CarteChiffre, Jauge, Icone, EtiquetteStatut } from '../components/identite'
+import { TitreEcran, BanniereEcran, BanniereImage, Etiquette, CarteChiffre, Jauge, Icone, EtiquetteStatut } from '../components/identite'
 import ChampsFicheClub from '../components/fiches/ChampsFicheClub'
 import { jourMatchAuto } from '../lib/jourMatchFiche'
 import EcussonClub from '../components/EcussonClub'
@@ -13372,9 +13372,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
         {activeSection === 'profil' && profilEduEdit && (
           <>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h1 style={{ ...styleTitreEcran(colors), margin: 0 }}>{t('profil_titre', lang)}</h1>
-            </div>
+            <BanniereImage src="/images/bannieres/profil-educateur.jpg" titre={t('profil_titre', lang)} />
             {/* Rubriques du profil : une seule affichée à la fois */}
             <SousOngletsBar items={ongletsProfil} activeSection={ongletProfilAffiche} setActiveSection={setOngletProfil} />
 
