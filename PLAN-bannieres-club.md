@@ -76,6 +76,59 @@ Marche à suivre pour le bloc 6 : `/clear`, `/model sonnet`, `/effort medium`, `
 - Journal : voir « Avancement », entrée du bloc 6.
 - Questions ouvertes : aucune qui bloque. Si Kevin préfère « Aucun » = photo seule sans titre (variante notée plus haut), le dire avant le bloc ; sinon le titre reste avec une ombre légère.
 
+## Suite décidée le 2026-12-29 (blocs 7 et 8) : logo du club posé depuis /coach
+Demande de Kevin : pouvoir ajouter ou remplacer le logo d'un club depuis l'outil « Bannières clubs », comme les couleurs.
+
+### Ce que j'ai lu
+- Aujourd'hui le club change son logo lui-même (crayon sur l'écusson, `handleAvatarClubUpload` dans `DashboardClub.jsx`) : signature Cloudinary demandée à `api/upload-image.js` (usage `avatar_club`), envoi à Cloudinary, puis `profiles.update({ avatar_url })`.
+- Un admin est refusé deux fois : (1) `peutAgirPourClub` (`api/upload-image.js`, `api/_droits.js`) n'accepte que le club, son staff selon la matrice des droits, ou un éducateur selon l'usage ; (2) aucune règle ni fonction ne laisse un admin écrire `avatar_url` d'un autre profil.
+- Dossier Cloudinary imposé par le serveur : `digital-football/<id du club>/avatar_club/`, nom `avatar_club_<horodatage>_<aléatoire>`.
+- Côté serveur, la base est interrogée avec la clé de service : `est_admin_coach()` (qui lit `auth.uid()`) n'y marcherait pas. Il faut lire la table `admins_coach` par `user_id`.
+- Le logo est déjà public (écusson affiché partout) : pas de nouvelle donnée sensible.
+
+### Décisions
+- Écriture par une fonction dédiée `admin_logo_club(p_club_id, p_url)` (même modèle que `admin_identite_club`) : `security definer`, `est_admin_coach()` obligatoire (sinon 42501), club `plan = 'club'` seulement (sinon 22023), ne modifie QUE `avatar_url`. `profiles` n'est pas ouverte.
+- L'adresse doit être une adresse Cloudinary du dossier de CE club (`https://res.cloudinary.com/<cloud>/image/upload/[v123/]digital-football/<id du club>/avatar_club/<fichier>`), pas de requête, pas de fragment, sinon 22023. Le bloc 7 lit d'abord en prod (SELECT) les adresses déjà enregistrées pour confirmer ce format.
+- Pas de retrait de logo : un logo en remplace un autre (comme chez le club). Limite connue : le club garde son crayon et peut remplacer le logo posé.
+- Conseil affiché dans l'outil : image carrée, fond transparent, au moins 512 px, poids raisonnable ; le logo s'affiche partout (bannière, menu, PDF, espace sponsor).
+- Le nom du club n'est PAS inclus (non demandé). Si Kevin le veut, l'ajouter au bloc 7 avant exécution.
+
+### Blocs
+| Bloc | Contenu | Modèle |
+|---|---|---|
+| 7 | SQL : fonction `admin_logo_club`, droits (`revoke` public et anon, `grant` authenticated), fichiers `supabase_logo_club.sql`, `..._verification.sql`, `..._tests.sql` (s'annule tout seul), `..._ANNULATION_NE_PAS_EXECUTER.sql`. Lecture des adresses réelles avant (SELECT). Test sur base jetable, sauvegarde, exécution par Kevin, vérification en lecture par Claude, tests lancés par Kevin. | Opus |
+| 8 | Serveur et écran : `api/upload-image.js` accepte un admin (lecture de `admins_coach`) pour l'usage `avatar_club` seulement, avec ses tests (admin accepté, autre usage refusé pour un admin, non-admin refusé comme avant). Section « Logo » dans l'onglet Bannières clubs : logo actuel, import, aperçu dans la vraie bannière, enregistrement via la fonction, conseil de format. Tests. | Sonnet |
+
+Marche à suivre : `/clear`, `/model opus`, `/effort medium`, `/bloc 7 PLAN-bannieres-club.md`, puis (après l'exécution du SQL et la vérification) `/clear`, `/model sonnet`, `/effort medium`, `/bloc 8 PLAN-bannieres-club.md`.
+
+### Bloc 7 : détail
+- Statut : à faire
+- Objectif : un admin Digital Football peut écrire le logo d'un club payant par une fonction protégée, et personne d'autre.
+- Résultat testable : vérification en lecture au vert ; tests SQL au vert (visiteur, club, staff, éducateur, joueur refusés ; admin accepté ; autre club intact ; adresses hors dossier du club, autre dossier, autre usage, http, avec requête, vides : refusées ; compte non club et inexistant refusés ; rien ne reste en base).
+- Modèle : Opus 5.5 · Effort : medium · Coût estimé : moyen
+- Pourquoi ce modèle : écriture sur la table des comptes, droits à prouver ; une erreur toucherait tous les clubs.
+- Lancement : `/clear`, puis `/model opus`, puis `/effort medium`, puis `/bloc 7 PLAN-bannieres-club.md`
+- Dépend de : bloc 4 (modèle `admin_identite_club` en prod).
+- Prérequis : sauvegarde Supabase (`~/Sauvegardes-DigitalFootball/sauvegarder.sh`) avant exécution par Kevin ; relire `profiles_proteger_colonnes` (le garde-fou doit laisser passer `avatar_url` devant une fonction protégée, comme pour les couleurs).
+- Étapes : (1) SELECT en prod : format réel des `avatar_url` des clubs, déclencheurs de `profiles`, fonction absente ; (2) écrire les 4 fichiers SQL sur le modèle de `supabase_bannieres_reglages.sql` ; (3) tester sur base jetable (rejouable, tests, annulation, fuite détectée avec une règle trop large) ; (4) Kevin sauvegarde puis exécute ; (5) Claude vérifie en lecture ; (6) Kevin lance les tests.
+- Ce que Kevin teste : sauvegarde, exécution du fichier principal, puis du fichier de tests (tout au vert, ligne R00 « rien ne reste »).
+- Reste à finir : (vide au départ)
+- Journal : (date, modèle réel, écarts, décisions)
+
+### Bloc 8 : détail
+- Statut : à faire
+- Objectif : depuis `/coach`, Bannières clubs, Kevin choisit un club, importe un logo, voit l'aperçu et l'enregistre.
+- Résultat testable : sur un club de test, le logo change dans l'outil, puis chez le club après rechargement ; un compte non admin reste refusé par l'API.
+- Modèle : Sonnet 5.5 · Effort : medium · Coût estimé : moyen
+- Pourquoi ce modèle : écran et branchement sur une fonction déjà testée ; seule retouche de sécurité : une règle de plus dans l'API, couverte par des tests.
+- Lancement : `/clear`, puis `/model sonnet`, puis `/effort medium`, puis `/bloc 8 PLAN-bannieres-club.md`
+- Dépend de : bloc 7 en production et vérifié.
+- Prérequis : fonction `admin_logo_club` en prod (vérification au vert).
+- Étapes : (1) `api/_droits.js` ou `api/upload-image.js` : un admin (ligne dans `admins_coach`) est accepté pour l'usage `avatar_club` uniquement, pour n'importe quel club ; tests dans les tests existants de l'API ; (2) `src/lib/banniereClub.js` : `enregistrerLogoClub(clubId, url)` (fonction SQL) et envoi signé avec `demanderSignatureImage({ usage: 'avatar_club', clubId })` ; (3) section « Logo » dans `BannieresClubsReglages.jsx` (ou fichier voisin) : logo actuel, choix du fichier, contrôle de format et de taille, aperçu dans `BanniereEcran`, bouton Enregistrer, messages clairs ; (4) la liste des clubs reprend le logo écrit ; (5) tests, build, rendu serveur, refus visiteur en prod.
+- Ce que Kevin teste : sur un club de test, importer un logo carré puis un logo mal formaté (refusé ou signalé) ; vérifier l'aperçu ; recharger le dashboard du club ; vérifier qu'un compte club ou éducateur ne peut toujours pas envoyer pour un autre club.
+- Reste à finir : (vide au départ)
+- Journal : (date, modèle réel, écarts, décisions)
+
 ## Cahier des charges des photos à fabriquer pour un club
 - Format 3:1 (par exemple 2172 x 724), à la couleur du club (maillots, plots, tableau).
 - Zone de gauche (environ 40 %) calme et sombre : le titre et l'écusson du club sont écrits dessus par le site.
