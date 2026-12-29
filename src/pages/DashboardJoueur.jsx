@@ -74,7 +74,7 @@ import TitreSection from '../components/joueur/TitreSection'
 import SectionRepliable from '../components/joueur/SectionRepliable'
 import BandeSemaine from '../components/joueur/BandeSemaine'
 import ALaUne from '../components/joueur/ALaUne'
-import AfficheMatch from '../components/joueur/AfficheMatch'
+import ProchainRendezVous from '../components/joueur/ProchainRendezVous'
 import SeanceAccueil from '../components/joueur/SeanceAccueil'
 import BlocSaisirMatch from '../components/joueur/BlocSaisirMatch'
 import ProgressionAccueil from '../components/joueur/ProgressionAccueil'
@@ -3971,7 +3971,8 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
               style={{ marginBottom: isMobile ? spacing['2xl'] : spacing['3xl'] }}
             />
 
-            {/* ACCUEIL EN 4 ACCÈS : 1. affiche du prochain match, 2. séance du jour,
+            {/* ACCUEIL EN 4 ACCÈS : 1. « Ton prochain rendez-vous » (le plus proche entre
+                match et entraînement, ProchainRendezVous), 2. séance du jour,
                 3. saisir un match joué, 4. ma progression. Le joueur Pro sans club n'a ni
                 match ni séance de club : sa progression passe en tête, à la place de
                 l'affiche. Le joueur gratuit sans club garde l'affiche (« Rejoins ton club »,
@@ -3996,15 +3997,17 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                 <>
                   {proSansClub && progression}
                   {!proSansClub && (
-                    <AfficheMatch
+                    <ProchainRendezVous
                       match={matchAffiche}
+                      entrainement={widgetProchainEnt}
+                      onOuvrirEntrainement={() => setOnglet('entrainement')}
                       convocation={convocationActive && matchAffiche === convocationActive.matchs_equipe ? convocationActive : null}
                       club={{ nom: clubAffilieInfo?.club, logo: clubAffilieInfo?.image_hero_url || clubAffilieInfo?.avatar_url }}
                       affilie={estAffilieAccueil}
                       repConvoc={repConvoc}
                       onRepondre={repondreConvocation}
                       onOuvrirEquipe={() => setOnglet('equipe')}
-                      niveau={afficheEstALaUne && matchAffiche ? 'relief' : 'standard'}
+                      niveau={afficheEstALaUne && (matchAffiche || widgetProchainEnt) ? 'relief' : 'standard'}
                       isMobile={isMobile}
                       lang={lang}
                       style={marge}

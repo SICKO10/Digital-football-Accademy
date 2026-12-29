@@ -44,17 +44,16 @@ const OPTIONS_SONDAGE = [
 ]
 
 // Légende des lettres P/A/B/M/C (cf. EvenementJoueur, boutons compacts sans
-// texte) — labels toujours visibles sur mobile (pas de survol possible),
-// repliés au survol sur desktop via la classe légende-label (index.css) pour
-// rester discrète à côté d'un tableau déjà dense.
+// texte) — les mots (Présent, Absent, Blessé, Malade, Convoqué) sont toujours
+// affichés en toutes lettres, sur ordinateur comme sur téléphone.
 function LegendePresence() {
   const colors = useColors()
   return (
-    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', padding: '6px 10px', background: colors.background.sunken, borderRadius: '8px', border: `1px solid ${colors.border.faint}`, width: 'fit-content', marginBottom: '10px' }}>
+    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', padding: '6px 10px', background: colors.background.sunken, borderRadius: '8px', border: `1px solid ${colors.border.faint}`, maxWidth: '100%', width: 'fit-content', marginBottom: '10px' }}>
       {OPTIONS_SONDAGE.map(opt => (
         <div key={opt.val} title={opt.label} className="legende-presence-item" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
           <span style={{ color: opt.color, fontWeight: 800, fontSize: '13px', minWidth: '14px', textAlign: 'center' }}>{opt.label[0]}</span>
-          <span className="legende-label" style={{ color: colors.text.faint, fontSize: '11px', fontWeight: 500 }}>{opt.label}</span>
+          <span style={{ color: colors.text.secondary, fontSize: '12px', fontWeight: 500 }}>{opt.label}</span>
         </div>
       ))}
     </div>
@@ -213,10 +212,13 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
   // semaine courante sur "aujourd'hui" plutôt que de laisser l'utilisateur
   // atterrir sur lundi et devoir swiper pour trouver le jour qui l'intéresse.
   useEffect(() => {
-    if (loading || offset !== 0 || !grilleRef.current) return
+    // Sur téléphone, les jours sont en liste verticale : rien à faire défiler de côté. Sur
+    // ordinateur, seulement si la grille déborde (sinon les 7 jours sont déjà visibles).
+    if (loading || offset !== 0 || isMobile || !grilleRef.current) return
+    if (grilleRef.current.scrollWidth <= grilleRef.current.clientWidth + 1) return
     const cible = grilleRef.current.querySelector('[data-aujourdhui="true"]')
     cible?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
-  }, [loading, offset])
+  }, [loading, offset, isMobile])
 
   const enregistrerReponse = async (ev, statut) => {
     const payload = { joueur_id: userId, statut, updated_at: new Date().toISOString(), ...(ev.type === 'entrainement' ? { seance_id: ev.id } : { match_id: ev.id }) }
@@ -391,31 +393,49 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
       {infoBlessure && <p role="status" style={{ margin: '0 0 10px', fontSize: '12px', fontWeight: 600, color: colors2.accent.orange }}>{infoBlessure}</p>}
       <LegendePresence />
       <div ref={grilleRef} style={{
-        display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '6px', overflowX: 'auto',
-        scrollSnapType: 'x proximity', paddingBottom: '4px', minWidth: 0,
+        display: 'grid', gap: '6px', minWidth: 0,
+        // Ordinateur : les 7 jours côte à côte (défilement de côté seulement si la fenêtre est
+        // étroite). Téléphone : un jour par ligne, du lundi au dimanche.
+        gridTemplateColumns: isMobile ? '1fr' : 'repeat(7, minmax(120px, 1fr))',
+        ...(isMobile ? {} : {
+        overflowX: 'auto', scrollSnapType: 'x proximity', paddingBottom: '4px',
         backgroundImage: `linear-gradient(to right, ${colors.background.surface}, ${colors.background.surface}), linear-gradient(to right, ${colors.background.surface}, ${colors.background.surface}), linear-gradient(to right, ${colors.accent.green}55, transparent), linear-gradient(to left, ${colors.accent.green}55, transparent)`,
         backgroundPosition: 'left center, right center, left center, right center',
         backgroundRepeat: 'no-repeat',
         backgroundSize: '24px 100%, 24px 100%, 16px 100%, 16px 100%',
         backgroundAttachment: 'local, local, scroll, scroll',
+        }),
       }}>
         {jours.map((d, i) => {
           const dStr = dateStr(d)
           const evs = evenementsDuJour(dStr)
           const estAujourdhui = dStr === aujourdhuiStr
+          if (isMobile && evs.length === 0) {
+            // Jour sans rien : une seule ligne, pour ne pas allonger la liste.
+            return (
+              <div key={dStr} data-aujourdhui={estAujourdhui} style={{
+                background: colors2.background.sunken, borderRadius: '10px', padding: '8px 12px',
+                border: `1px solid ${estAujourdhui ? accentColor : colors2.border.faint}`,
+                display: 'flex', alignItems: 'center', gap: '10px',
+              }}>
+                <p style={{ margin: 0, fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', color: estAujourdhui ? accentColor : colors2.text.ghost }}>{JOURS[i]} {d.getDate()}</p>
+                <p style={{ margin: 0, fontSize: '12px', color: colors2.text.ghost }}>Rien de prévu</p>
+              </div>
+            )
+          }
           return (
             <div key={dStr} data-aujourdhui={estAujourdhui} style={{
-              minWidth: '176px', background: colors2.background.sunken, borderRadius: '10px', padding: '10px 8px',
+              minWidth: 0, background: colors2.background.sunken, borderRadius: '10px', padding: '10px 8px',
               border: `1px solid ${estAujourdhui ? accentColor : colors2.border.faint}`,
-              display: 'flex', flexDirection: 'column', gap: '6px', scrollSnapAlign: 'start',
+              display: 'flex', flexDirection: 'column', gap: '6px', scrollSnapAlign: isMobile ? undefined : 'start',
             }}>
-              <p style={{ margin: 0, fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', color: estAujourdhui ? accentColor : evs.length ? colors2.text.faint : colors2.text.ghost, textAlign: 'center' }}>
+              <p style={{ margin: 0, fontSize: isMobile ? '12px' : '10px', fontWeight: 700, textTransform: 'uppercase', color: estAujourdhui ? accentColor : evs.length ? colors2.text.faint : colors2.text.ghost, textAlign: isMobile ? 'left' : 'center' }}>
                 {JOURS[i]} {d.getDate()}
               </p>
               {evs.length === 0 ? (
                 <p style={{ margin: 0, fontSize: '11px', color: colors2.text.ghost, textAlign: 'center' }}>—</p>
               ) : evs.map(ev => (
-                <EvenementJoueur key={ev.id} ev={ev} statut={mesDispos[ev.id]} onChoisir={s => repondre(ev, s)} saving={saving === ev.id} />
+                <EvenementJoueur key={ev.id} isMobile={isMobile} ev={ev} statut={mesDispos[ev.id]} onChoisir={s => repondre(ev, s)} saving={saving === ev.id} />
               ))}
             </div>
           )
@@ -429,15 +449,15 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
   )
 }
 
-function EvenementJoueur({ ev, statut, onChoisir, saving }) {
+function EvenementJoueur({ ev, statut, onChoisir, saving, isMobile = false }) {
   const colors = useColors()
   const clos = ev.type === 'entrainement' && sondageEstClos(ev)
   const couleurType = ev.type === 'match' ? colors.accent.blue : colors.accent.green
   return (
     <div style={{ background: colors.background.surface, border: `1px solid ${couleurType}25`, borderRadius: '8px', padding: '8px' }}>
-      <p style={{ margin: 0, fontSize: '10px', fontWeight: 700, color: couleurType, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.titre}</p>
+      <p style={{ margin: 0, fontSize: isMobile ? '13px' : '10px', fontWeight: 700, color: couleurType, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.titre}</p>
       <div style={{ display: 'flex', alignItems: 'center', gap: '4px', margin: '1px 0 5px', flexWrap: 'wrap' }}>
-        {ev.heure && <p style={{ margin: 0, fontSize: '9px', color: colors.text.faint }}>{ev.heure.slice(0, 5)}</p>}
+        {ev.heure && <p style={{ margin: 0, fontSize: isMobile ? '12px' : '9px', color: colors.text.faint }}>{ev.heure.slice(0, 5)}</p>}
         {ev.type === 'match' && (
           <span style={{ background: ev.domicile ? '#166534' : '#7c2d12', color: '#fff', padding: '1px 5px', borderRadius: '4px', fontSize: '8px', fontWeight: 700 }}>
             {ev.domicile ? 'Domicile' : 'Extérieur'}
@@ -451,8 +471,8 @@ function EvenementJoueur({ ev, statut, onChoisir, saving }) {
           {OPTIONS_SONDAGE.map(opt => {
             const actif = statut === opt.val
             return (
-              <button key={opt.val} title={opt.label} disabled={saving} onClick={() => onChoisir(opt.val)}
-                style={{ width: '24px', height: '24px', padding: 0, borderRadius: '50%', background: actif ? `${opt.color}25` : 'transparent', border: `1px solid ${actif ? opt.color : colors.border.default}`, color: opt.color, fontSize: '11px', fontWeight: 800, lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button key={opt.val} title={opt.label} aria-label={opt.label} aria-pressed={actif} disabled={saving} onClick={() => onChoisir(opt.val)}
+                style={{ width: isMobile ? '36px' : '24px', height: isMobile ? '36px' : '24px', padding: 0, borderRadius: '50%', background: actif ? `${opt.color}25` : 'transparent', border: `1px solid ${actif ? opt.color : colors.border.default}`, color: opt.color, fontSize: isMobile ? '14px' : '11px', fontWeight: 800, lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {opt.label[0]}
               </button>
             )

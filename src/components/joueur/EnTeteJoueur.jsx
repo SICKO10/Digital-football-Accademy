@@ -43,8 +43,21 @@ export default function EnTeteJoueur({ profil, clubAffilieInfo, isPro, nbDemande
 
   const medaillePourtour = `3px solid ${colors.background.surface}`
 
+  // Chiffres (analyses restantes, demandes) : à droite de l'identité sur ordinateur, sous elle
+  // sur téléphone, pour ne pas allonger la carte.
+  const blocStats = (
+    <div style={{ display: 'flex', justifyContent: centre, marginTop: isMobile ? spacing.lg : 0, flexShrink: 0 }}>
+      {stats.map((s, i) => (
+        <div key={s.libelle} style={{ paddingLeft: i === 0 ? 0 : spacing['3xl'], marginLeft: i === 0 ? 0 : spacing['3xl'], borderLeft: i === 0 ? 'none' : `1px solid ${colors.border.subtle}`, textAlign: isMobile ? 'center' : 'left' }}>
+          <div className="dj-chiffre" style={{ fontSize: isMobile ? '24px' : '28px', lineHeight: 1, color: s.couleur || colors.text.primary }}>{s.valeur}</div>
+          <div className="dj-eyebrow" style={{ marginTop: spacing.sm, color: colors.text.faint }}>{s.libelle}</div>
+        </div>
+      ))}
+    </div>
+  )
+
   return (
-    <Carte isMobile={isMobile} style={{ position: 'relative', overflow: 'hidden', ...style }}>
+    <Carte isMobile={isMobile} style={{ position: 'relative', overflow: 'hidden', padding: isMobile ? spacing.base : `${spacing['2xl']} ${spacing['3xl']}`, ...style }}>
       {numero !== null && (
         <span
           className="dj-display"
@@ -53,7 +66,7 @@ export default function EnTeteJoueur({ profil, clubAffilieInfo, isPro, nbDemande
             position: 'absolute',
             top: '50%',
             ...(isMobile ? { left: '50%', transform: 'translate(-50%, -50%)' } : { right: spacing['3xl'], transform: 'translateY(-50%)' }),
-            fontSize: '150px',
+            fontSize: '110px',
             fontWeight: 800,
             lineHeight: 1,
             letterSpacing: 0,
@@ -66,24 +79,24 @@ export default function EnTeteJoueur({ profil, clubAffilieInfo, isPro, nbDemande
         </span>
       )}
 
-      <div style={{ position: 'relative', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'center', textAlign: isMobile ? 'center' : 'left', gap: isMobile ? spacing['2xl'] : spacing['4xl'] }}>
+      <div style={{ position: 'relative', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'center', textAlign: isMobile ? 'center' : 'left', gap: isMobile ? spacing.lg : spacing['3xl'] }}>
         <div style={{ position: 'relative', flexShrink: 0 }}>
-          <Avatar person={profil} size={88} border={`2.5px solid ${colors.accent.green}`} />
-          <label style={{ position: 'absolute', bottom: 0, right: 0, width: '26px', height: '26px', background: colors.accent.green, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: avatarUploading ? 'wait' : 'pointer', border: `2.5px solid ${colors.background.surface}` }}>
+          <Avatar person={profil} size={isMobile ? 72 : 76} border={`2.5px solid ${colors.accent.green}`} />
+          <label style={{ position: 'absolute', bottom: 0, right: 0, width: '24px', height: '24px', background: colors.accent.green, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: avatarUploading ? 'wait' : 'pointer', border: `2.5px solid ${colors.background.surface}` }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={colors.black} strokeWidth="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
             <input type="file" accept="image/*" style={{ display: 'none' }} onChange={onAvatarUpload} disabled={avatarUploading} />
           </label>
           {affilie && (
             clubAffilieInfo.avatar_url
-              ? <img src={clubAffilieInfo.avatar_url} alt={nomClub || ''} title={nomClub || ''} style={{ position: 'absolute', bottom: '-4px', left: '-8px', width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', border: medaillePourtour, background: colors.background.raised }} />
-              : <div title={nomClub || ''} style={{ position: 'absolute', bottom: '-4px', left: '-8px', width: '36px', height: '36px', borderRadius: '50%', background: colors.background.raised, border: medaillePourtour, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 800, color: colors.text.secondary }}>
+              ? <img src={clubAffilieInfo.avatar_url} alt={nomClub || ''} title={nomClub || ''} style={{ position: 'absolute', bottom: '-4px', left: '-8px', width: '30px', height: '30px', borderRadius: '50%', objectFit: 'cover', border: medaillePourtour, background: colors.background.raised }} />
+              : <div title={nomClub || ''} style={{ position: 'absolute', bottom: '-4px', left: '-8px', width: '30px', height: '30px', borderRadius: '50%', background: colors.background.raised, border: medaillePourtour, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 800, color: colors.text.secondary }}>
                   {(nomClub || '?').trim()[0]?.toUpperCase() || '?'}
                 </div>
           )}
         </div>
 
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 className="dj-display" style={{ fontSize: isMobile ? '34px' : '44px', lineHeight: 1.02, margin: 0, color: colors.text.primary, textTransform: 'uppercase', overflowWrap: 'anywhere' }}>
+          <h1 className="dj-display" style={{ fontSize: isMobile ? '28px' : '34px', lineHeight: 1.02, margin: 0, color: colors.text.primary, textTransform: 'uppercase', overflowWrap: 'anywhere' }}>
             {profil?.prenom} {profil?.nom}
           </h1>
 
@@ -93,7 +106,7 @@ export default function EnTeteJoueur({ profil, clubAffilieInfo, isPro, nbDemande
             </p>
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: centre, gap: spacing.md, flexWrap: 'wrap', marginTop: spacing.lg }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: centre, gap: spacing.md, flexWrap: 'wrap', marginTop: spacing.md }}>
             {isPro && (
               <span style={{ background: colors.accent.green, color: colors.accent.onBrand, fontSize: fontSize.base, fontWeight: 800, padding: `${spacing.xs} ${spacing.lg}`, borderRadius: radius.pill, letterSpacing: '0.8px', textTransform: 'uppercase', flexShrink: 0 }}>
                 Pro
@@ -112,15 +125,9 @@ export default function EnTeteJoueur({ profil, clubAffilieInfo, isPro, nbDemande
             )}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: centre, marginTop: spacing['2xl'] }}>
-            {stats.map((s, i) => (
-              <div key={s.libelle} style={{ paddingLeft: i === 0 ? 0 : spacing['3xl'], marginLeft: i === 0 ? 0 : spacing['3xl'], borderLeft: i === 0 ? 'none' : `1px solid ${colors.border.subtle}`, textAlign: isMobile ? 'center' : 'left' }}>
-                <div className="dj-chiffre" style={{ fontSize: '32px', lineHeight: 1, color: s.couleur || colors.text.primary }}>{s.valeur}</div>
-                <div className="dj-eyebrow" style={{ marginTop: spacing.sm, color: colors.text.faint }}>{s.libelle}</div>
-              </div>
-            ))}
-          </div>
+          {isMobile && blocStats}
         </div>
+        {!isMobile && blocStats}
       </div>
     </Carte>
   )

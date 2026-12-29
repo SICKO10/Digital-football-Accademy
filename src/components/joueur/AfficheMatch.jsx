@@ -16,6 +16,8 @@ import TitreSection from './TitreSection'
 //   - `affilie`      : false → carte « Rejoins ton club »
 //   - `repConvoc`    : 'present' | 'absent' | null ; `onRepondre('present' | 'absent')` est la
 //                      fonction existante du dashboard (table convocation_reponses).
+//   - `titre`        : sur-titre facultatif (« Ton prochain rendez-vous » quand l'affiche est
+//                      montrée par ProchainRendezVous) ; sans lui, « Prochain match ».
 //   - `niveau`       : "relief" quand l'affiche est le bloc à la une de l'écran, sinon "standard".
 
 const MOTS_VIDES = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'd', 'l', 'et', 'sur', 'en'])
@@ -77,7 +79,7 @@ const Bouton = ({ children, onClick, actif, couleurActif, texteActif, isMobile }
 
 export default function AfficheMatch({
   match, convocation, club, affilie = false, repConvoc, onRepondre, onOuvrirEquipe,
-  niveau = 'standard', isMobile = false, lang = 'fr', style,
+  titre, niveau = 'standard', isMobile = false, lang = 'fr', style,
 }) {
   const colors = useColors()
   const marque = colors.accent.brand
@@ -86,7 +88,7 @@ export default function AfficheMatch({
   if (!affilie || !match) {
     return (
       <Carte niveau="discret" isMobile={isMobile} style={{ borderLeft: `${forme.lisere} solid ${marque}`, ...style }}>
-        <TitreSection style={{ margin: 0 }}>Prochain match</TitreSection>
+        <TitreSection style={{ margin: 0 }}>{titre || 'Prochain match'}</TitreSection>
         <p style={{ margin: `${spacing.md} 0 0`, fontSize: isMobile ? 20 : 24, fontWeight: 700, lineHeight: 1.25, color: colors.text.primary }}>
           {affilie ? 'Aucun match annoncé' : 'Rejoins ton club'}
         </p>
@@ -154,7 +156,7 @@ export default function AfficheMatch({
       style={{ borderLeft: `${forme.lisere} solid ${marque}`, ...style }}
     >
       <TitreSection couleur={colors.accent.green} style={{ margin: 0 }}>
-        {convoque ? 'Tu es convoqué' : 'Prochain match'}{match.competition ? ` · ${match.competition}` : ''}
+        {titre ? `${titre} · ${convoque ? 'Tu es convoqué' : 'Match'}` : convoque ? 'Tu es convoqué' : 'Prochain match'}{match.competition ? ` · ${match.competition}` : ''}
       </TitreSection>
 
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: spacing.base, marginTop: spacing['2xl'] }}>
