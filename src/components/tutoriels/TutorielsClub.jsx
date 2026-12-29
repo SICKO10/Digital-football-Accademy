@@ -80,9 +80,9 @@ const TUTORIELS = {
         visuel: <Boutons items={['Personnaliser', 'Déconnexion']} actifs={['Personnaliser']} />,
       },
       {
-        titre: 'Abonnement et avis',
-        texte: 'Plus bas sur la page : l’abonnement du club (le tarif dépend du nombre de licenciés) et les avis laissés par les joueurs et éducateurs affiliés.',
-        visuel: <Liste titre="Abonnement club" lignes={[['Statut', <Statut key="s" couleur={c.accent.green}>ACTIF</Statut>], ['Avis reçus', '4,8 / 5']]} />,
+        titre: 'Abonnement et responsable du compte',
+        texte: 'Plus bas sur la page : l’abonnement du club (le tarif dépend du nombre de licenciés), puis le responsable du compte du club, tout en bas.',
+        visuel: <Liste titre="Abonnement club" lignes={[['Statut', <Statut key="s" couleur={c.accent.green}>ACTIF</Statut>]]} />,
       },
     ],
   }),
