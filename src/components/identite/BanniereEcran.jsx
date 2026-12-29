@@ -16,6 +16,7 @@ import { lireHex, calculerPalette } from '../../lib/paletteClub'
 //  onPersonnaliser  si fourni, un bouton appareil photo discret apparaît en bas à droite
 //  libelleBouton  texte d'accessibilité du bouton photo
 //  apercuMobile   force la disposition téléphone (aperçu dans l'éditeur de photo)
+//  voileFort      voile plus couvrant (photo qui porte déjà un texte au centre)
 
 // Disposition téléphone : sous 640 px de large, ou forcée (aperçu dans l'éditeur de photo).
 const MOBILE = (racine) => `
@@ -36,11 +37,14 @@ function fondSombre(hex) {
 }
 
 export default function BanniereEcran({
-  titre, sousTitre, ecusson, couleur, photoUrl, onPersonnaliser, libelleBouton = 'Personnaliser la photo', apercuMobile = false, style,
+  titre, sousTitre, ecusson, couleur, photoUrl, onPersonnaliser, libelleBouton = 'Personnaliser la photo', apercuMobile = false, voileFort = false, style,
 }) {
   const [r, g, b] = fondSombre(couleur)
   const fond = `rgb(${r}, ${g}, ${b})`
-  const voile = `linear-gradient(90deg, rgba(${r},${g},${b},0.94) 0%, rgba(${r},${g},${b},0.84) 34%, rgba(${r},${g},${b},0) 62%)`
+  // voileFort : photo qui porte déjà un texte au centre ; le voile la couvre davantage pour que seul le titre superposé se lise.
+  const voile = voileFort
+    ? `linear-gradient(90deg, rgba(${r},${g},${b},0.97) 0%, rgba(${r},${g},${b},0.95) 58%, rgba(${r},${g},${b},0) 84%)`
+    : `linear-gradient(90deg, rgba(${r},${g},${b},0.94) 0%, rgba(${r},${g},${b},0.84) 34%, rgba(${r},${g},${b},0) 62%)`
   // Filet sous le titre : la couleur du club, éclaircie si besoin pour rester lisible sur fond sombre.
   const filet = calculerPalette(couleur, 'sombre').primary
 

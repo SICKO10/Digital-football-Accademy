@@ -99,7 +99,7 @@ import { GROUPES_CLUB, sousOngletsAccessibles, entreeDeLOnglet, etapeMonClubDeLO
 
 // Photo d'en-tête par onglet (public/images/bannieres-club/<nom>.jpg). Les onglets absents n'en ont pas.
 // Photos qui portent déjà leur grand titre au centre : affichées seules, sans titre par-dessus.
-const PHOTO_SEULE = ['configuration', 'profil', 'mon_club']
+const PHOTO_SEULE = ['mon_club']
 const BANNIERE_PAR_ONGLET = {
   newsletter: 'newsletter', taches: 'taches', evenements: 'evenements', mon_club: 'mon-club',
   categories: 'categories', planning: 'planning', classements: 'stats-equipe', bibliotheque: 'bibliotheque', deplacements: 'deplacements', discipline: 'discipline',
@@ -4131,6 +4131,7 @@ export default function DashboardClub() {
             ecusson={<EcussonClub nom={club?.club} logo={club?.avatar_url || null} taille={isMobile ? 56 : 76} />}
             couleur={couleurPrincipale}
             photoUrl={`/images/bannieres-club/${BANNIERE_PAR_ONGLET[activeTab]}.jpg`}
+            voileFort={['configuration', 'profil'].includes(activeTab)}
           />
         )}
 
