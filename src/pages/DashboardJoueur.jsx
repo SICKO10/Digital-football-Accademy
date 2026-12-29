@@ -68,6 +68,8 @@ import ListeAlertes from '../components/joueur/ListeAlertes'
 import Carte from '../components/joueur/Carte'
 import ParcoursCoupe from '../components/joueur/ParcoursCoupe'
 import EnTetePage from '../components/joueur/EnTetePage'
+import { cadrePage, LARGEUR_PAGE } from '../lib/cadrePage'
+import { libelleCompte } from '../lib/libelleCompte'
 import TitreSection from '../components/joueur/TitreSection'
 import SectionRepliable from '../components/joueur/SectionRepliable'
 import BandeSemaine from '../components/joueur/BandeSemaine'
@@ -480,6 +482,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
   const [clubIdInventaire, setClubIdInventaire] = useState(null)
   const [clubAffilieInfo, setClubAffilieInfo] = useState(null) // { club, avatar_url, couleur_principale } — logo/nom du club affilié, pour l'en-tête d'accueil
   const [annoncesClub, setAnnoncesClub] = useState([])
+  const [hauteurSponsor, setHauteurSponsor] = useState(0) // place prise en bas par le bandeau partenaire (0 = aucun sponsor)
   useDonnerCouleurClub(loading ? undefined : (clubAffilieInfo?.couleur_principale ?? null), clubAffilieInfo?.couleur_secondaire ?? null)
   const [annoncesLuesIds, setAnnoncesLuesIds] = useState(new Set())
   const [champsEquipement, setChampsEquipement] = useState([])
@@ -2052,7 +2055,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
   // (plan fan affilié vs dashboard principal) pour ne pas dupliquer le rendu.
   const renduCompetition = () => {
     const hasAffiliation = mesAffiliations.some(a => a.statut === 'accepte')
-    const cadre = { padding: isMobile ? '16px' : '24px 40px', maxWidth: '980px', margin: '0 auto' }
+    const cadre = cadrePage(isMobile)
 
     if (!hasAffiliation) {
       return (
@@ -3706,6 +3709,10 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
   const ongletMenu = onglet === 'coach' ? 'analyses' : onglet
   const groupeActif = groupesMenu.find(g => g.onglets.includes(ongletMenu) || g.caches?.includes(ongletMenu)) || null
   const sousOnglets = groupeActif && groupeActif.onglets.length > 1 && groupeActif.onglets.includes(ongletMenu) ? groupeActif.onglets : []
+  // Certification : pourquoi le bouton « Soumettre » est grisé (affiché sous le bouton).
+  const raisonCertifBloquee = !nouvelleCertif.niveau || !nouvelleCertif.saison
+    ? 'Choisis ton niveau et la saison pour envoyer ta demande.'
+    : certifDocs.length < 5 ? `Ajoute encore ${5 - certifDocs.length} feuille${5 - certifDocs.length > 1 ? 's' : ''} de match pour envoyer ta demande (5 minimum).` : ''
   const changerOnglet = (id) => { setSaisieDemandee(false); setOnglet(id); setSidebarOpen(false) }
   const ouvrirSaisieMatch = () => { setSaisieDemandee(true); setSaisieCle(c => c + 1); setOnglet('mes_stats'); setSidebarOpen(false) }
 
@@ -3725,7 +3732,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
       {/* ── Guide onboarding (1ère connexion) + aide flottante (toujours visible) ── */}
       <OnboardingGuide key={onboardingKey} rejouer={onboardingKey > 0} userId={userId} accentColor={colors.accent.green} />
-      <FloatingHelper userId={userId} onReplayOnboarding={replayOnboarding} accentColor={colors.accent.green} estAccueil={onglet === 'accueil' || onglet === 'dashboard'} decalageBas={isMobile ? HAUTEUR_BARRE_BASSE : 0} />
+      <FloatingHelper userId={userId} onReplayOnboarding={replayOnboarding} accentColor={colors.accent.green} estAccueil={onglet === 'accueil' || onglet === 'dashboard'} decalageBas={(isMobile ? HAUTEUR_BARRE_BASSE : 0) + (hauteurSponsor ? hauteurSponsor + 12 : 0)} />
 
       {popupEquipementPret}
 
@@ -3865,7 +3872,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
             <Avatar person={profil} size={32} border="1.5px solid rgba(255,255,255,0.6)" />
             <div style={{ flex: 1, minWidth: 0 }}>
               <p style={{ margin: 0, fontSize: '12px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profil?.prenom} {profil?.nom}</p>
-              <p style={{ margin: '1px 0 0', fontSize: '10px', color: 'var(--menu-text-muted, #FFFFFF)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 700 }}>{profil?.plan}</p>
+              <p style={{ margin: '1px 0 0', fontSize: '10px', color: 'var(--menu-text-muted, #FFFFFF)', letterSpacing: '0.5px', fontWeight: 700 }}>{libelleCompte(profil?.plan)}</p>
             </div>
           </div>
           <div style={{ display: 'flex', gap: '4px' }}>
@@ -3912,7 +3919,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
       )}
 
       {/* ── MAIN CONTENT ── */}
-      <main style={{ flex: 1, minWidth: 0, overflowY: 'auto', minHeight: '100vh', paddingBottom: isMobile ? `calc(${HAUTEUR_BARRE_BASSE + 80}px + env(safe-area-inset-bottom, 0px))` : 80, paddingTop: isMobile ? 'calc(64px + env(safe-area-inset-top, 0px))' : 0 }}>
+      <main style={{ flex: 1, minWidth: 0, overflowY: 'auto', minHeight: '100vh', paddingBottom: isMobile ? `calc(${HAUTEUR_BARRE_BASSE + hauteurSponsor + 80}px + env(safe-area-inset-bottom, 0px))` : 80 + hauteurSponsor, paddingTop: isMobile ? 'calc(64px + env(safe-area-inset-top, 0px))' : 0 }}>
 
         {!readOnly && <NotificationBanner userId={userId} cibles={['tous', 'joueurs']} />}
         <AlerteEvaluationJoueur joueurId={userId} parent={!!readOnly} rafraichir={evalFicheOuverte} onOuvrir={setEvalFicheOuverte} />
@@ -3928,7 +3935,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
         {/* ── Sous-onglets de la rubrique (rangée défilante sur téléphone) ── */}
         {sousOnglets.length > 0 && (
-          <div style={{ maxWidth: '980px', margin: '0 auto', padding: isMobile ? `${spacing.lg} ${spacing.lg} 0` : `${spacing['2xl']} 40px 0` }}>
+          <div style={cadrePage(isMobile, { bas: false })}>
             <div className="df-onglets" role="tablist" aria-label={groupeActif.label} style={{ ...coqueVars(colors, colors.accent.green), marginBottom: 0 }}>
               {sousOnglets.map(id => (
                 <button key={id} role="tab" className="df-onglet" aria-selected={ongletMenu === id}
@@ -3945,7 +3952,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
         {/* ── ACCUEIL ── */}
         {onglet === 'dashboard' && (
-          <div className="dj-grain" style={{ padding: isMobile ? spacing['2xl'] : `${spacing['4xl']} 40px`, maxWidth: '980px', margin: '0 auto' }}>
+          <div className="dj-grain" style={cadrePage(isMobile)}>
 
             {/* En-tête identité : carte de joueur (EnTeteJoueur). L'ancien héros en
                 dégradé affichait le nom technique du plan en badge ; la carte
@@ -4306,7 +4313,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: spacing.lg }}>
                       <p style={{ fontSize: '12px', color: colors.text.disabled }}>
-                        {t('jd_plan_actif', lang)} <span style={{ color: colors.accent.green, fontWeight: 700, textTransform: 'capitalize' }}>{profil?.plan}</span>
+                        {t('jd_plan_actif', lang)} <span style={{ color: colors.accent.green, fontWeight: 700 }}>{libelleCompte(profil?.plan)}</span>
                       </p>
                       <button onClick={handleCancelSubscription} disabled={cancelling} style={{ background: 'transparent', border: `1px solid ${colors.accent.red + alpha.soft}`, color: cancelling ? colors.text.disabled : colors.accent.red, padding: `${spacing.sm} ${spacing.xl}`, borderRadius: radius.base, fontSize: '12px', cursor: cancelling ? 'wait' : 'pointer', fontWeight: 600, fontFamily: 'Barlow, sans-serif' }}>
                         {cancelling ? t('jd_en_cours', lang) : t('jd_resilier', lang)}
@@ -4336,7 +4343,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
         {/* ── MON PROFIL ── */}
         {onglet === 'profil' && (
-          <div style={{ maxWidth: '980px', margin: '0 auto', padding: isMobile ? '16px' : '24px 40px' }}>
+          <div style={cadrePage(isMobile)}>
           {/* Mode parent : consultation seule, aucun champ modifiable */}
           <fieldset disabled={!!readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             {/* Stats manuelles retirées (matchs/buts/PD/cleansheets) — calculées
@@ -4794,7 +4801,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         )}
 
         {onglet === 'avantages' && avantagesOuverts && (
-          <div style={{ maxWidth: '980px', margin: '0 auto', padding: isMobile ? '16px' : '24px 40px', display: 'flex', flexDirection: 'column', gap: spacing['3xl'] }}>
+          <div style={{ ...cadrePage(isMobile), display: 'flex', flexDirection: 'column', gap: spacing['3xl'] }}>
             <EnTetePage isMobile={isMobile} kicker="Chez les partenaires de ton club" titre="Avantages" sousTitre="Ta carte et les offres de ton club, prêtes à montrer en caisse." />
             <CarteAvantage page />
           </div>
@@ -4808,7 +4815,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         {onglet === 'nutrition' && (isPro ? (
           <NutritionDashboard joueurId={userId} educateurId={mesAffiliations.find(a => a.statut === 'accepte')?.educateur_id} isMobile={isMobile} />
         ) : (
-          <div style={{ maxWidth: '980px', margin: '0 auto', padding: isMobile ? '16px' : '24px 40px', display: 'flex', flexDirection: 'column', gap: spacing['3xl'] }}>
+          <div style={{ ...cadrePage(isMobile), display: 'flex', flexDirection: 'column', gap: spacing['3xl'] }}>
             <EnTetePage isMobile={isMobile} kicker="Mange comme un pro" titre="Nutrition" sousTitre="Ton plan du jour, calculé pour ton poste et ton objectif." />
             <ApercuPro
               titre="Ton outil de nutrition est dans l'offre Pro"
@@ -4833,7 +4840,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         {/* ── ANALYSES ── */}
         {(onglet === 'analyses' || onglet === 'coach') && (
           <div>
-            <div style={{ maxWidth: '980px', margin: '0 auto', padding: isMobile ? '16px 16px 0' : '24px 40px 0', display: 'flex', flexDirection: 'column', gap: spacing['2xl'] }}>
+            <div style={{ ...cadrePage(isMobile, { bas: false }), display: 'flex', flexDirection: 'column', gap: spacing['2xl'] }}>
               <EnTetePage isMobile={isMobile} kicker="Progresse avec un regard d'expert" titre="Analyses" accentMot="Analyses"
                 sousTitre="Tes analyses vidéo commentées et ton coach analyseur, au même endroit." />
               <div style={{ display: 'flex', gap: spacing.xs, background: colors.background.sunken, borderRadius: forme.rayonCarte, padding: spacing.xs, width: 'fit-content', maxWidth: '100%', border: `1px solid ${colors.border.subtle}` }}>
@@ -4869,7 +4876,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
         {/* ── MESSAGES ── */}
         {onglet === 'messages' && (profil?.plan === 'starter' || profil?.plan === 'fan' || profil?.plan === 'joueur_starter') && (
-          <div style={{ maxWidth: '960px', margin: '0 auto', padding: isMobile ? '20px 16px' : '40px 32px' }}>
+          <div style={cadrePage(isMobile)}>
             <ApercuPro
               titre={t('jm_plan_pro', lang)}
               accroche={t('jm_plan_pro_desc', lang)}
@@ -5003,7 +5010,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         })()}
 
         {onglet === 'certif' && (
-          <div style={{ maxWidth: '820px', margin: '0 auto', padding: isMobile ? '20px 16px' : '40px 32px' }}>
+          <div style={cadrePage(isMobile)}>
             <EnTetePage isMobile={isMobile} kicker="Fais valider ton niveau" titre={t('jcertif_titre', lang)} sousTitre={t('jcertif_desc', lang)}
               style={{ marginBottom: '20px' }}
               droite={<span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: forme.rayonPastille, background: colors.accent.amber + alpha.soft, color: colors.accent.amber, border: `1px solid ${colors.accent.amber}40`, display: 'inline-flex', alignItems: 'center', gap: '5px' }}><Star size={11} />Officiel</span>} />
@@ -5083,9 +5090,13 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                 <button
                   onClick={soumettreDemandesCertification}
                   disabled={submittingCertif || !nouvelleCertif.niveau || !nouvelleCertif.saison || certifDocs.length < 5}
-                  style={{ width: '100%', background: colors.accent.amber, color: '#1a0800', border: 'none', padding: '14px', borderRadius: forme.rayonPastille, fontSize: '14px', fontWeight: 800, cursor: 'pointer', fontFamily: 'Barlow, sans-serif', opacity: (submittingCertif || !nouvelleCertif.niveau || !nouvelleCertif.saison || certifDocs.length < 5) ? 0.4 : 1, transition: 'opacity 0.2s' }}>
+                  title={raisonCertifBloquee || undefined}
+                  style={{ width: '100%', background: colors.accent.brand, color: colors.accent.onBrand, border: 'none', padding: '14px', borderRadius: forme.rayonPastille, fontSize: '14px', fontWeight: 800, cursor: raisonCertifBloquee ? 'not-allowed' : 'pointer', fontFamily: 'Barlow, sans-serif', opacity: (submittingCertif || raisonCertifBloquee) ? 0.55 : 1, transition: 'opacity 0.2s' }}>
                   {submittingCertif ? t('etat_envoi_cours', lang) : <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><Star size={13} />{`Soumettre la demande (${certifDocs.length}/5 feuilles)`}</span>}
                 </button>
+                {raisonCertifBloquee && !submittingCertif && (
+                  <p role="status" style={{ margin: '8px 0 0', fontSize: '12px', color: colors.text.faint, lineHeight: 1.5 }}>{raisonCertifBloquee}</p>
+                )}
               </div>
             )}
           </div>
@@ -5096,8 +5107,8 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
           onOuvrirFiche={() => { const a = equipePrincipaleStats?.affiliation; if (a) setEvalFicheOuverte({ equipeJoueurId: a.equipe_joueur_id, educateurId: a.educateur_id }) }} />}
         {/* ── PRÉPARATION PHYSIQUE ── */}
         {onglet === 'prep_physique' && (
-          <div style={{ maxWidth: '960px', margin: '0 auto' }}>
-            <div style={{ padding: isMobile ? '16px 16px 0' : '24px 16px 0' }}>
+          <div style={{ maxWidth: LARGEUR_PAGE, margin: '0 auto' }}>
+            <div style={cadrePage(isMobile, { bas: false })}>
               <EnTetePage isMobile={isMobile} kicker="Ton corps, ton atout" titre="Préparation physique" accentMot="physique"
                 sousTitre="Ton plan, tes séances et ta progression. Un joueur affûté fait la différence en fin de match." />
             </div>
@@ -5122,7 +5133,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
           })
 
           return (
-            <div style={{ maxWidth: '1100px', margin: '0 auto', padding: isMobile ? '20px 16px' : '40px 32px' }}>
+            <div style={cadrePage(isMobile)}>
               <h1 style={{ fontFamily: police.titre, fontSize: '32px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '1px', lineHeight: 1, marginBottom: '4px' }}>{t('jexp_titre', lang)}</h1>
               <p style={{ fontSize: '13px', color: colors.text.faint, marginBottom: '20px' }}>{t('jexp_desc', lang)}</p>
 
@@ -5212,7 +5223,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
         {/* ── ENTRAÎNEMENT : séance publiée par l'éducateur ── */}
         {onglet === 'entrainement' && (
-          <div style={{ padding: isMobile ? '16px' : '24px 32px', display: 'flex', flexDirection: 'column', gap: spacing['3xl'] }}>
+          <div style={{ ...cadrePage(isMobile), display: 'flex', flexDirection: 'column', gap: spacing['3xl'] }}>
             <EnTetePage isMobile={isMobile} kicker="Ta séance" titre="Entraînement"
               sousTitre="La séance que ton éducateur a préparée pour toi. Regarde-la avant d'arriver au terrain." />
             <SeanceDuJourJoueur isMobile={isMobile} lang={lang} />
@@ -5235,7 +5246,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
         {/* ── MON ÉQUIPE ── */}
         {onglet === 'equipe' && (
-          <div style={{ padding: isMobile ? '16px' : '24px 32px' }}>
+          <div style={cadrePage(isMobile)}>
             <EnTetePage isMobile={isMobile} kicker={`Saison ${libelleSaison(saisonActuelle())}`} titre={t('jeq_titre', lang)}
               sousTitre={t('jeq_desc', lang)} style={{ marginBottom: spacing['4xl'] }} />
 
@@ -5412,7 +5423,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                                           {s.evaluations.length} évaluation{s.evaluations.length > 1 ? 's' : ''} disponible{s.evaluations.length > 1 ? 's' : ''}
                                         </p>
                                         <button onClick={() => setEvalFicheOuverte({ equipeJoueurId: a.equipe_joueur_id, educateurId: a.educateur_id })}
-                                          style={{ background: colors.accent.blue, color: colors.accent.onBrand, border: 'none', borderRadius: forme.rayonPastille, padding: '7px 14px', fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'Barlow, sans-serif' }}>
+                                          style={{ background: colors.accent.brand, color: colors.accent.onBrand, border: 'none', borderRadius: forme.rayonPastille, padding: '7px 14px', fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'Barlow, sans-serif' }}>
                                           Voir ma fiche
                                         </button>
                                       </div>
@@ -5863,7 +5874,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         </nav>
       )}
 
-      {(onglet === 'accueil' || onglet === 'dashboard') && <SponsorsBar clubId={clubIdInventaire} sidebarWidth={220} decalageBas={isMobile ? HAUTEUR_BARRE_BASSE : 0} />}
+      {(onglet === 'accueil' || onglet === 'dashboard') && <SponsorsBar clubId={clubIdInventaire} sidebarWidth={220} decalageBas={isMobile ? HAUTEUR_BARRE_BASSE : 0} onPresence={setHauteurSponsor} tutoiement />}
     </div>
   )
 }

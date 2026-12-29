@@ -1,29 +1,26 @@
-import { colors } from '../tokens'
 import { useColors } from '../lib/theme'
-
-// Bouton CTA au format st.btnSolid() (cf. DashboardJoueur.jsx) — dupliqué ici
-// en dur plutôt qu'importé, car `st` y est défini au niveau module et n'est
-// pas exporté (et ce composant doit rester réutilisable par d'autres pages
-// sans dépendre d'un fichier dashboard précis).
-const ctaStyle = {
-  background: colors.accent.green,
-  color: colors.black,
-  border: 'none',
-  padding: '10px 20px',
-  borderRadius: '10px',
-  fontSize: '13px',
-  fontWeight: 700,
-  cursor: 'pointer',
-  fontFamily: 'Barlow, sans-serif',
-}
 
 // État vide générique (liste vide, fonctionnalité verrouillée, aucun résultat...).
 // icon accepte soit un emoji (string — rendu à 40px, unifié), soit un composant
 // icône déjà existant (ex: <IconSearch size={40} />) — dans ce second cas la
 // taille reste celle passée par l'appelant, ce composant ne peut pas forcer la
 // taille d'un SVG qu'il ne contrôle pas.
-export default function EmptyState({ icon, title, subtitle, cta, dashed = false, compact = false, children }) {
+// Icone : composant lucide (ex. Dumbbell), rendu en 40 px trait fin. Préféré à `icon` (pas d'emoji).
+// Le texte du bouton suit la couleur du club (accent.brand) et le thème clair ou sombre.
+export default function EmptyState({ icon, Icone, title, subtitle, cta, dashed = false, compact = false, children }) {
   const colors = useColors()
+  const ctaStyle = {
+    background: colors.accent.brand,
+    color: colors.accent.onBrand,
+    border: 'none',
+    padding: '10px 20px',
+    minHeight: '44px',
+    borderRadius: '10px',
+    fontSize: '13px',
+    fontWeight: 700,
+    cursor: 'pointer',
+    fontFamily: 'Barlow, sans-serif',
+  }
   return (
     <div style={{
       background: compact ? 'transparent' : colors.background.surface,
@@ -32,7 +29,12 @@ export default function EmptyState({ icon, title, subtitle, cta, dashed = false,
       padding: compact ? '24px 0' : '56px 24px',
       textAlign: 'center',
     }}>
-      {icon && (
+      {Icone && (
+        <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px', color: colors.icon.muted }}>
+          <Icone size={40} strokeWidth={1.5} />
+        </div>
+      )}
+      {!Icone && icon && (
         <div style={{
           display: 'flex',
           justifyContent: 'center',

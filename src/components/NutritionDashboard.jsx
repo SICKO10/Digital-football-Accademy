@@ -9,6 +9,7 @@ import NutritionIntro from './joueur/NutritionIntro'
 import BoutonTutoriel from './tutoriels/BoutonTutoriel'
 import { TutorielNutrition } from './tutoriels/TutorielsJoueur'
 import { tutorielDejaVu, marquerTutorielVu, useTutorielsVus } from '../lib/tutoriels'
+import { cadrePage } from '../lib/cadrePage'
 
 const REPAS_LABELS = {
   petit_dejeuner: 'Petit déjeuner',
@@ -427,7 +428,7 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
     pillTab: (actif) => ({ background: actif ? colors.text.primary : colors.background.raised, color: actif ? colors.background.base : colors.text.faint, border: `1px solid ${actif ? colors.text.primary : colors.border.default}`, borderRadius: '20px', padding: '6px 14px', fontSize: '12px', cursor: 'pointer', fontWeight: 700, fontFamily: 'Barlow, sans-serif', whiteSpace: 'nowrap' }),
   }
 
-  const cadre = { padding: isMobile ? '16px' : '24px 40px', maxWidth: '980px', margin: '0 auto' }
+  const cadre = cadrePage(isMobile)
   const fermerTuto = () => { marquerTutorielVu('nutrition_joueur', joueurId); setTutoOuvert(false); setTutoFerme(true) }
   // Le tutoriel s'ouvre seul une fois, à la première arrivée sur le plan
   // (profil créé), puis seul le bouton « Tutoriel » le relance.

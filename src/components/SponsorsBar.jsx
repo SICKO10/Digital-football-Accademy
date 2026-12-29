@@ -42,7 +42,10 @@ function compterAffichages(clubId, liste) {
   } catch { /* rien */ }
 }
 
-export default function SponsorsBar({ clubId, sidebarWidth = 0, sobre = false, decalageBas = 0 }) {
+// onPresence(hauteurPx) : facultatif. Le dashboard hôte est prévenu de la hauteur occupée en bas de
+// l'écran (0 quand aucun sponsor n'est affiché) pour réserver la place sous son contenu et
+// remonter le bouton d'aide. tutoiement : « de ton club » au lieu de « de votre club » (espace joueur).
+export default function SponsorsBar({ clubId, sidebarWidth = 0, sobre = false, decalageBas = 0, onPresence, tutoiement = false }) {
   const colors = useColors()
   const isMobile = useWindowWidth() < 640
   // Même seuil que la sidebar des dashboards (position: sticky, colonne
@@ -55,6 +58,7 @@ export default function SponsorsBar({ clubId, sidebarWidth = 0, sobre = false, d
   const [sponsors, setSponsors] = useState([])
   const [current, setCurrent] = useState(0)
   const [visible, setVisible] = useState(true)
+  const [enPause, setEnPause] = useState(false) // survol ou focus : la rotation s'arrête, le temps de cliquer
   const timerRef = useRef(null)
 
   useEffect(() => {
@@ -69,9 +73,17 @@ export default function SponsorsBar({ clubId, sidebarWidth = 0, sobre = false, d
       })
   }, [clubId])
 
-  // Rotation automatique si plusieurs sponsors
+  // Place occupée en bas de l'écran, signalée au dashboard hôte (0 sans sponsor, et au démontage).
+  const hauteurBarre = sponsors.length ? (isMobile ? 56 : 68) : 0
   useEffect(() => {
-    if (sponsors.length <= 1) return
+    if (!onPresence) return undefined
+    onPresence(hauteurBarre)
+    return () => onPresence(0)
+  }, [hauteurBarre, onPresence])
+
+  // Rotation automatique si plusieurs sponsors (arrêtée pendant le survol)
+  useEffect(() => {
+    if (sponsors.length <= 1 || enPause) return
     timerRef.current = setInterval(() => {
       setVisible(false)
       setTimeout(() => {
@@ -80,7 +92,7 @@ export default function SponsorsBar({ clubId, sidebarWidth = 0, sobre = false, d
       }, 350)
     }, 5000)
     return () => clearInterval(timerRef.current)
-  }, [sponsors.length])
+  }, [sponsors.length, enPause])
 
   if (!sponsors.length) return null
 
@@ -96,7 +108,7 @@ export default function SponsorsBar({ clubId, sidebarWidth = 0, sobre = false, d
   }
 
   return (
-    <div style={{
+    <div onMouseEnter={() => setEnPause(true)} onMouseLeave={() => setEnPause(false)} onFocus={() => setEnPause(true)} onBlur={() => setEnPause(false)} style={{
       position: 'fixed', left: sidebarPersistante ? sidebarWidth : 0, right: 0, bottom: decalageBas ? `calc(${decalageBas}px + env(safe-area-inset-bottom, 0px))` : 0, zIndex: 30,
       background: sobre ? colors.background.surface : `linear-gradient(to right, ${colors.background.sunken}, ${colors.background.surface}, ${colors.background.sunken})`,
       boxShadow: sobre ? 'none' : `0 -1px 0 0 ${amber}${alpha.medium}, 0 -8px 32px rgba(0,0,0,0.45)`,
@@ -116,6 +128,8 @@ export default function SponsorsBar({ clubId, sidebarWidth = 0, sobre = false, d
       <style>{`
         @keyframes sb-shimmer { 0% { background-position: -400px 0 } 100% { background-position: 400px 0 } }
         @keyframes sb-pulse-dot { 0%, 100% { opacity: 1; transform: scale(1) } 50% { opacity: 0.5; transform: scale(0.75) } }
+        @keyframes sb-progress { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+        @media (prefers-reduced-motion: reduce) { .sb-anim { animation: none !important; } .sb-progress { display: none !important; } }
         @keyframes sb-glow { 0%, 100% { box-shadow: 0 0 16px 0px ${amber}${alpha.subtle} } 50% { box-shadow: 0 0 28px 4px ${amber}${alpha.light} } }
         .sb-logo-wrap:hover .sb-logo { opacity: 1 !important; transform: scale(1.05) !important; }
         .sb-cta:hover { background: ${amber}${alpha.soft} !important; border-color: ${amber}${alpha.medium} !important; }
@@ -129,18 +143,30 @@ export default function SponsorsBar({ clubId, sidebarWidth = 0, sobre = false, d
         animation: 'sb-shimmer 3.5s linear infinite',
       }} />}
 
+      {/* Fine ligne qui se remplit pendant les 5 secondes d'un sponsor : on voit que le bandeau défile */}
+      {sponsors.length > 1 && (
+        <div key={current} className="sb-progress" aria-hidden="true" style={{
+          position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, background: amber, opacity: 0.55,
+          transformOrigin: 'left center', animation: 'sb-progress 5s linear forwards', animationPlayState: enPause ? 'paused' : 'running',
+        }} />
+      )}
+
       {/* ─── GAUCHE : badge "Partenaire officiel" ─── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: isMobile ? 0 : 180, flexShrink: 0 }}>
-        {!sobre && <div style={{ width: 6, height: 6, borderRadius: '50%', background: amber, flexShrink: 0, animation: 'sb-pulse-dot 2s ease-in-out infinite' }} />}
-        {!isMobile && (
+        {!sobre && <div style={{ width: 6, height: 6, borderRadius: '50%', background: amber, flexShrink: 0, animation: 'sb-pulse-dot 2s ease-in-out infinite' }} className="sb-anim" />}
+        {!isMobile ? (
           <div>
             <div style={{ fontSize: 8, fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: sobre ? colors.text.faint : amber, lineHeight: 1 }}>
               Partenaire officiel
             </div>
             <div style={{ fontSize: 9, fontWeight: 500, letterSpacing: '0.04em', color: colors.text.disabled, marginTop: 3 }}>
-              de votre club
+              {tutoiement ? 'de ton club' : 'de votre club'}
             </div>
           </div>
+        ) : (
+          <span style={{ fontSize: 8, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: sobre ? colors.text.faint : amber, lineHeight: 1.1, maxWidth: 52 }}>
+            Partenaire
+          </span>
         )}
       </div>
 
@@ -216,7 +242,7 @@ function SponsorInner({ sponsor, colors, isMobile, sobre }) {
       padding: isMobile ? '5px 14px' : '6px 20px', borderRadius: 12,
       background: colors.background.raised, border: `1px solid ${colors.border.subtle}`,
       animation: sobre ? undefined : 'sb-glow 3s ease-in-out infinite',
-    }}>
+    }} className="sb-anim">
       {sponsor.logo_url ? (
         <img className="sb-logo" src={sponsor.logo_url} alt={sponsor.entreprise} style={{
           height: isMobile ? 24 : 30, maxWidth: isMobile ? 80 : 120, objectFit: 'contain',

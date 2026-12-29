@@ -5,6 +5,7 @@ import { alpha, fontSize, forme, police, spacing } from '../../tokens'
 import Carte from './Carte'
 import EmptyState from '../EmptyState'
 import { MessageSquare } from 'lucide-react'
+import { cadrePage } from '../../lib/cadrePage'
 
 // Page "Actualités du club" du joueur : les annonces publiées par son club,
 // les plus récentes d'abord. Utilisée par la branche navItems du dashboard.
@@ -15,7 +16,7 @@ export default function ActualitesJoueur({ annonces, luesIds, aUnClub, isMobile,
   const colors = useColors()
   const locale = localeOf(lang)
 
-  const cadre = { padding: isMobile ? spacing['2xl'] : `${spacing['4xl']} 40px`, maxWidth: '980px', margin: '0 auto' }
+  const cadre = cadrePage(isMobile)
   const nbNonLues = annonces.filter(a => !luesIds.has(a.id)).length
 
   const sousTitre = annonces.length === 0

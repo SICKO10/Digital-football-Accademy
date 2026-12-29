@@ -7,6 +7,7 @@ import {
   Star, Search, Trophy, MessageSquare, TriangleAlert, ChevronDown, ChevronRight,
 } from 'lucide-react'
 import { forme, police } from '../../tokens'
+import EmptyState from '../EmptyState'
 
 const TYPES_SEANCE = [
   { value: 'course', Icone: Footprints }, { value: 'renforcement', Icone: Dumbbell },
@@ -366,10 +367,11 @@ export default function PrepPhysiqueJoueur({ joueurId, isMobile = false }) {
         <span style={{ color: st.muted, fontSize: 11, fontStyle: 'italic' }}>Résultats saisis par ton éducateur</span>
       </div>
       {tests.length === 0 ? (
-        <div style={{ background: st.card, border: `1px solid ${st.border}`, borderRadius: forme.rayonCarte, padding: '40px 24px', textAlign: 'center' }}>
-          <p style={{ color: st.muted, fontWeight: 600, fontSize: 14, margin: '0 0 4px' }}>Aucun test enregistré</p>
-          <p style={{ color: st.border, fontSize: 12, margin: 0 }}>Ton éducateur saisira tes résultats ici</p>
-        </div>
+        <EmptyState
+          Icone={Trophy}
+          title="Aucun test physique enregistré"
+          subtitle="Ton éducateur saisit tes résultats (vitesse, endurance, détente...) et tu les retrouves ici, avec ta progression d'un test à l'autre."
+        />
       ) : (
         tests.map((test, i) => <CarteTest key={test.id} test={test} precedent={tests[i + 1]} />)
       )}
@@ -378,11 +380,11 @@ export default function PrepPhysiqueJoueur({ joueurId, isMobile = false }) {
 
   if (!programme) return (
     <div style={{ padding: 16 }}>
-      <div style={{ textAlign: 'center', padding: '40px 20px', color: st.muted }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16, color: st.muted }}><Dumbbell size={44} /></div>
-        <div style={{ color: st.text, marginBottom: 8 }}>Aucun programme actif</div>
-        <div style={{ fontSize: 14 }}>Ton éducateur n'a pas encore créé de programme.</div>
-      </div>
+      <EmptyState
+        Icone={Dumbbell}
+        title="Aucun programme actif"
+        subtitle="Quand ton éducateur crée ton programme, tu retrouves ici tes séances de la semaine, les consignes et ta progression."
+      />
       {sectionTests}
     </div>
   )

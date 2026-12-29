@@ -10,6 +10,7 @@ import Carte from '../components/joueur/Carte'
 import TitreSection from '../components/joueur/TitreSection'
 import EnTetePage from '../components/joueur/EnTetePage'
 import ProfilStatsJoueur from '../components/joueur/ProfilStatsJoueur'
+import { cadrePage } from '../lib/cadrePage'
 
 const STATS_PAR_POSTE = {
   Gardien: [
@@ -206,7 +207,7 @@ export default function MesStats({ userId, joueurPoste, isMobile = false, statsE
   ].filter(Boolean)
 
   return (
-    <div style={{ padding: isMobile ? spacing['2xl'] : `${spacing['4xl']} 40px`, maxWidth: '980px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: spacing['2xl'] }}>
+    <div style={{ ...cadrePage(isMobile), display: 'flex', flexDirection: 'column', gap: spacing['2xl'] }}>
       <EnTetePage isMobile={isMobile} kicker="Mon développement" titre="Mes statistiques" accentMot="statistiques"
         sousTitre={`${moy.nb_matchs || 0} match${(moy.nb_matchs || 0) > 1 ? 's' : ''} enregistré${(moy.nb_matchs || 0) > 1 ? 's' : ''} · ${joueurPoste || poste}. Ta carte, tes chiffres et tes récompenses de la saison.`} />
 

@@ -7,6 +7,7 @@ import Carte from './Carte'
 import TitreSection from './TitreSection'
 import EmptyState from '../EmptyState'
 import { Check, Shirt } from 'lucide-react'
+import { cadrePage } from '../../lib/cadrePage'
 
 // Au-delà de ce nombre de tailles possibles (pointures, par exemple), des
 // boutons côte à côte prendraient tout l'écran : on bascule sur une liste.
@@ -35,7 +36,7 @@ export default function EquipementJoueur({
     setStatuts(prev => ({ ...prev, [champId]: res?.error ? 'erreur' : 'ok' }))
   }
 
-  const cadre = { padding: isMobile ? spacing['2xl'] : `${spacing['4xl']} 40px`, maxWidth: '980px', margin: '0 auto' }
+  const cadre = cadrePage(isMobile)
   const valeurDe = (champId) => mesTailles.find(t => t.champ_id === champId)?.valeur || ''
   const aTailler = champsEquipement.filter(c => !c.taille_unique)
   const renseignees = aTailler.filter(c => valeurDe(c.id)).length
@@ -69,7 +70,7 @@ export default function EquipementJoueur({
           {!readOnly && (
             <button
               onClick={onRecupere}
-              style={{ background: colors.accent.amber, color: colors.black, border: 'none', borderRadius: forme.rayonPastille, minHeight: '44px', padding: `0 ${spacing['3xl']}`, fontSize: fontSize.xl, fontWeight: 700, cursor: 'pointer', fontFamily: 'Barlow, sans-serif' }}
+              style={{ background: colors.accent.brand, color: colors.accent.onBrand, border: 'none', borderRadius: forme.rayonPastille, minHeight: '44px', padding: `0 ${spacing['3xl']}`, fontSize: fontSize.xl, fontWeight: 700, cursor: 'pointer', fontFamily: 'Barlow, sans-serif' }}
             >
               J'ai récupéré mon équipement
             </button>

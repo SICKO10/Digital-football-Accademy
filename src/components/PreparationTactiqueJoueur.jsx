@@ -17,6 +17,7 @@ import DemiTerrainSchema from './DemiTerrainSchema'
 import PlanPhaseLecture from './PlanPhaseLecture'
 import BoutonImprimerPlan from './FichePlanPhase'
 import { LIGNES, libelleLigne, posteVersLignes, principeConcerne } from '../constants/lignesJeu'
+import { cadrePage } from '../lib/cadrePage'
 
 // Un terrain + sa légende, pour une phase donnée — brique de base réutilisée
 // pour les 8 phases de jeu et les 2 rubriques CPA. La légende est
@@ -281,7 +282,7 @@ export default function PreparationTactiqueJoueur({ educateurIds = [], clubId, c
   const lignesJoueur = lignesEquipe.length ? lignesEquipe : posteVersLignes(posteProfil)
   const posteAffiche = (lignesEquipe.length ? posteEquipe : posteProfil) || ''
 
-  const cadre = { padding: isMobile ? spacing['2xl'] : `${spacing['4xl']} 40px`, maxWidth: '1100px', margin: '0 auto' }
+  const cadre = cadrePage(isMobile)
 
   if (schemaActif) {
     // Le canevas Konva a une largeur fixe : sur téléphone on le cale sur la
