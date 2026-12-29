@@ -16,10 +16,12 @@ import { CreditCard } from 'lucide-react'
 // numeroDePoste), absent si le poste n'est pas renseigné.
 // L'envoi de la photo de profil reste géré par le parent (handleAvatarUpload,
 // avatarUploading) : ce composant ne fait que le brancher sur le <label>.
-export default function EnTeteJoueur({ profil, clubAffilieInfo, isPro, nbDemandes, onAvatarUpload, avatarUploading, isMobile, lang, style }) {
+export default function EnTeteJoueur({ profil, clubAffilieInfo, isPro, nbDemandes, onAvatarUpload, avatarUploading, isMobile, lang, style, poste }) {
   const colors = useColors()
   const { theme } = useTheme()
-  const numero = numeroDePoste(profil?.poste)
+  // poste : valeur déjà choisie par le parent (posteAffiche : éducateur d'abord, puis profil)
+  const posteVu = poste !== undefined ? poste : profil?.poste
+  const numero = numeroDePoste(posteVu)
   const affilie = !!clubAffilieInfo
   const nomClub = clubAffilieInfo?.club || null
   const fantome = theme === 'claire' ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.04)'
@@ -100,9 +102,9 @@ export default function EnTeteJoueur({ profil, clubAffilieInfo, isPro, nbDemande
             {profil?.prenom} {profil?.nom}
           </h1>
 
-          {(profil?.poste || nomClub) && (
+          {(posteVu || nomClub) && (
             <p style={{ margin: `${spacing.md} 0 0`, color: colors.text.faint, fontSize: '13px' }}>
-              {[profil?.poste, nomClub].filter(Boolean).join(' · ')}
+              {[posteVu, nomClub].filter(Boolean).join(' · ')}
             </p>
           )}
 

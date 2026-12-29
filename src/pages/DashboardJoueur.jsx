@@ -56,7 +56,7 @@ import EcartsFamille from '../components/discipline/EcartsFamille'
 import { STRIPE_LINKS, stripeUrl } from '../lib/stripeLinks'
 import MesStats from './MesStats'
 import { choisirEquipePrincipale } from '../lib/statsFusion'
-import { getPosteFamille } from '../lib/postes'
+import { getPosteFamille, posteAffiche, posteNutrition } from '../lib/postes'
 import { statutPresenceEffectif } from '../lib/presence'
 import { fetchToutesLignes, fetchToutesLignesIn } from '../lib/supabasePagination'
 import OnboardingGuide from '../components/OnboardingGuide'
@@ -2008,6 +2008,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
     width: '100%', background: colors.background.surfaceAlt, border: `1px solid ${colors.border.default}`, borderRadius: '10px',
     padding: '11px 14px', color: colors.text.primary, fontSize: '14px', boxSizing: 'border-box',
     fontFamily: 'Barlow, sans-serif', outline: 'none',
+    minHeight: '44px', // même hauteur pour les champs texte et les listes déroulantes
   }
   const labelStyle = {
     fontSize: '11px', color: colors.text.faint, display: 'block', marginBottom: '7px',
@@ -3666,7 +3667,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
     ].filter(Boolean)
   })()
   // Poste de l'éducateur d'abord (fiche d'effectif), sinon celui du profil
-  const posteJoueur = equipePrincipaleStats?.affiliation?.poste_equipe || profil?.poste || ''
+  const posteJoueur = posteAffiche(equipePrincipaleStats?.affiliation?.poste_equipe, profil?.poste)
   const affiliationPrincipaleAccueil = equipePrincipaleStats?.affiliation || mesAffiliations.find(a => a.statut === 'accepte') || null
   const progressionResultats = !affiliationPrincipaleAccueil ? [] : resultatsCompetition
     .filter(r => r.educateur_id === affiliationPrincipaleAccueil.educateur_id
@@ -3962,6 +3963,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
             <BandeauClub club={clubAffilieInfo} couleur={colors.accent.brand} isMobile={isMobile} />
             <EnTeteJoueur
               profil={profil}
+              poste={posteJoueur}
               clubAffilieInfo={clubAffilieInfo}
               isPro={isPro}
               nbDemandes={demandes.length}
@@ -4817,7 +4819,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         )}
 
         {onglet === 'nutrition' && (isPro ? (
-          <NutritionDashboard joueurId={userId} educateurId={mesAffiliations.find(a => a.statut === 'accepte')?.educateur_id} isMobile={isMobile} />
+          <NutritionDashboard joueurId={userId} posteSuggere={posteNutrition(posteJoueur)} educateurId={mesAffiliations.find(a => a.statut === 'accepte')?.educateur_id} isMobile={isMobile} />
         ) : (
           <div style={{ ...cadrePage(isMobile), display: 'flex', flexDirection: 'column', gap: spacing['3xl'] }}>
             <EnTetePage isMobile={isMobile} kicker="Mange comme un pro" titre="Nutrition" sousTitre="Ton plan du jour, calculé pour ton poste et ton objectif." />
@@ -5107,7 +5109,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
         )}
 
 
-        {onglet === 'mes_stats' && <MesStats key={saisieCle} onVoirEquipe={() => changerOnglet('equipe')} serieEquipe={[...resultatsCompetition].sort((x, y) => x.date.localeCompare(y.date)).slice(-5).map(r => resultatMatch(r)).filter(Boolean)} vueInitiale={saisieDemandee ? 'saisir' : 'profil'} userId={userId} joueurPoste={equipePrincipaleStats?.affiliation?.poste_equipe || profil?.poste} isMobile={isMobile} statsEquipe={equipePrincipaleStats?.stats || null} logoClub={clubAffilieInfo?.avatar_url} profilJoueur={profil} readOnly={readOnly}
+        {onglet === 'mes_stats' && <MesStats key={saisieCle} onVoirEquipe={() => changerOnglet('equipe')} serieEquipe={[...resultatsCompetition].sort((x, y) => x.date.localeCompare(y.date)).slice(-5).map(r => resultatMatch(r)).filter(Boolean)} vueInitiale={saisieDemandee ? 'saisir' : 'profil'} userId={userId} joueurPoste={posteJoueur} isMobile={isMobile} statsEquipe={equipePrincipaleStats?.stats || null} logoClub={clubAffilieInfo?.avatar_url} profilJoueur={profil} readOnly={readOnly}
           onOuvrirFiche={() => { const a = equipePrincipaleStats?.affiliation; if (a) setEvalFicheOuverte({ equipeJoueurId: a.equipe_joueur_id, educateurId: a.educateur_id }) }} />}
         {/* ── PRÉPARATION PHYSIQUE ── */}
         {onglet === 'prep_physique' && (

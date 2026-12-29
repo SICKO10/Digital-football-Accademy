@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
 import { useColors } from '../lib/theme'
-import { Target, Handshake, Footprints, ChartColumn, Check, ArrowRight } from 'lucide-react'
+import { Target, Handshake, Footprints, ChartColumn, Check, ArrowRight, ArrowLeft } from 'lucide-react'
 import { alpha, fontSize, forme, spacing } from '../tokens'
 import { getPosteFamille } from '../lib/postes'
 import { calculerMoyennes } from '../lib/statsRecrutement'
@@ -209,12 +209,16 @@ export default function MesStats({ userId, joueurPoste, isMobile = false, statsE
   return (
     <div style={{ ...cadrePage(isMobile), display: 'flex', flexDirection: 'column', gap: spacing['2xl'] }}>
       <EnTetePage isMobile={isMobile} kicker="Mon développement" titre="Mes statistiques" accentMot="statistiques"
-        sousTitre={`${moy.nb_matchs || 0} match${(moy.nb_matchs || 0) > 1 ? 's' : ''} enregistré${(moy.nb_matchs || 0) > 1 ? 's' : ''} · ${joueurPoste || poste}. Ta carte, tes chiffres et tes récompenses de la saison.`} />
+        sousTitre={`${moy.nb_matchs || 0} match${(moy.nb_matchs || 0) > 1 ? 's' : ''} enregistré${(moy.nb_matchs || 0) > 1 ? 's' : ''}${joueurPoste ? ` · ${joueurPoste}` : ''}. Ta carte, tes chiffres et tes récompenses de la saison.`} />
 
       <div style={{ display: 'flex', gap: spacing.md, flexWrap: 'wrap' }}>
-        {[{ key: 'profil', label: 'Mon profil' }, { key: 'saisir', label: 'Saisir un match' }, { key: 'historique', label: `Historique (${tousMatchs.length})` }].filter(o => !readOnly || o.key !== 'saisir').map(o => (
-          <button key={o.key} onClick={() => changerVue(o.key)} style={pastille(vue === o.key)}>{o.label}</button>
-        ))}
+        {/* « Mon profil » est la vue par défaut et « Saisir un match » a son entrée dans le menu : seul l'historique reste en pastille. */}
+        {vue !== 'profil' && (
+          <button onClick={() => changerVue('profil')} style={{ ...pastille(false), display: 'inline-flex', alignItems: 'center', gap: spacing.md }}>
+            <ArrowLeft size={16} aria-hidden="true" /> Mon profil
+          </button>
+        )}
+        <button onClick={() => changerVue('historique')} style={pastille(vue === 'historique')}>{`Historique (${tousMatchs.length})`}</button>
         {onVoirEquipe && !readOnly && (
           <button onClick={onVoirEquipe} style={{ ...pastille(false), display: 'inline-flex', alignItems: 'center', gap: spacing.md }}>
             Classements et stats de l'équipe <ArrowRight size={16} aria-hidden="true" />

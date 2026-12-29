@@ -50,6 +50,7 @@ Modèle conseillé : Sonnet 5.5, effort medium.
 - Fichiers : `DashboardJoueur.jsx`, `src/components/avantages/CarteAvantage.jsx`, `translations.js`.
 
 ## Lot 4 : Moi
+Statut : FAIT côté code (2026-12-29), attend le contrôle visuel et le « ok » de Kevin. Journal en bas du plan.
 Modèle conseillé : Sonnet 5.5, effort medium (Opus seulement si une fonction SQL devient nécessaire, voir ci-dessous).
 - **Poste : les sources, aujourd'hui**
   1. `equipe_joueurs.poste` : la fiche d'effectif saisie par l'éducateur. Dans le dashboard, c'est `poste_equipe` de l'affiliation. C'est lui qui donne « Défenseur central » sur Mes statistiques et sur la carte.
@@ -129,6 +130,15 @@ Pour chaque lot : `/clear`, `/model sonnet` (`/model opus` pour le lot 6), `/eff
   - **Vérifié** : build OK ; ESLint propre sur `CarteAvantage.jsx` ; `npm test` 802 réussis et 10 échecs, les mêmes qu'avant (catalogue d'outils, Stripe).
   - **Pas testé** : aucun écran réel (pas de navigateur) : lien et case dépliée avec 0, 1 et 2 équipes, état « en attente » seul, bouton Mes stats actif et inactif, carte Avantages à activer puis active (QR 280 px sur téléphone 375 px), clair et sombre, version éducateur.
 
+- 2026-12-29 : **lot 4 FAIT côté code (Sonnet 5.5, effort medium)**. Sauvegardes `lot4_*` dans `backups/dashboard-joueur-20261229/`.
+  - **Poste, source unique** : `src/lib/postes.js` gagne `posteAffiche(poste_equipe, profil.poste)` (poste de l'éducateur d'abord, puis celui du profil, sinon vide : jamais « Milieu » inventé) et `posteNutrition(poste)` (valeur du menu Nutrition). Branchés : carte de l'Accueil (`EnTeteJoueur`, nouvelle propriété `poste`, qui sert aussi au chiffre fantôme du maillot), Mes statistiques (via `posteJoueur`, calculé avec `posteAffiche`), carte joueur, Mon profil (critères par poste) et Nutrition (poste proposé au premier remplissage seulement). Aucune valeur en base modifiée.
+  - **Mes statistiques** : les pastilles « Mon profil » et « Saisir un match » sont retirées de la rangée. Restent « Historique (n) » et « Classements et stats de l'équipe ». Quand on est dans l'historique ou la saisie, un bouton « Mon profil » avec flèche permet de revenir (sinon on était coincé). Le sous-titre n'écrit plus « Milieu » quand le poste est vide. Le bouton « Saisir un match » du bloc vide est GARDÉ : c'est l'appel à l'action de l'état vide, pas un doublon pur.
+  - **Mon profil** : `inputStyle` a une hauteur minimale de 44 px, partagée par tous les champs texte, nombre et listes déroulantes de la page (et des autres écrans qui l'utilisent dans la branche `navItems`).
+  - **Certification et Équipement** : cadre du lot 1 seulement, rien d'autre.
+  - **Écarts avec le plan** : (1) `AnalysesJoueur` n'est PAS modifié : le poste affiché sur chaque analyse est celui tapé au moment de la demande (historique, déjà noté « normal qu'il diffère »). (2) Le repli « Milieu » de `getPosteFamille` reste, uniquement pour choisir les critères de stats quand le poste est vide ; il n'est plus affiché.
+  - **Vérifié** : build OK ; 5 nouveaux tests (`tests/postes.test.js`) ; `npm test` 807 réussis et 10 échecs, les mêmes qu'avant (catalogue d'outils, Stripe) ; ESLint : seule l'erreur déjà présente de `MesStats` (`charger` dans un effet).
+  - **Pas testé** : aucun écran réel (pas de navigateur) : poste sur l'Accueil et sur Mes statistiques pour un joueur avec poste éducateur différent du poste profil, bouton « Mon profil » de retour depuis Historique et Saisie, hauteur des champs sur Mon profil (clair et sombre, 375 px), préremplissage du poste à la première ouverture de Nutrition.
+
 ## Reste à finir
-- Lot 1 : validé et commité (b89340c). Push = production, seulement sur le « push » de Kevin. Lot 2 : commité (3a259ac). Lot 3 : fait, non commité, attend le « ok » de Kevin. Lots 4 à 6 : à faire, prochain = lot 4 (Moi).
+- Lot 1 : validé et commité (b89340c). Push = production, seulement sur le « push » de Kevin. Lot 2 : commité (3a259ac). Lot 3 : commité (c790780). Lot 4 : fait côté code, non commité, attend le « ok » de Kevin. Lots 5 et 6 : à faire, prochain = lot 5 (Progresser).
 - (ancien) Tout. Réponses de Kevin reçues le 2026-12-29 (voir « Décisions »), sauf confirmation du point 5. Attente de son « ok lot 1 ».

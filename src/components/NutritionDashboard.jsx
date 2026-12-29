@@ -209,7 +209,7 @@ function RecetteCard({ recette, onAjouter }) {
 // de poids, journal alimentaire avec recherche d'aliments via l'API
 // publique USDA FoodData Central (gratuite, DEMO_KEY suffisant en dev —
 // VITE_USDA_API_KEY recommandée en prod pour un quota plus large).
-export default function NutritionDashboard({ joueurId, educateurId, isMobile = false }) {
+export default function NutritionDashboard({ joueurId, educateurId, isMobile = false, posteSuggere = '' }) {
   const colors = useColors()
   const [introVue, setIntroVue] = useState(false)
   const [tutoOuvert, setTutoOuvert] = useState(false)
@@ -298,7 +298,11 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
       if (errProfil) console.error('chargement nutrition_profil error:', errProfil)
       if (errJournal) console.error('chargement nutrition_journal error:', errJournal)
       if (errPoids) console.error('chargement nutrition_poids error:', errPoids)
-      if (p) { setProfil(p); setProfilForm(p); setOnglet('plan') } else { setOnglet('profil') }
+      if (p) { setProfil(p); setProfilForm(p); setOnglet('plan') } else {
+        // Premier remplissage : on propose le poste déjà connu (éducateur d'abord), sans rien inventer
+        if (posteSuggere) setProfilForm(f => ({ ...f, poste: posteSuggere }))
+        setOnglet('profil')
+      }
       setJournal(j || [])
       setPoidsHisto(pds || [])
       setLoading(false)
