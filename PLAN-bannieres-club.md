@@ -1,5 +1,5 @@
 # PLAN : bannières personnalisées du dashboard club, service Digital Football
-Date : 2026-12-29 · Statut : validé par Kevin (questions 1 à 4) ; bloc 0 en prod et vérifié 13/13 ; blocs 1 et 2 en prod (8958bec, 30a4933) ; blocs 4 à 6 décidés (identité + filtre) ; bloc 4 EN PROD (13/13), tests 53/53 à lancer par Kevin ; blocs 5 et 6 faits et COMMITÉS (ee1647d, 2026-12-29, pas encore poussés) ; reste le parcours écran de Kevin dans /coach et son « push » ; bloc 3 EN COURS (tests SQL 35/35 faits, guide prêt, reste les essais par Kevin avec de vraies photos)
+Date : 2026-12-29 · Statut : validé par Kevin (questions 1 à 4) ; bloc 0 en prod et vérifié 13/13 ; blocs 1 et 2 en prod (8958bec, 30a4933) ; blocs 4 à 6 décidés (identité + filtre) ; bloc 4 EN PROD (13/13), tests 53/53 lancés par Kevin (OK) ; blocs 5 et 6 faits et COMMITÉS (ee1647d, 2026-12-29, pas encore poussés) ; reste le parcours écran de Kevin dans /coach et son « push » ; bloc 3 EN COURS (tests SQL 35/35 faits, guide prêt, reste les essais par Kevin avec de vraies photos)
 
 ## Décision de Kevin
 - Ce n'est PAS une option que le club règle lui-même. C'est un **service de Digital Football** : Kevin met en place les photos aux couleurs et à l'image de chaque club (premier cas : AS Cannes). Le club n'a donc aucun bouton, aucun écran de personnalisation.
@@ -126,10 +126,10 @@ Marche à suivre pour le bloc 6 : `/clear`, `/model sonnet`, `/effort medium`, `
   - Pas testé : clic réel dans `/coach` (compte admin requis, mon accès ne s'y connecte pas), enregistrement d'une couleur et d'un réglage, rendu chez le club AS Cannes.
 
 ## Reste à finir
-- **Bloc 6, à faire par Kevin** : parcours écran (voir « Ce que Kevin teste » du bloc 6) sur AS Cannes. Si un enregistrement échoue, regarder d'abord si `supabase_bannieres_reglages_tests.sql` (53/53) a été lancé.
+- **Bloc 6, à faire par Kevin** : parcours écran (voir « Ce que Kevin teste » du bloc 6) sur AS Cannes. Les tests SQL 53/53 sont au vert (2026-12-29).
 - **Blocs 5 et 6 : commités (ee1647d) le 2026-12-29, pas poussés.** Push = production, seulement sur le « push » de Kevin.
 - Bloc 6 : l'aperçu du défaut du club utilise la photo Digital Football « Planning » ; l'aperçu d'une rubrique avec photo perso la montre. Si la liste des photos est illisible (panne réseau), l'aperçu montre la photo par défaut (même limite que le bloc 2).
-- **Bloc 4, à faire par Kevin** : lancer `supabase_bannieres_reglages_tests.sql` (53/53 attendu, s'annule tout seul).
+- Bloc 4 : tests `supabase_bannieres_reglages_tests.sql` lancés par Kevin sur la vraie base le 2026-12-29 : **53/53 au vert, R00 « rien ne reste » OK**.
 - Bloc 5 : commit en attente (`git status` + `git diff` de DashboardClub.jsx avant, voir « Précautions ») ; push = production, seulement sur le « push » de Kevin.
 - Blocs 5 et 6 : écrire la couleur du filtre en minuscules ; ne jamais proposer de réglage pour Mon club ; « revenir au standard » = retirer la ligne (pas de ligne `standard` nécessaire, sauf pour qu'une rubrique ignore le défaut `*` du club).
 - **Bloc 3, à faire par Kevin** : (1) FAIT : tests SQL 35/35 ; (2) se connecter à `/coach`, onglet Bannières clubs, déposer 1 ou 2 photos pour AS Cannes (cahier des charges plus haut) ; (3) ouvrir le dashboard du club AS Cannes (ordinateur, puis téléphone, puis Safari) et vérifier la photo ; (4) retirer une photo et vérifier le retour à la photo Digital Football ; (5) le test « un compte club lit bien la liste de SON dossier » (voir ligne plus bas) se fait là, avec le vrai compte AS Cannes.
