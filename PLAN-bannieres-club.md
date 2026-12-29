@@ -1,5 +1,5 @@
 # PLAN : bannières personnalisées du dashboard club, service Digital Football
-Date : 2026-12-29 · Statut : validé par Kevin (questions 1 à 4) ; bloc 0 en prod et vérifié 13/13 ; blocs 1 et 2 en prod (8958bec, 30a4933) ; blocs 4 à 6 décidés (identité + filtre) ; bloc 4 EN PROD (13/13), tests 53/53 à lancer par Kevin ; blocs 5 et 6 faits côté Claude, non commités (reste le parcours écran de Kevin dans /coach, puis son « ok ») ; bloc 3 EN COURS (tests SQL 35/35 faits, guide prêt, reste les essais par Kevin avec de vraies photos)
+Date : 2026-12-29 · Statut : validé par Kevin (questions 1 à 4) ; bloc 0 en prod et vérifié 13/13 ; blocs 1 et 2 en prod (8958bec, 30a4933) ; blocs 4 à 6 décidés (identité + filtre) ; bloc 4 EN PROD (13/13), tests 53/53 à lancer par Kevin ; blocs 5 et 6 faits et COMMITÉS (ee1647d, 2026-12-29, pas encore poussés) ; reste le parcours écran de Kevin dans /coach et son « push » ; bloc 3 EN COURS (tests SQL 35/35 faits, guide prêt, reste les essais par Kevin avec de vraies photos)
 
 ## Décision de Kevin
 - Ce n'est PAS une option que le club règle lui-même. C'est un **service de Digital Football** : Kevin met en place les photos aux couleurs et à l'image de chaque club (premier cas : AS Cannes). Le club n'a donc aucun bouton, aucun écran de personnalisation.
@@ -127,7 +127,7 @@ Marche à suivre pour le bloc 6 : `/clear`, `/model sonnet`, `/effort medium`, `
 
 ## Reste à finir
 - **Bloc 6, à faire par Kevin** : parcours écran (voir « Ce que Kevin teste » du bloc 6) sur AS Cannes. Si un enregistrement échoue, regarder d'abord si `supabase_bannieres_reglages_tests.sql` (53/53) a été lancé.
-- **Commit des blocs 5 et 6** (en attente, sur ton « ok ») : `git status` + `git diff` de `DashboardClub.jsx` avant (bloc 5), push = production.
+- **Blocs 5 et 6 : commités (ee1647d) le 2026-12-29, pas poussés.** Push = production, seulement sur le « push » de Kevin.
 - Bloc 6 : l'aperçu du défaut du club utilise la photo Digital Football « Planning » ; l'aperçu d'une rubrique avec photo perso la montre. Si la liste des photos est illisible (panne réseau), l'aperçu montre la photo par défaut (même limite que le bloc 2).
 - **Bloc 4, à faire par Kevin** : lancer `supabase_bannieres_reglages_tests.sql` (53/53 attendu, s'annule tout seul).
 - Bloc 5 : commit en attente (`git status` + `git diff` de DashboardClub.jsx avant, voir « Précautions ») ; push = production, seulement sur le « push » de Kevin.
