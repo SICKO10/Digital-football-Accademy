@@ -1,17 +1,26 @@
 import { useState } from 'react'
 import { useColors } from '../../lib/theme'
 import { police } from '../../tokens'
+import { lireHex } from '../../lib/paletteClub'
+import { fondSombre } from '../../lib/voileBanniere'
 
 // En-tête de la page « Mon profil » : bannière basse (180 px, 140 px sur téléphone) puis photo ronde qui
 // chevauche le bas de la bannière, avec prénom et nom, rôle et club écrits en texte (aux couleurs du thème).
 // L'image est calée en bas : on y voit la scène du bureau, sans le titre dessiné dans l'image.
+// Avec `couleurClub`, la bannière est un fond aux couleurs du club (pas de photo).
 // Affichage seulement : le changement de photo reste dans le bloc « Informations ».
-export default function EnTeteProfil({ src, titre, prenom, nom, avatarUrl, role, club }) {
+export default function EnTeteProfil({ src, titre, prenom, nom, avatarUrl, role, club, couleurClub }) {
   const colors = useColors()
   const [imageAbsente, setImageAbsente] = useState(false)
   const [avatarAbsent, setAvatarAbsent] = useState(false)
   const initiales = `${(prenom || '?')[0]}${(nom || '')[0] || ''}`.toUpperCase()
   const nomComplet = [prenom, nom].filter(Boolean).join(' ')
+  // Éducateur rattaché à un club : la bannière prend la couleur du club (fond sombre teinté + trait de couleur),
+  // à la place de la photo verte de la marque. Sans club ou sans couleur valide, la photo reste.
+  const rgbClub = lireHex(couleurClub)
+  const fondClub = rgbClub
+    ? `linear-gradient(115deg, rgb(${fondSombre(couleurClub).join(',')}) 0%, rgba(${rgbClub.join(',')},0.62) 100%), repeating-linear-gradient(135deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 22px)`
+    : null
   return (
     <header className="df-entete-profil" style={{ marginBottom: '20px', fontFamily: police.texte }}>
       <style>{`
@@ -29,8 +38,8 @@ export default function EnTeteProfil({ src, titre, prenom, nom, avatarUrl, role,
         }
       `}</style>
       <h1 style={{ position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 }}>{titre}</h1>
-      <div className="df-ep-banniere">
-        {src && !imageAbsente && <img src={src} alt="" loading="eager" decoding="async" onError={() => setImageAbsente(true)} />}
+      <div className="df-ep-banniere" style={fondClub ? { background: fondClub } : undefined}>
+        {!fondClub && src && !imageAbsente && <img src={src} alt="" loading="eager" decoding="async" onError={() => setImageAbsente(true)} />}
       </div>
       <div className="df-ep-identite">
         <div className="df-ep-avatar" style={{ border: `4px solid ${colors.background.base}`, background: colors.background.raised, color: colors.text.primary, fontFamily: police.titre, fontWeight: 700, fontSize: '28px' }}>

@@ -7321,15 +7321,14 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
         </div>
 
         {!(isTablet && sidebarCollapsed) && <>
-        <div style={{ padding: isTablet ? '0 8px' : '0 10px' }}>
-          <style>{menuLateralCss}</style>
+        <style>{menuLateralCss}</style>
+        {/* Accueil fait partie de la zone qui défile : avant, il restait fixe et les titres de section (Mon équipe…)
+            glissaient en partie coupés sous le bouton quand la liste était plus haute que l'écran. */}
+        <nav style={{ flex: 1, minHeight: 0, padding: isTablet ? '0 8px 8px' : '0 10px 8px', overflowY: 'auto' }}>
           <button className="df-nav-btn" data-actif={activeSection === 'accueil'} data-compact={isTablet}
             onClick={() => { setActiveSection('accueil'); setSidebarOpen(false) }} title={isTablet ? 'Accueil' : undefined}>
             <span className="df-nav-icone"><IcoHome /></span>{!isTablet && <span style={{ flex: 1 }}>Accueil</span>}
           </button>
-        </div>
-
-        <nav style={{ flex: 1, padding: isTablet ? '8px' : '8px 10px', overflowY: 'auto' }}>
           {sidebarSectionsVisibles.map(section => (
             <div key={section.titre}>
               {!isTablet && <p className="df-nav-section">{section.titre}</p>}
@@ -13375,7 +13374,8 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
           <div style={{ maxWidth: '1200px', width: '100%', margin: '0 auto' }}>
             <EnTeteProfil src="/images/bannieres/profil-educateur.jpg" titre={t('profil_titre', lang)}
               prenom={profilEduEdit.prenom} nom={profilEduEdit.nom} avatarUrl={profilEduEdit.avatar_url}
-              role={t('register_educateur_type', lang)} club={clubAffiliation?.statut === 'accepte' ? (clubAffiliation.club?.club || profil?.club) : profil?.club} />
+              role={t('register_educateur_type', lang)} club={clubAffiliation?.statut === 'accepte' ? (clubAffiliation.club?.club || profil?.club) : profil?.club}
+              couleurClub={clubAffiliation?.statut === 'accepte' ? clubAffiliation.club?.couleur_principale || undefined : undefined} />
             {/* Rubriques du profil : une seule affichée à la fois */}
             <SousOngletsBar items={ongletsProfil} activeSection={ongletProfilAffiche} setActiveSection={setOngletProfil} pleineLargeur />
 
@@ -13844,7 +13844,12 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
             {ongletProfilAffiche === 'historique' && (
             <div style={{ maxWidth: '100%', marginTop: 0 }}>
               <h2 style={{ fontSize: '16px', fontWeight: 800, margin: '0 0 0.75rem' }}>Mes saisons</h2>
-              <Suspense fallback={<SectionLoader />}><MesSaisonsCoach educateurId={userId} /></Suspense>
+              <Suspense fallback={<SectionLoader />}><MesSaisonsCoach educateurId={userId}
+                prenom={profilEduEdit.prenom} nom={profilEduEdit.nom} avatarUrl={profilEduEdit.avatar_url}
+                club={clubAffilieAccepte ? (clubAffiliation.club?.club || profil?.club) : profil?.club}
+                couleurClub={clubAffilieAccepte ? clubAffiliation.club?.couleur_principale || undefined : undefined}
+                equipesActuelles={mesEquipes.map(e => ({ id: e.id, nom: [e.nom, e.equipe].filter(Boolean).join(' '), club: clubAffilieAccepte ? clubAffiliation.club?.club : null }))}
+                onSaisirMatch={() => setActiveSection('matchs')} /></Suspense>
             </div>
             )}
 
