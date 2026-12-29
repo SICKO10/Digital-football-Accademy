@@ -4163,7 +4163,7 @@ export default function DashboardClub() {
           <ClotureSaisonClub clubId={clubId} userId={monUserId} categories={categories} />
         )}
 
-        {entreeActive && activeTab !== 'stages' && ongletsGroupe}
+        {entreeActive && activeTab !== 'stages' && activeTab !== 'tournoi' && ongletsGroupe}
 
         {/* ── CATÉGORIES ── */}
         {activeTab === 'categories' && canViewSection('sportif') && (() => {
@@ -4309,7 +4309,7 @@ export default function DashboardClub() {
         )}
 
         {activeTab === 'tournoi' && canViewSection('sportif') && (
-          <TournoiClub clubId={clubId} categories={categories} readOnly={!canEditSection('sportif')} userId={moi?.id} />
+          <TournoiClub clubId={clubId} categories={categories} readOnly={!canEditSection('sportif')} userId={moi?.id} accentColor={couleurPrincipale} sousBandeau={ongletsGroupe} />
         )}
 
         {/* ── PLANNING DES TERRAINS ── */}

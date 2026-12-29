@@ -4,9 +4,12 @@ import { QRCodeSVG } from 'qrcode.react'
 import { supabase } from '../../supabase'
 import { useColors } from '../../lib/theme'
 import { police } from '../../tokens'
-import { MapPin, Users, ClipboardList, Ticket, FileText, Camera, Briefcase, Copy, Check, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react'
+import { MapPin, Users, ClipboardList, Ticket, FileText, Camera, Briefcase, Copy, Check, ExternalLink } from 'lucide-react'
 import { styleCarte, styleChamp, styleEtiquette, styleBoutonSecondaire, texteSur } from '../../lib/identite'
 import { formatDate, formatPeriode, heure, joursDuStage, CATEGORIES_TACHE, STATUTS_TACHE, nomsEncadrantsTache } from '../../lib/stages'
+import BandeauPhoto from '../club/BandeauPhoto'
+import { styleBoutonBandeau } from '../club/styleBoutonBandeau'
+import BlocApport from '../club/BlocApport'
 import StageOffres from './StageOffres'
 import StageInscriptions from './StageInscriptions'
 import StageOrganisation from './StageOrganisation'
@@ -46,18 +49,6 @@ export default function StagesModule({ clubId, accentColor, sousBandeau }) {
   const [erreur, setErreur] = useState('')
   const [vue, setVue] = useState('liste') // 'liste' | 'creation' | id du stage ouvert
   const [ongletInitial, setOngletInitial] = useState('apercu') // onglet ouvert à l'ouverture d'un stage
-  // Bloc « Ce que la page Stages apporte » : déplié par défaut tant qu'il n'y a aucun stage,
-  // replié ensuite. Le choix de l'utilisateur est gardé dans localStorage (si disponible).
-  const [apportChoix, setApportChoix] = useState(() => {
-    try { const v = localStorage.getItem('df-stages-apport'); return v === null ? null : v === '1' } catch { return null }
-  })
-  const apportOuvert = apportChoix ?? stages.length === 0
-  const basculerApport = () => {
-    const v = !apportOuvert
-    setApportChoix(v)
-    try { localStorage.setItem('df-stages-apport', v ? '1' : '0') } catch { /* navigation privée : pas de mémoire */ }
-  }
-
   // Mise en forme : kit d'identité (bloc 10). `accent` ne sert qu'aux remplissages et liserés.
   const st = {
     carte: { ...styleCarte(colors), padding: '1.25rem' },
@@ -114,12 +105,12 @@ export default function StagesModule({ clubId, accentColor, sousBandeau }) {
 
   return (
     <div>
-      <BandeauStages accent={accent} onCreer={() => setVue('creation')} lienPublic={stagePublic ? `/stage/${stagePublic.lien_public}?retour=club` : null} />
       {sousBandeau}
+      <BandeauStages accent={accent} onCreer={() => setVue('creation')} lienPublic={stagePublic ? `/stage/${stagePublic.lien_public}?retour=club` : null} />
 
       {erreur && <p style={st.erreur}>{erreur}</p>}
 
-      <BlocApport colors={colors} accent={accent} ouvert={apportOuvert} onBasculer={basculerApport} />
+      <BlocApport cle="df-stages-apport" titre="Ce que la page Stages apporte" titreReplie="Découvrir ce que permet la page Stages" tuiles={APPORTS} accent={accent} videParDefaut={stages.length === 0} />
 
       {chargement ? (
         <p style={{ color: colors.text.dim, fontSize: '13px' }}>Chargement…</p>
@@ -141,50 +132,20 @@ export default function StagesModule({ clubId, accentColor, sousBandeau }) {
   )
 }
 
-// Bandeau d'en-tête avec photo. Sur ordinateur : texte à gauche sur un voile rouge foncé,
-// photo à droite. Sur téléphone : photo en haut, texte dessous (aucun texte sur la photo).
+// Bandeau d'en-tête : composant partagé avec Tournois (BandeauPhoto).
 function BandeauStages({ accent, onCreer, lienPublic }) {
   return (
-    <section className="df-stages-bandeau" style={{ marginBottom: '18px', fontFamily: police.texte }}>
-      <style>{`
-        .df-stages-bandeau { position: relative; height: 240px; border-radius: 12px; overflow: hidden; background: #2a0707; color: #ffffff; }
-        .df-stages-bandeau .df-stages-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: right center; }
-        .df-stages-bandeau .df-stages-voile { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(42,7,7,0.92) 0%, rgba(42,7,7,0.82) 34%, rgba(42,7,7,0) 58%); }
-        .df-stages-bandeau .df-stages-texte { position: absolute; left: 0; top: 0; bottom: 0; width: 42%; padding: 28px; display: flex; flex-direction: column; justify-content: center; gap: 10px; box-sizing: border-box; }
-        @media (max-width: 639px) {
-          .df-stages-bandeau { height: auto; display: flex; flex-direction: column; }
-          .df-stages-bandeau .df-stages-photo { position: relative; height: 180px; flex-shrink: 0; object-position: 70% center; }
-          .df-stages-bandeau .df-stages-voile { display: none; }
-          .df-stages-bandeau .df-stages-texte { position: static; width: auto; padding: 20px; }
-        }
-      `}</style>
-      <img className="df-stages-photo" src="/images/stages-bandeau.jpg" alt="" loading="eager" decoding="async" />
-      <div className="df-stages-voile" />
-      <div className="df-stages-texte">
-        <p style={{ margin: 0, fontSize: '11px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', opacity: 0.85 }}>Stages du club</p>
-        <h2 style={{ margin: 0, fontFamily: police.titre, textTransform: 'uppercase', fontWeight: 700, lineHeight: 1.05, fontSize: 'clamp(24px, 4vw, 34px)', letterSpacing: '0.01em' }}>
-          Organise les stages de A à Z
-        </h2>
-        <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.5, opacity: 0.92 }}>
-          Planning, encadrants, inscriptions en ligne et page publique pour les familles : tout le stage au même endroit.
-        </p>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '6px' }}>
-          <button onClick={onCreer} style={{ background: '#ffffff', color: accent, border: '1px solid #ffffff', borderRadius: '6px', padding: '0 18px', minHeight: '40px', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}>
-            + Nouveau stage
-          </button>
-          {lienPublic && (
-            <Link to={lienPublic} style={{ display: 'inline-flex', alignItems: 'center', color: '#ffffff', border: '1px solid rgba(255,255,255,0.7)', borderRadius: '6px', padding: '0 16px', minHeight: '40px', fontSize: '14px', fontWeight: 600, textDecoration: 'none' }}>
-              Voir une page publique
-            </Link>
-          )}
-        </div>
-      </div>
-    </section>
+    <BandeauPhoto classe="df-stages-bandeau" image="/images/stages-bandeau.jpg" surtitre="Stages du club"
+      titre="Organise les stages de A à Z"
+      texte="Planning, encadrants, inscriptions en ligne et page publique pour les familles : tout le stage au même endroit."
+      boutons={<>
+        <button onClick={onCreer} style={styleBoutonBandeau(true, accent)}>+ Nouveau stage</button>
+        {lienPublic && <Link to={lienPublic} style={styleBoutonBandeau(false)}>Voir une page publique</Link>}
+      </>} />
   )
 }
 
-// Ce que la page apporte : 7 tuiles d'information. Déplié tant qu'il n'y a aucun stage,
-// sinon une ligne pliable.
+// Ce que la page apporte : 7 tuiles d'information (BlocApport, partagé avec Tournois).
 const APPORTS = [
   { Icone: MapPin, titre: 'Organisation', texte: 'Lieux, transport, repas, matériel' },
   { Icone: Users, titre: 'Programme des joueurs', texte: 'Le planning de chaque groupe' },
@@ -194,39 +155,6 @@ const APPORTS = [
   { Icone: Camera, titre: 'Photos des journées', texte: 'Galerie publique pour les familles', bientot: true },
   { Icone: Briefcase, titre: 'Partenaires', texte: 'Les sponsors du stage mis en avant' },
 ]
-
-function BlocApport({ colors, accent, ouvert, onBasculer }) {
-  if (!ouvert) {
-    return (
-      <button onClick={onBasculer} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: '10px', padding: '12px 16px', marginBottom: '18px', color: colors.text.primary, fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: police.texte }}>
-        Découvrir ce que permet la page Stages
-        <ChevronDown size={18} color={accent} />
-      </button>
-    )
-  }
-  return (
-    <div style={{ background: colors.background.surface, border: `1px solid ${colors.border.default}`, borderRadius: '12px', padding: '1.25rem', marginBottom: '18px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-        <p style={{ margin: 0, fontWeight: 800, fontSize: '15px', color: colors.text.primary }}>Ce que la page Stages apporte</p>
-        <button onClick={onBasculer} style={{ background: 'transparent', border: 'none', color: colors.text.dim, fontSize: '12px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontFamily: police.texte }}>
-          Replier <ChevronUp size={16} />
-        </button>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '10px' }}>
-        {APPORTS.map(a => (
-          <div key={a.titre} style={{ border: `1px solid ${colors.border.subtle}`, borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px', opacity: a.bientot ? 0.7 : 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <a.Icone size={20} color={accent} />
-              {a.bientot && <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: colors.text.dim, border: `1px solid ${colors.border.default}`, borderRadius: '4px', padding: '2px 6px' }}>Bientôt</span>}
-            </div>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: '13px', color: colors.text.primary }}>{a.titre}</p>
-            <p style={{ margin: 0, fontSize: '12px', color: colors.text.dim, lineHeight: 1.4 }}>{a.texte}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 // Carte d'un stage : toute la zone principale ouvre le stage ; les raccourcis sont à part.
 function CarteStage({ stage: s, st, colors, accent, onOuvrir, onInscriptions }) {

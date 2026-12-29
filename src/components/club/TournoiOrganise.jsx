@@ -7,7 +7,7 @@ import PaveDateTournoi from './PaveDateTournoi'
 import { PastilleTerrain, LegendeTerrains } from './PastilleTerrain'
 import TournoiSponsors from './TournoiSponsors'
 import { Icone } from '../identite'
-import { Trophy, RefreshCw, Zap } from 'lucide-react'
+import { Trophy, RefreshCw, Zap, ExternalLink, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { styleCarte, styleChamp, styleEtiquette, styleBoutonPrincipal, styleBoutonSecondaire, CLASSE_BOUTON, CLASSE_BOUTON_SECONDAIRE, CLASSE_CHAMP } from '../../lib/identite'
 import { police } from '../../tokens'
 
@@ -180,7 +180,13 @@ function genererPlanning(equipes, nbTerrains, dureeMatch, pauseMinutes, heureDeb
   return { planifies: matchs, nonPlanifies }
 }
 
-export default function TournoiOrganise({ clubId, userId, readOnly = false }) {
+// Libellés courts des formats pour les cartes de la liste (même valeurs que le sélecteur des réglages).
+const FORMAT_COURT = { poules: 'Poules', poules_elimination: 'Poules + élimination', poules_minichampionnat: 'Poules + mini-championnat', elimination: 'Élimination directe' }
+const NB_PASSES_VISIBLES = 3
+
+// `onVueChange` prévient le parent quand on quitte ou retrouve la liste (le bandeau de la page
+// ne s'affiche que sur la liste). `demandeCreation` : le parent l'incrémente pour ouvrir la création.
+export default function TournoiOrganise({ clubId, userId, readOnly = false, onVueChange, demandeCreation = 0, onNombre }) {
   const colors = useColors()
   const [vue, setVue] = useState('liste')
   const [tournois, setTournois] = useState([])
@@ -201,6 +207,9 @@ export default function TournoiOrganise({ clubId, userId, readOnly = false }) {
   const [matchExpande, setMatchExpande] = useState(null)
   const [inscriptions, setInscriptions] = useState([])
   const [lienInscriptionCopie, setLienInscriptionCopie] = useState(false)
+  const [inscritsParTournoi, setInscritsParTournoi] = useState({}) // id du tournoi -> { validee, en_attente }
+  const [lienCarteCopie, setLienCarteCopie] = useState(null) // id du tournoi dont le lien vient d'être copié
+  const [passesOuverts, setPassesOuverts] = useState(false)
 
   // ── Tutoriel interactif (première ouverture d'un tournoi) ──────────────
   // Même mécanique que le spotlight de Tactipad.jsx (tourRefs + getBoundingClientRect
@@ -237,10 +246,25 @@ export default function TournoiOrganise({ clubId, userId, readOnly = false }) {
   }, [tourEtape])
 
   useEffect(() => { if (clubId) chargerTournois() }, [clubId])
+  useEffect(() => { onVueChange?.(vue) }, [vue]) // eslint-disable-line react-hooks/exhaustive-deps
+  const demandeInitiale = useRef(demandeCreation) // une demande déjà faite avant l'affichage ne rouvre pas la création
+  useEffect(() => { if (demandeCreation !== demandeInitiale.current && !readOnly) { demandeInitiale.current = demandeCreation; ouvrirCreation() } }, [demandeCreation]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function chargerTournois() {
     const { data } = await supabase.from('tournois_organises').select('*').eq('club_id', clubId).order('date', { ascending: false })
     setTournois(data || [])
+    onNombre?.((data || []).length)
+    // Inscriptions reçues, pour la jauge des cartes (lecture seule, une requête pour tous les tournois).
+    const ids = (data || []).map(t => t.id)
+    if (!ids.length) { setInscritsParTournoi({}); return }
+    const { data: ins } = await supabase.from('tournois_inscriptions').select('tournoi_id, statut').in('tournoi_id', ids)
+    const compte = {}
+    ;(ins || []).forEach(i => {
+      const c = compte[i.tournoi_id] || (compte[i.tournoi_id] = { validee: 0, en_attente: 0 })
+      if (i.statut === 'validee') c.validee++
+      else if (i.statut === 'en_attente') c.en_attente++
+    })
+    setInscritsParTournoi(compte)
   }
 
   async function chargerDetail(t) {
@@ -818,65 +842,120 @@ export default function TournoiOrganise({ clubId, userId, readOnly = false }) {
     iconBtn: (couleur) => ({ background: 'transparent', border: `1px solid ${colors.border.strong}`, color: couleur, borderRadius: '6px', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }),
   }
 
-  if (vue === 'liste') return (
-    <div style={{ maxWidth: 1000 }}>
-      {!readOnly && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
-          <button onClick={ouvrirCreation} className={CLASSE_BOUTON} style={st.btnSolid}>+ Créer un tournoi</button>
-        </div>
-      )}
-
-      {tournois.length === 0 ? (
-        <div style={{ ...st.card, textAlign: 'center', padding: '60px 24px' }}>
-          <div style={{ color: colors.text.primary, marginBottom: '12px', display: 'flex', justifyContent: 'center' }}><IcoTrophy /></div>
-          <div style={{ color: colors.text.primary, fontWeight: 700, fontSize: '16px', marginBottom: '6px' }}>Aucun tournoi organisé</div>
-          <div style={{ color: colors.text.dim, fontSize: '13px', marginBottom: '18px' }}>Créez un tournoi pour générer automatiquement le planning sans conflits.</div>
-          {!readOnly && <button onClick={ouvrirCreation} className={CLASSE_BOUTON} style={st.btnSolid}>+ Créer mon premier tournoi</button>}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {tournois.map(t => {
-            const couleur = couleurStatutTournoi(colors, t.statut)
-            return (
-              <Fragment key={t.id}>
-              <div style={{ ...st.card, display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', padding: '12px 16px', borderLeft: `3px solid ${couleur}` }}>
-                <PaveDateTournoi iso={t.date} colors={colors} couleur={t.statut === 'termine' ? null : couleur} />
-                <div style={{ flex: '1 1 140px', minWidth: 0, cursor: 'pointer' }} onClick={() => chargerDetail(t)}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' }}>
-                    <EtiquetteStatut colors={colors} couleur={couleur} libelle={STATUT_LABEL[t.statut]} />
-                    {t.categorie_age && <span style={{ ...styleEtiquette(colors), fontSize: '11px' }}>{t.categorie_age}</span>}
-                  </div>
-                  <div style={{ color: colors.text.primary, fontWeight: 700, fontSize: '15px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.nom}</div>
-                  {t.lieu && <div style={{ color: colors.text.dim, fontSize: '12px', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.lieu}</div>}
-                </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexShrink: 0, marginLeft: 'auto' }}>
-                  <button onClick={() => chargerDetail(t)} style={st.btnSecondary}>Gérer</button>
-                  {!readOnly && <button onClick={() => setDuplication(d => d?.source.id === t.id ? null : { source: t, nom: `${t.nom} (copie)`, date: '', erreur: '', enCours: false })} style={st.btnSecondary}>Dupliquer</button>}
-                  {!readOnly && <button onClick={() => supprimerTournoi(t.id)} title="Supprimer ce tournoi" aria-label="Supprimer ce tournoi" style={st.iconBtn(colors.accent.red)}><IcoX /></button>}
-                </div>
+  if (vue === 'liste') {
+    // À venir et en cours d'abord (du plus proche au plus lointain), puis les passés (du plus récent
+    // au plus ancien), repliés au-delà de NB_PASSES_VISIBLES.
+    const auj = new Date().toISOString().slice(0, 10)
+    const estPasse = (t) => t.statut === 'termine' || (!!t.date && String(t.date).slice(0, 10) < auj)
+    const aVenir = tournois.filter(t => !estPasse(t)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))
+    const passes = tournois.filter(estPasse).sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+    const passesVus = passesOuverts ? passes : passes.slice(0, NB_PASSES_VISIBLES)
+    const lienDe = (t) => t.code_public ? `${window.location.origin}/tournoi/${t.code_public}` : null
+    const copierLienCarte = (t) => {
+      const lien = lienDe(t)
+      if (!lien) return
+      navigator.clipboard?.writeText(`${lien}/inscription`).then(() => {
+        setLienCarteCopie(t.id)
+        setTimeout(() => setLienCarteCopie(null), 2000)
+      }).catch(() => { /* presse-papiers refusé : rien à afficher */ })
+    }
+    const boutonRaccourci = { ...styleBoutonSecondaire(colors), minHeight: '32px', padding: '0 10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px', textDecoration: 'none' }
+    const carte = (t) => {
+      const couleur = couleurStatutTournoi(colors, t.statut)
+      const passe = estPasse(t)
+      const lien = lienDe(t)
+      const ins = inscritsParTournoi[t.id] || { validee: 0, en_attente: 0 }
+      const prevues = Number(t.nb_equipes_prevues) || 0
+      const pct = prevues ? Math.min(100, Math.round(ins.validee / prevues * 100)) : 0
+      const meta = [t.date ? new Date(`${String(t.date).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : null, t.categorie_age, FORMAT_COURT[t.format]].filter(Boolean).join(' · ')
+      return (
+        <Fragment key={t.id}>
+          <div style={{ ...st.card, padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', opacity: passe ? 0.85 : 1 }}>
+            <div style={{ height: '6px', background: couleur }} />
+            <div onClick={() => chargerDetail(t)} style={{ cursor: 'pointer', padding: '14px 16px 10px', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'flex-start' }}>
+                <div style={{ color: colors.text.primary, fontWeight: 700, fontSize: '15px', minWidth: 0, overflowWrap: 'anywhere' }}>{t.nom}</div>
+                <EtiquetteStatut colors={colors} couleur={couleur} libelle={STATUT_LABEL[t.statut] || t.statut} />
               </div>
-              {duplication?.source.id === t.id && (
-                <div style={{ ...st.card, marginTop: '-4px', display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap', padding: '12px 16px' }}>
-                  <div style={{ flex: '1 1 200px' }}>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: colors.text.dim, marginBottom: '4px' }}>Nom du nouveau tournoi</label>
-                    <input value={duplication.nom} onChange={e => setDuplication(d => ({ ...d, nom: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', background: colors.background.raised, border: `1px solid ${colors.border.default}`, borderRadius: '6px', color: colors.text.primary, padding: '8px 10px', fontSize: '13px' }} />
+              {meta && <div style={{ color: colors.text.dim, fontSize: '12px' }}>{meta}</div>}
+              {t.lieu && <div style={{ color: colors.text.dim, fontSize: '12px' }}>{t.lieu}</div>}
+              {prevues > 0 && (
+                <div style={{ marginTop: '2px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '12px', color: colors.text.secondary, marginBottom: '4px' }}>
+                    <span>Équipes inscrites</span>
+                    <strong style={{ color: colors.text.primary }}>{ins.validee} / {prevues}</strong>
                   </div>
-                  <div style={{ flex: '0 1 170px' }}>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: colors.text.dim, marginBottom: '4px' }}>Date</label>
-                    <input type="date" value={duplication.date} onChange={e => setDuplication(d => ({ ...d, date: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', background: colors.background.raised, border: `1px solid ${colors.border.default}`, borderRadius: '6px', color: colors.text.primary, padding: '8px 10px', fontSize: '13px' }} />
+                  <div role="progressbar" aria-valuemin={0} aria-valuemax={prevues} aria-valuenow={ins.validee} aria-label="Équipes inscrites" style={{ height: '6px', borderRadius: '2px', background: colors.background.sunken, overflow: 'hidden' }}>
+                    <div style={{ width: `${pct}%`, height: '100%', background: couleur }} />
                   </div>
-                  <button onClick={dupliquerTournoi} disabled={duplication.enCours} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...st.btnSecondary, opacity: duplication.enCours ? 0.6 : 1 }}>{duplication.enCours ? 'Duplication…' : 'Créer la copie'}</button>
-                  <button onClick={() => setDuplication(null)} style={st.btnSecondary}>Annuler</button>
-                  <p style={{ flexBasis: '100%', margin: 0, fontSize: '12px', color: duplication.erreur ? colors.accent.red : colors.text.dim }}>{duplication.erreur || 'Les réglages sont recopiés (format, terrains, horaires, règlement, tarifs). Les équipes, matchs et résultats ne le sont pas.'}</p>
+                  {ins.en_attente > 0 && <div style={{ fontSize: '11px', color: colors.text.dim, marginTop: '4px' }}>{ins.en_attente} en attente de validation</div>}
                 </div>
               )}
-              </Fragment>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
+            </div>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', padding: '4px 16px 14px', marginTop: 'auto' }}>
+              {lien && <a href={lien} target="_blank" rel="noopener noreferrer" style={{ ...boutonRaccourci, color: colors.text.primary }}><ExternalLink size={13} /> Page publique</a>}
+              {lien && (
+                <button onClick={() => copierLienCarte(t)} style={boutonRaccourci}>
+                  {lienCarteCopie === t.id ? <><Check size={13} /> Lien copié</> : <><Copy size={13} /> Copier le lien d'inscription</>}
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', padding: '10px 16px', borderTop: `1px solid ${colors.border.faint}` }}>
+              <button onClick={() => chargerDetail(t)} style={st.btnSecondary}>Gérer</button>
+              {!readOnly && <button onClick={() => setDuplication(d => d?.source.id === t.id ? null : { source: t, nom: `${t.nom} (copie)`, date: '', erreur: '', enCours: false })} style={st.btnSecondary}>Dupliquer</button>}
+              {!readOnly && <button onClick={() => supprimerTournoi(t.id)} title="Supprimer ce tournoi" aria-label="Supprimer ce tournoi" style={{ ...st.iconBtn(colors.accent.red), marginLeft: 'auto' }}><IcoX /></button>}
+            </div>
+          </div>
+          {duplication?.source.id === t.id && (
+            <div style={{ ...st.card, gridColumn: '1 / -1', display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap', padding: '12px 16px' }}>
+              <div style={{ flex: '1 1 200px' }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: colors.text.dim, marginBottom: '4px' }}>Nom du nouveau tournoi</label>
+                <input value={duplication.nom} onChange={e => setDuplication(d => ({ ...d, nom: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', background: colors.background.raised, border: `1px solid ${colors.border.default}`, borderRadius: '6px', color: colors.text.primary, padding: '8px 10px', fontSize: '13px' }} />
+              </div>
+              <div style={{ flex: '0 1 170px' }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: colors.text.dim, marginBottom: '4px' }}>Date</label>
+                <input type="date" value={duplication.date} onChange={e => setDuplication(d => ({ ...d, date: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', background: colors.background.raised, border: `1px solid ${colors.border.default}`, borderRadius: '6px', color: colors.text.primary, padding: '8px 10px', fontSize: '13px' }} />
+              </div>
+              <button onClick={dupliquerTournoi} disabled={duplication.enCours} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...st.btnSecondary, opacity: duplication.enCours ? 0.6 : 1 }}>{duplication.enCours ? 'Duplication…' : 'Créer la copie'}</button>
+              <button onClick={() => setDuplication(null)} style={st.btnSecondary}>Annuler</button>
+              <p style={{ flexBasis: '100%', margin: 0, fontSize: '12px', color: duplication.erreur ? colors.accent.red : colors.text.dim }}>{duplication.erreur || 'Les réglages sont recopiés (format, terrains, horaires, règlement, tarifs). Les équipes, matchs et résultats ne le sont pas.'}</p>
+            </div>
+          )}
+        </Fragment>
+      )
+    }
+    const grille = (liste) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px' }}>{liste.map(carte)}</div>
+    const sousTitre = (txt) => <p style={{ ...styleEtiquette(colors), margin: '14px 0 8px' }}>{txt}</p>
+    return (
+      <section style={{ marginBottom: '28px' }}>
+        <h3 style={{ margin: '0 0 12px', fontFamily: police.titre, textTransform: 'uppercase', fontWeight: 700, fontSize: '20px', letterSpacing: '0.01em', color: colors.text.primary }}>
+          On organise <span style={{ fontFamily: police.texte, fontWeight: 500, fontSize: '14px', color: colors.text.dim }}>· {tournois.length}</span>
+        </h3>
+        {tournois.length === 0 ? (
+          <div style={{ ...st.card, textAlign: 'center', padding: '36px 24px' }}>
+            <div style={{ color: colors.text.primary, marginBottom: '10px', display: 'flex', justifyContent: 'center' }}><IcoTrophy /></div>
+            <p style={{ color: colors.text.dim, fontSize: '13px', margin: '0 0 14px' }}>Aucun tournoi organisé pour l'instant. Crée-en un pour générer le planning sans conflits et ouvrir les inscriptions aux équipes.</p>
+            {!readOnly && <button onClick={ouvrirCreation} className={CLASSE_BOUTON} style={st.btnSolid}>Créer ton premier tournoi</button>}
+          </div>
+        ) : (
+          <>
+            {aVenir.length > 0 && <>{passes.length > 0 && sousTitre(`À venir et en cours · ${aVenir.length}`)}{grille(aVenir)}</>}
+            {passes.length > 0 && (
+              <>
+                {sousTitre(`Passés · ${passes.length}`)}
+                {grille(passesVus)}
+                {passes.length > NB_PASSES_VISIBLES && (
+                  <button onClick={() => setPassesOuverts(o => !o)} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...st.btnSecondary, marginTop: '10px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    {passesOuverts ? <>Replier <ChevronUp size={15} /></> : <>Voir les {passes.length - NB_PASSES_VISIBLES} autres <ChevronDown size={15} /></>}
+                  </button>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </section>
+    )
+  }
 
   if (vue === 'creation') {
     // V2 : formulaire en sections + résumé en direct (poules, matchs, temps
