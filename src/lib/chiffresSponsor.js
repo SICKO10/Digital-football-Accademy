@@ -79,6 +79,33 @@ export function construireCsv(lignes) {
   return '﻿' + [entetes.join(';'), ...corps].join('\r\n') + '\r\n'
 }
 
+// Audience du bandeau (affichages et clics), un mois par ligne. Même séparateur et
+// mêmes règles que l'export des achats.
+export function construireCsvAudience(audience, entreprise, club) {
+  const entetes = ['Mois', 'Club', 'Entreprise', 'Affichages', 'Clics']
+  const corps = (audience?.par_mois || []).map(m => [
+    cellule(m.mois),
+    cellule(club),
+    cellule(entreprise),
+    nombreFr(m.affichages),
+    nombreFr(m.clics),
+  ].join(';'))
+  const total = ['Total', cellule(club), cellule(entreprise), nombreFr(audience?.affichages), nombreFr(audience?.clics)].join(';')
+  const note = audience?.affichages_depuis ? `Affichages comptés depuis le ${audience.affichages_depuis}` : 'Aucun affichage compté pour le moment'
+  return '﻿' + [entetes.join(';'), ...corps, total, cellule(note)].join('\r\n') + '\r\n'
+}
+
+export function nomFichierCsvAudience(entreprise, club, debut, fin) {
+  return nomFichierCsv(entreprise, club, debut, fin).replace(/^achats_/, 'audience_')
+}
+
+// Taux de clic : « 3,2 % », ou un tiret quand rien n'a encore été compté.
+export function formatTauxClic(n) {
+  const v = Number(n)
+  if (n == null || !Number.isFinite(v)) return '-'
+  return `${v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`
+}
+
 // Nom de fichier sans caractère risqué.
 export function nomFichierCsv(entreprise, club, debut, fin) {
   const net = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30)

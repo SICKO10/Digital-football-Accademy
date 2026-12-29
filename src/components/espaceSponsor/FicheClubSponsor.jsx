@@ -5,6 +5,8 @@ import { couleurClub, formatDate, formatEuros, lienSur, STATUTS_CONTRAT } from '
 import { Logo, Pastille } from './PetitsElements'
 import OffreQr from './OffreQr'
 import Chiffres from './Chiffres'
+import EncartSponsor from './EncartSponsor'
+import HistoriqueContrat from './HistoriqueContrat'
 import { libelleAdherents } from '../../lib/chiffresSponsor'
 
 const styles = colors => ({
@@ -20,6 +22,7 @@ const ONGLETS = [
   { id: 'contreparties', label: 'Contreparties' },
   { id: 'documents', label: 'Documents' },
   { id: 'offre', label: 'Offre QR' },
+  { id: 'encart', label: 'Mon encart' },
   { id: 'chiffres', label: 'Chiffres' },
 ]
 
@@ -95,6 +98,8 @@ function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onReto
   const documents = Array.isArray(fiche.documents) ? fiche.documents : []
   const privileges = Array.isArray(fiche.privileges) ? fiche.privileges : []
   const inclus = Array.isArray(fiche.niveau_contreparties) ? fiche.niveau_contreparties : []
+  // « Mon encart » : seulement quand le club a allumé l'interrupteur et que le partenariat n'est pas clôturé.
+  const onglets = ONGLETS.filter(o => o.id !== 'encart' || (fiche.encarts_autorises && !fiche.cloture_le))
   const saisons = [{ sponsor_id: sponsorId, saison: fiche.saison }, ...autresSaisons.filter(s => s.sponsor_id !== sponsorId)]
     .sort((a, b) => String(b.saison).localeCompare(String(a.saison)))
 
@@ -110,7 +115,7 @@ function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onReto
               <p style={{ margin: '0 0 12px', color: colors.text.secondary, fontSize: '14px', lineHeight: 1.6 }}>
                 Relisez le contrat (onglet Contrat). Si tout est conforme à ce que vous avez signé, confirmez les termes : le club en sera informé. Si le club modifie le contrat plus tard, il vous sera demandé de confirmer à nouveau.
               </p>
-              <button onClick={confirmer} disabled={envoi}
+              <button onClick={confirmer} disabled={envoi || !!fiche.cloture_le}
                 style={{ background: couleur, color: colors.black, border: 'none', borderRadius: '8px', padding: '12px 20px', fontSize: '14px', fontWeight: 700, cursor: envoi ? 'default' : 'pointer', opacity: envoi ? 0.6 : 1 }}>
                 {envoi ? 'Envoi...' : 'Confirmer les termes'}
               </button>
@@ -146,6 +151,7 @@ function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onReto
         ))}
       </div>
 
+      <HistoriqueContrat sponsorId={sponsorId} rafraichir={fiche.contrat_version + (fiche.contrat_confirme_le || '')} cote="sponsor" />
       </>
     )
     if (id === 'contreparties') return (
@@ -197,6 +203,7 @@ function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onReto
       </>
     )
     if (id === 'offre') return <OffreQr key={sponsorId} sponsorId={sponsorId} />
+    if (id === 'encart') return <EncartSponsor key={`encart-${sponsorId}`} sponsorId={sponsorId} entreprise={fiche.entreprise} />
     return <Chiffres key={`chiffres-${sponsorId}`} sponsorId={sponsorId} />
   }
 
@@ -225,7 +232,16 @@ function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onReto
         </div>
       )}
 
-      {!confirme && blocTermes}
+      {fiche.cloture_le && (
+        <div style={{ ...carte, borderColor: colors.border.strong }}>
+          <h2 style={titre}>Partenariat clôturé le {formatDate(fiche.cloture_le)}</h2>
+          <p style={{ margin: 0, color: colors.text.secondary, fontSize: '14px', lineHeight: 1.6 }}>
+            Cette fiche est en lecture seule. L'offre QR et les encarts du bandeau sont coupés. Vous gardez l'accès aux termes, aux sommes versées, aux chiffres et à leur export.
+          </p>
+        </div>
+      )}
+
+      {!confirme && !fiche.cloture_le && blocTermes}
 
       {bilan && bilan.passages != null && (
         <div style={{ ...carte, borderColor: `${couleur}55`, background: `${couleur}0f` }}>
@@ -249,7 +265,7 @@ function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onReto
       {large ? (
         <>
           <div role="tablist" aria-label="Sections de la fiche" style={{ display: 'flex', gap: '4px', borderBottom: `1px solid ${colors.border.default}`, marginBottom: '16px', flexWrap: 'wrap' }}>
-            {ONGLETS.map(o => {
+            {onglets.map(o => {
               const actif = onglet === o.id
               return (
                 <button key={o.id} role="tab" aria-selected={actif} onClick={() => setOnglet(o.id)}
@@ -262,7 +278,7 @@ function FicheClubSponsor({ sponsorId, autresSaisons = [], large = false, onReto
           <div role="tabpanel">{contenuDe(onglet)}</div>
         </>
       ) : (
-        ONGLETS.map(o => {
+        onglets.map(o => {
           const ouvert = !!ouvertes[o.id]
           return (
             <div key={o.id} style={{ marginBottom: '10px' }}>

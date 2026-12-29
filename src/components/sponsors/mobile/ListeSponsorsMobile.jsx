@@ -3,6 +3,7 @@ import { useColors } from '../../../lib/theme'
 import { useSt } from '../../../lib/useStFinance'
 import { Barre } from '../../club/UiFinance'
 import AvatarSponsor from './AvatarSponsor'
+import { totalDu } from '../../../lib/encartsSponsor'
 
 const euros = (n) => `${Math.round(n).toLocaleString('fr-FR')}\u00A0€`
 const dateFr = (d) => new Date(d).toLocaleDateString('fr-FR')
@@ -53,12 +54,14 @@ export default function ListeSponsorsMobile({ sponsors, saison, getRecu, getStat
         <div style={{ ...st.card, padding: 0, overflow: 'hidden' }}>
           {affiches.map((s, i) => {
             const recu = getRecu(s)
-            const total = Number(s.montant_contrat) || 0
+            const total = totalDu(s)
             const contratASaisir = total === 0 && recu > 0
             const pct = total > 0 ? Math.min(100, (recu / total) * 100) : 0
             const rattache = etatsAcces[s.id]?.etat === 'rattache'
             const qr = remiseQr(offresQr[s.id])
-            const sous = rattache
+            const sous = s.cloture_le
+              ? 'Clôturé'
+              : rattache
               ? ['espace sponsor actif', qr].filter(Boolean).join(' · ')
               : [s.niveaux_partenariat?.nom, s.date_fin ? `fin ${dateFr(s.date_fin)}` : null].filter(Boolean).join(' · ')
             return (

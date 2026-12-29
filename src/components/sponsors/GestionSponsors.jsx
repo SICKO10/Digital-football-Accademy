@@ -15,15 +15,19 @@ import NavSponsorsOrdinateur from './ordinateur/NavSponsorsOrdinateur'
 import AccueilSponsorsOrdinateur from './ordinateur/AccueilSponsorsOrdinateur'
 import ListeSponsorsMobile from './mobile/ListeSponsorsMobile'
 import FicheSponsorMobile from './mobile/FicheSponsorMobile'
+import HistoriqueContrat from '../espaceSponsor/HistoriqueContrat'
 import ListeSponsorsOrdinateur from './ordinateur/ListeSponsorsOrdinateur'
 import ListeProspectsMobile from './mobile/ListeProspectsMobile'
 import ColonnesProspectsOrdinateur from './ordinateur/ColonnesProspectsOrdinateur'
 import { RUBRIQUES_PLUS } from './mobile/rubriquesMobile'
 import OffreQrClub from './OffreQrClub'
+import EncartsReglage from './EncartsReglage'
+import EncartsAValider from './EncartsAValider'
 import Chiffres from '../espaceSponsor/Chiffres'
 import DossierCommercialTemplate from './DossierCommercialTemplate'
 import { PERMISSION_DEFAULTS } from '../../lib/permissionsClub'
 import { retirerAncienFichier } from '../../lib/stockage'
+import { totalDu } from '../../lib/encartsSponsor'
 
 const COULEURS_NIVEAU = [
   { val: '#22c55e', label: 'Vert' },
@@ -35,7 +39,7 @@ const COULEURS_NIVEAU = [
 ]
 
 const MODES_PAIEMENT = ['Virement', 'Chèque', 'Espèces', 'Autre']
-const SAISONS = ['2026-2027', '2025-2026', '2024-2025', '2023-2024']
+const SAISONS = ['2027-2028', '2026-2027', '2025-2026', '2024-2025', '2023-2024']
 
 const ROLES_SPONSOR = [
   { val: '', label: '— Non défini —' },
@@ -91,7 +95,7 @@ const getMontantRecu = (sponsor) => {
 
 const getStatutPaiement = (sponsor) => {
   const recu = getMontantRecu(sponsor)
-  const total = Number(sponsor.montant_contrat) || 0
+  const total = totalDu(sponsor)
   if (total === 0) return { label: 'Non défini', color: '#6b7280' }
   if (recu >= total) return { label: 'Payé', color: '#22c55e' }
   if (recu > 0) return { label: 'Partiel', color: '#f59e0b' }
@@ -104,7 +108,7 @@ const getAlerts = (sponsors) => {
   const today = new Date()
   const in30days = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000)
   const in7days = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000)
-  sponsors.forEach(s => {
+  sponsors.filter(s => !s.cloture_le).forEach(s => {
     if (s.date_fin) {
       const fin = new Date(s.date_fin)
       if (fin > today && fin < in30days) alerts.push({ type: 'expiration', sponsor: s })
@@ -505,6 +509,80 @@ function ModalPaiement({ sponsor, onClose, onSave, saving }) {
   )
 }
 
+const MESSAGES_CLOTURE = {
+  ACCES_REFUSE: 'Vous n\'avez pas le droit de clôturer ce partenariat.',
+  OUTIL_FERME: 'L\'outil Finances n\'est pas inclus dans votre formule.',
+  CONFIRMATION_INVALIDE: 'Le nom tapé ne correspond pas au nom de l\'entreprise.',
+  PARTENARIAT_CLOTURE: 'Ce partenariat est déjà clôturé.',
+}
+
+// Clôture d'un partenariat : confirmation en deux temps (on retape le nom de
+// l'entreprise). Tout est fait et contrôlé en base par cloturer_partenariat.
+function ModalCloture({ sponsor, onClose, onDone }) {
+  const st = useSt()
+  const [nom, setNom] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [erreur, setErreur] = useState(null)
+  const [resultat, setResultat] = useState(null)
+
+  const cloturer = async () => {
+    setBusy(true)
+    setErreur(null)
+    const { data, error } = await supabase.rpc('cloturer_partenariat', { p_sponsor_id: sponsor.id, p_confirmation: nom })
+    setBusy(false)
+    if (error) { setErreur(MESSAGES_CLOTURE[error.message] || error.details || error.message || 'Une erreur est survenue.'); return }
+    const l = Array.isArray(data) ? data[0] : data
+    setResultat(l || {})
+    onDone(sponsor.id, l?.cloture_le || new Date().toISOString())
+  }
+
+  const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
+  return (
+    <div onClick={busy ? undefined : onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 2000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '20px' }}>
+      <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Clôturer le partenariat"
+        style={{ background: st.modalBg, border: `1px solid ${st.modalBorder}`, borderRadius: '6px', width: '100%', maxWidth: '440px', padding: '24px', margin: 'auto' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <p style={{ margin: 0, fontWeight: 800, fontSize: '16px' }}>Clôturer le partenariat avec {sponsor.entreprise}</p>
+          <button onClick={onClose} disabled={busy} aria-label="Fermer" style={{ background: 'none', border: 'none', color: st.textFaint, fontSize: '20px', cursor: 'pointer' }}>✕</button>
+        </div>
+        {resultat ? (
+          <>
+            <p style={{ margin: '0 0 8px', fontSize: '14px', lineHeight: 1.6 }}>Le partenariat est clôturé.</p>
+            <p style={{ margin: '0 0 16px', fontSize: '13px', lineHeight: 1.6, color: st.textFaint }}>
+              {pluriel(Number(resultat.offres_retirees) || 0, 'offre QR retirée', 'offres QR retirées')},{' '}
+              {pluriel(Number(resultat.encarts_archives) || 0, 'encart archivé', 'encarts archivés')},{' '}
+              {pluriel(Number(resultat.invitations_annulees) || 0, 'invitation annulée', 'invitations annulées')}.
+              La fiche reste consultable avec ses chiffres.
+            </p>
+            <button onClick={onClose} style={{ ...st.btnSolid('#60a5fa'), width: '100%' }}>Fermer</button>
+          </>
+        ) : (
+          <>
+            <div style={{ fontSize: '13px', lineHeight: 1.6, marginBottom: '14px' }}>
+              <p style={{ margin: '0 0 8px' }}>Cette action est immédiate et ne peut pas être annulée depuis l'application.</p>
+              <ul style={{ margin: '0 0 8px', paddingLeft: '18px' }}>
+                <li>L'offre QR est retirée : la caisse la refuse et la carte des adhérents ne l'affiche plus.</li>
+                <li>Les encarts du sponsor sont archivés et ce sponsor quitte le bandeau.</li>
+                <li>La fiche devient en lecture seule, chez vous comme chez le sponsor. Les termes, les sommes, les chiffres et les exports restent consultables.</li>
+              </ul>
+              <p style={{ margin: 0, color: st.textFaint }}>Différent de « Retirer l'accès » : ici le sponsor garde sa fiche en lecture, et vous gardez l'historique complet.</p>
+            </div>
+            <label style={st.label}>Pour confirmer, tapez le nom de l'entreprise : <strong>{sponsor.entreprise}</strong></label>
+            <input style={st.input} value={nom} onChange={e => setNom(e.target.value)} autoFocus autoComplete="off" />
+            {erreur && <p role="alert" style={{ margin: '10px 0 0', fontSize: '13px', color: '#ef4444' }}>{erreur}</p>}
+            <div style={{ display: 'flex', gap: '10px', marginTop: '18px' }}>
+              <button onClick={cloturer} disabled={busy || !nom.trim()} style={{ ...st.btnSolid('#ef4444'), flex: 1, opacity: (busy || !nom.trim()) ? 0.5 : 1 }}>
+                {busy ? 'Clôture...' : 'Clôturer le partenariat'}
+              </button>
+              <button onClick={onClose} disabled={busy} style={st.btnSecondary}>Annuler</button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function ModalNiveau({ niveau, suggestionsContreparties = [], onClose, onSave, saving, accentColor = '#4ade80' }) {
   const st = useSt()
   const [nom, setNom] = useState(niveau?.nom || '')
@@ -891,6 +969,7 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
   const [modalSponsor, setModalSponsor] = useState(null) // null | 'new' | sponsor
   const [modalNiveau, setModalNiveau] = useState(null) // null | 'new' | niveau
   const [modalPaiement, setModalPaiement] = useState(null) // null | sponsor
+  const [modalCloture, setModalCloture] = useState(null) // null | sponsor
   const [saving, setSaving] = useState(false)
   const [triSponsors, setTriSponsors] = useState('defaut')
   // ── CRM prospects (pipeline, indépendant de la saison) ──
@@ -1193,6 +1272,18 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
     }
   }
 
+  // Réglage des encarts : la base renvoie les nouvelles valeurs, on les reporte sur la fiche.
+  const majEncarts = (id, valeurs) => {
+    setSponsors(prev => prev.map(s => (s.id === id ? { ...s, ...valeurs } : s)))
+    chargerAccesSponsors()
+  }
+
+  const apresCloture = (id, clotureLe) => {
+    setSponsors(prev => prev.map(s => (s.id === id ? { ...s, cloture_le: clotureLe } : s)))
+    chargerAccesSponsors()
+    chargerOffresQr()
+  }
+
   // ── CRUD sponsors ──
   const sauvegarderSponsor = async (form) => {
     setSaving(true)
@@ -1245,13 +1336,48 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
     setModalSponsor(estEdition ? null : data)
   }
 
-  // Duplique un sponsor en fin de contrat vers la saison suivante — pas de
-  // signature auto (le club renégocie), juste une proposition pré-remplie
-  // pour éviter de ressaisir contact/niveau/contreparties à chaque saison.
+  // Renouvelle un partenariat vers la saison suivante.
+  // - Sponsor avec compte rattaché : reconduire_partenariat (base) : le sponsor
+  //   garde son accès, reconfirme les termes, encart et offre sont recopiés.
+  // - Sponsor sans compte : ancienne proposition pré-remplie (R13), pas de
+  //   signature auto (le club renégocie).
   const proposerRenouvellement = async (sponsor) => {
-    const idxSaison = SAISONS.indexOf(sponsor.saison)
-    const saisonSuivante = idxSaison > 0 ? SAISONS[idxSaison - 1] : SAISONS[0]
-    if (!confirm(`Créer une proposition de renouvellement de "${sponsor.entreprise}" pour la saison ${saisonSuivante} ?`)) return
+    const m = /^(\d{4})-(\d{4})$/.exec(sponsor.saison || '')
+    if (!m) { alert('La saison de cette fiche n\u2019est pas reconnue.'); return }
+    const saisonSuivante = `${+m[1] + 1}-${+m[2] + 1}`
+    const avecCompte = !!sponsor.compte_sponsor_id
+    const texte = avecCompte
+      ? `Reconduire le partenariat avec "${sponsor.entreprise}" pour la saison ${saisonSuivante} ?\n\nLe sponsor garde son accès et devra reconfirmer les termes. Son encart en ligne est repris. Son offre carte est recopiée : vous la republierez d\u2019un clic.`
+      : `Créer une proposition de renouvellement de "${sponsor.entreprise}" pour la saison ${saisonSuivante} ?`
+    if (!confirm(texte)) return
+
+    if (avecCompte) {
+      const { data, error } = await supabase.rpc('reconduire_partenariat', { p_sponsor_id: sponsor.id })
+      if (error) {
+        const msgs = {
+          PARTENARIAT_CLOTURE: 'Ce partenariat est clôturé : il ne peut pas être reconduit. Créez une nouvelle fiche et invitez le sponsor.',
+          SAISON_DEJA_PRESENTE: `Ce sponsor a déjà une fiche pour la saison ${saisonSuivante} ou une saison plus récente.`,
+          SAISON_INVALIDE: 'La saison de cette fiche n\u2019est pas reconnue.',
+          OUTIL_FERME: 'L\u2019outil Finances n\u2019est pas inclus dans votre formule.',
+          ACCES_REFUSE: 'Vous ne pouvez pas reconduire ce partenariat.',
+        }
+        alert(msgs[error.message] || ('Erreur : ' + (error.details || error.message)))
+        return
+      }
+      const r = Array.isArray(data) ? data[0] : data
+      const saison = r?.saison || saisonSuivante
+      const lignes = r?.deja_reconduit
+        ? `Ce partenariat était déjà reconduit pour la saison ${saison}.`
+        : `Partenariat reconduit pour la saison ${saison}. Le sponsor la voit dans « Mes clubs » et doit confirmer les termes.`
+      const plus = []
+      if (!r?.deja_reconduit && r?.encart_recopie) plus.push('Son encart reste en ligne.')
+      if (!r?.deja_reconduit && r?.offre_recopiee) plus.push('Son offre carte est à republier : ouvrez la fiche de la nouvelle saison.')
+      alert([lignes, ...plus].join('\n\n'))
+      if (saison === saisonActive) await loadData()
+      else setSaisonActive(saison)
+      return
+    }
+
     const { data, error } = await supabase.from('sponsors').insert({
       club_id: clubId,
       saison: saisonSuivante,
@@ -1411,10 +1537,10 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
   }
 
   const exporterRapport = () => {
-    const header = ['Entreprise', 'Niveau', 'Contrat (€)', 'Reçu (€)', 'Reste (€)', 'Statut']
+    const header = ['Entreprise', 'Niveau', 'Total dû (€)', 'Reçu (€)', 'Reste (€)', 'Statut']
     const rows = sponsors.map(s => {
       const recu = getMontantRecu(s)
-      const total = Number(s.montant_contrat) || 0
+      const total = totalDu(s)
       return [s.entreprise, s.niveaux_partenariat?.nom || '', total, recu, Math.max(0, total - recu), getStatutPaiement(s).label]
     })
     const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n')
@@ -1444,7 +1570,7 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
   if (loading) return <p style={{ color: st.textGhost, fontSize: '13px' }}>Chargement...</p>
 
   const alerts = getAlerts(sponsors)
-  const budgetTotal = sponsors.reduce((s, sp) => s + (Number(sp.montant_contrat) || 0), 0)
+  const budgetTotal = sponsors.reduce((s, sp) => s + totalDu(sp), 0)
   const encaisse = sponsors.reduce((s, sp) => s + getMontantRecu(sp), 0)
 
   return (
@@ -1461,6 +1587,8 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
           nbProspects={prospects.length} readOnly={readOnly} prospectsLectureSeule={prospectsLectureSeule}
           onAjouterSponsor={() => setModalSponsor('new')} onAjouterProspect={() => setModalProspect('new')} accentColor={accentColor} />
       )}
+
+      {(vue === 'dashboard' || (vue === 'sponsors' && !ficheId)) && !readOnly && <EncartsAValider clubId={clubId} />}
 
       {vue === 'dashboard' && isMobile && (
         <AccueilSponsorsMobile
@@ -1512,13 +1640,15 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
         }
         return <FicheSponsorMobile sponsor={fiche} recu={getMontantRecu(fiche)} readOnly={readOnly}
           onRetour={() => setFicheId(null)} onModifier={setModalSponsor} onSupprimer={supprimerSponsor}
-          onPaiement={setModalPaiement} onLien={copierLienPartenaire} onRenouveler={proposerRenouvellement}
+          onPaiement={setModalPaiement} onLien={copierLienPartenaire} onRenouveler={proposerRenouvellement} onCloturer={setModalCloture}
           onToggleContrepartie={toggleStatutContrepartie}
           onEcheance={(sp, item, val) => majContrepartieSuivi(sp, item.id, { echeance: val || null })}
           onPreuve={uploaderPreuveContrepartie}
-          blocEspaceSponsor={!readOnly && etatsAcces[fiche.id] ? <BlocEspaceSponsor sponsor={fiche} acces={etatsAcces[fiche.id]} clubNom={clubNom} onChange={chargerAccesSponsors} /> : null}
-          blocOffreQr={!readOnly && offresQr[fiche.id] ? <OffreQrClub offre={offresQr[fiche.id]} onChange={chargerOffresQr} /> : null}
-          blocChiffres={<ChiffresClub sponsorId={fiche.id} peutExporter={!readOnly} />} />
+          blocEspaceSponsor={!readOnly && !fiche.cloture_le && etatsAcces[fiche.id] ? <BlocEspaceSponsor sponsor={fiche} acces={etatsAcces[fiche.id]} clubNom={clubNom} onChange={chargerAccesSponsors} /> : null}
+          blocEncarts={etatsAcces[fiche.id] ? <EncartsReglage sponsor={fiche} acces={etatsAcces[fiche.id]} readOnly={readOnly} onChange={majEncarts} /> : null}
+          blocOffreQr={!readOnly && !fiche.cloture_le && offresQr[fiche.id] ? <OffreQrClub offre={offresQr[fiche.id]} onChange={chargerOffresQr} /> : null}
+          blocChiffres={<ChiffresClub sponsorId={fiche.id} peutExporter={!readOnly} />}
+          blocVersions={fiche.compte_sponsor_id ? <HistoriqueContrat sponsorId={fiche.id} rafraichir={`${fiche.contrat_version}${fiche.contrat_confirme_le || ''}`} cote="club" /> : null} />
       })()}
 
       {vue === 'sponsors' && !isMobile && (() => {
@@ -1533,13 +1663,15 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
                 <FicheSponsorMobile key={fiche.id} variante="panneau" sponsor={fiche} recu={getMontantRecu(fiche)} readOnly={readOnly}
                   roleLabel={fiche.role ? ROLE_LABEL(fiche.role) : null} contactRoleLabel={CONTACT_ROLE_LABEL(fiche.contact_role)}
                   onRetour={() => setFicheId(null)} onModifier={setModalSponsor} onSupprimer={supprimerSponsor}
-                  onPaiement={setModalPaiement} onLien={copierLienPartenaire} onRenouveler={proposerRenouvellement}
+                  onPaiement={setModalPaiement} onLien={copierLienPartenaire} onRenouveler={proposerRenouvellement} onCloturer={setModalCloture}
                   onToggleContrepartie={toggleStatutContrepartie}
                   onEcheance={(sp, item, val) => majContrepartieSuivi(sp, item.id, { echeance: val || null })}
                   onPreuve={uploaderPreuveContrepartie}
-                  blocEspaceSponsor={!readOnly && etatsAcces[fiche.id] ? <BlocEspaceSponsor sponsor={fiche} acces={etatsAcces[fiche.id]} clubNom={clubNom} onChange={chargerAccesSponsors} /> : null}
-                  blocOffreQr={!readOnly && offresQr[fiche.id] ? <OffreQrClub offre={offresQr[fiche.id]} onChange={chargerOffresQr} /> : null}
-                  blocChiffres={<ChiffresClub sponsorId={fiche.id} peutExporter={!readOnly} />} />
+                  blocEspaceSponsor={!readOnly && !fiche.cloture_le && etatsAcces[fiche.id] ? <BlocEspaceSponsor sponsor={fiche} acces={etatsAcces[fiche.id]} clubNom={clubNom} onChange={chargerAccesSponsors} /> : null}
+                  blocEncarts={etatsAcces[fiche.id] ? <EncartsReglage sponsor={fiche} acces={etatsAcces[fiche.id]} readOnly={readOnly} onChange={majEncarts} /> : null}
+          blocOffreQr={!readOnly && !fiche.cloture_le && offresQr[fiche.id] ? <OffreQrClub offre={offresQr[fiche.id]} onChange={chargerOffresQr} /> : null}
+                  blocChiffres={<ChiffresClub sponsorId={fiche.id} peutExporter={!readOnly} />}
+          blocVersions={fiche.compte_sponsor_id ? <HistoriqueContrat sponsorId={fiche.id} rafraichir={`${fiche.contrat_version}${fiche.contrat_confirme_le || ''}`} cote="club" /> : null} />
               </div>
             )}
           </div>
@@ -1652,7 +1784,7 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '12px' }}>
               {niveaux.map(n => {
                 const sponsorsNiveau = sponsors.filter(s => s.niveau_id === n.id)
-                const montant = sponsorsNiveau.reduce((s, sp) => s + (Number(sp.montant_contrat) || 0), 0)
+                const montant = sponsorsNiveau.reduce((s, sp) => s + totalDu(sp), 0)
                 return (
                   <NiveauCard key={n.id} niveau={n} nbSponsors={sponsorsNiveau.length} montantTotal={montant}
                     onEdit={setModalNiveau} onDelete={supprimerNiveau} readOnly={readOnly} />
@@ -1706,6 +1838,9 @@ export default function GestionSponsors({ clubId, saison, readOnly = false, acce
           saving={saving}
           accentColor={accentColor}
         />
+      )}
+      {modalCloture && (
+        <ModalCloture sponsor={modalCloture} onClose={() => setModalCloture(null)} onDone={apresCloture} />
       )}
       {modalPaiement && (
         <ModalPaiement

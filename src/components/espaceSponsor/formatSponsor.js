@@ -27,6 +27,7 @@ export function lienSur(url) {
 export const STATUTS_CONTRAT = {
   actif: { label: 'Actif', couleur: colors.accent.green },
   a_renouveler: { label: 'À renouveler', couleur: colors.accent.amber },
+  cloture: { label: 'Clôturé', couleur: '#64748b' },
   termine: { label: 'Terminé', couleur: '#64748b' },
 }
 

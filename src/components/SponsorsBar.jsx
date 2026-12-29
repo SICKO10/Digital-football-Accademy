@@ -21,6 +21,27 @@ import { useIsMobileOrTablet } from '../hooks/useIsMobileOrTablet'
 // de marque du bandeau partenaire, pas celle du club/dashboard courant.
 // sobre (optionnel) : bandeau blanc à bordure fine, sans halo ni animation
 // (accueil éducateur) ; sans l'option, rendu d'origine.
+// Affichages (R8) : au plus un par fiche et par jour dans ce navigateur. Le
+// plafond réel est côté base (compter_affichages) ; ici on évite seulement
+// d'appeler à chaque page. Échec silencieux : le bandeau ne doit jamais casser.
+function compterAffichages(clubId, liste) {
+  if (!liste.length) return
+  try {
+    const jour = new Date().toISOString().slice(0, 10)
+    const cle = `df_affichages_${clubId}`
+    let vus = {}
+    try { vus = JSON.parse(localStorage.getItem(cle) || '{}') } catch { vus = {} }
+    if (vus.jour !== jour) vus = { jour, ids: [] }
+    const nouveaux = liste.map(s => s.id).filter(id => !vus.ids.includes(id))
+    if (!nouveaux.length) return
+    supabase.rpc('compter_affichages', { p_club_id: clubId, p_saison: saisonActuelle(), p_sponsor_ids: nouveaux })
+      .then(({ error }) => {
+        if (error) return
+        try { localStorage.setItem(cle, JSON.stringify({ jour, ids: [...vus.ids, ...nouveaux] })) } catch { /* stockage indisponible */ }
+      })
+  } catch { /* rien */ }
+}
+
 export default function SponsorsBar({ clubId, sidebarWidth = 0, sobre = false, decalageBas = 0 }) {
   const colors = useColors()
   const isMobile = useWindowWidth() < 640
@@ -41,7 +62,11 @@ export default function SponsorsBar({ clubId, sidebarWidth = 0, sobre = false, d
     // Même filtre et même tri qu'avant (club, saison courante, affichés en
     // bandeau, ordre_bandeau croissant), appliqués côté serveur.
     supabase.rpc('sponsors_bandeau', { p_club_id: clubId, p_saison: saisonActuelle() })
-      .then(({ data }) => { setSponsors(data || []); setCurrent(0) })
+      .then(({ data }) => {
+        const liste = data || []
+        setSponsors(liste); setCurrent(0)
+        compterAffichages(clubId, liste)
+      })
   }, [clubId])
 
   // Rotation automatique si plusieurs sponsors
@@ -203,6 +228,14 @@ function SponsorInner({ sponsor, colors, isMobile, sobre }) {
           textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }}>
           {sponsor.entreprise}
+        </span>
+      )}
+      {sponsor.accroche && (
+        <span style={{
+          color: colors.text.secondary, fontSize: isMobile ? 11 : 13, fontWeight: 500, minWidth: 0,
+          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: isMobile ? 150 : 320,
+        }}>
+          {sponsor.accroche}
         </span>
       )}
     </div>

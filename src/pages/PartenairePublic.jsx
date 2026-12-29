@@ -17,6 +17,7 @@ export default function PartenairePublic() {
   const [sponsor, setSponsor] = useState(undefined) // undefined = chargement, null = introuvable
   const [club, setClub] = useState(null)
   const [demandeEnvoyee, setDemandeEnvoyee] = useState(false)
+  const [renouvellementRefuse, setRenouvellementRefuse] = useState(false) // partenariat clôturé : la base refuse la demande
 
   useEffect(() => {
     (async () => {
@@ -30,7 +31,8 @@ export default function PartenairePublic() {
   }, [token])
 
   const demanderRenouvellement = async () => {
-    await supabase.rpc('demander_renouvellement_sponsor', { p_token: token })
+    const { error } = await supabase.rpc('demander_renouvellement_sponsor', { p_token: token })
+    if (error) { setRenouvellementRefuse(true); return }
     setDemandeEnvoyee(true)
   }
 
@@ -90,6 +92,8 @@ export default function PartenairePublic() {
             <div style={{ marginTop: '16px' }}>
               {demandeEnvoyee ? (
                 <p style={{ color: colors.accent.green, fontSize: '13px', fontWeight: 700, margin: 0 }}>✅ Demande de renouvellement envoyée au club</p>
+              ) : renouvellementRefuse ? (
+                <p style={{ color: colors.text.faint, fontSize: '13px', margin: 0 }}>Ce partenariat est clôturé : la demande de renouvellement n'est plus possible depuis ce lien. Contactez directement le club.</p>
               ) : (
                 <button onClick={demanderRenouvellement} style={{ background: accent, color: colors.black, border: 'none', borderRadius: '10px', padding: '10px 20px', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}>
                   ↻ Je souhaite renouveler ce partenariat

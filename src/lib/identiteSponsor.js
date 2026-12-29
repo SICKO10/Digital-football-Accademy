@@ -36,7 +36,7 @@ export function verifierFichierLogo(fichier) {
   return null
 }
 
-function chargerImage(fichier) {
+export function chargerImage(fichier) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(fichier)
     const img = new Image()

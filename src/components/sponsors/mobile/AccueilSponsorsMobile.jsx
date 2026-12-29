@@ -7,6 +7,7 @@ import { Barre } from '../../club/UiFinance'
 import { styleChiffreHeros } from '../../../lib/identite'
 import { ChevronRight } from 'lucide-react'
 import { texteAlerte } from '../texteAlerte'
+import { totalDu } from '../../../lib/encartsSponsor'
 
 const euros = (n) => `${Math.round(n).toLocaleString('fr-FR')}\u00A0€`
 const jourMois = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
@@ -49,7 +50,7 @@ export default function AccueilSponsorsMobile({
   // « À faire » : 3 lignes maximum, dans cet ordre de priorité.
   const aFaire = []
   const aEncaisser = [...sponsors]
-    .map(s => ({ s, reste: (Number(s.montant_contrat) || 0) - getRecu(s) }))
+    .map(s => ({ s, reste: totalDu(s) - getRecu(s) }))
     .filter(x => x.reste > 0)
     .sort((a, b) => b.reste - a.reste)[0]
   if (aEncaisser) {

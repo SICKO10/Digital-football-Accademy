@@ -8,6 +8,7 @@ import { styleChiffreHeros, styleBoutonSecondaire, CLASSE_BOUTON_SECONDAIRE } fr
 import { ChevronRight } from 'lucide-react'
 import AvatarSponsor from '../mobile/AvatarSponsor'
 import { texteAlerte } from '../texteAlerte'
+import { totalDu } from '../../../lib/encartsSponsor'
 
 const euros = (n) => `${Math.round(n).toLocaleString('fr-FR')}\u00A0€`
 const dateFr = (d) => new Date(d).toLocaleDateString('fr-FR')
@@ -53,7 +54,7 @@ export default function AccueilSponsorsOrdinateur({
   // « À faire » : alertes, puis plus gros paiement restant, relance de prospect, clics.
   const aFaire = alertes.map((a, i) => ({ cle: `a${i}`, texte: texteAlerte(a), action: () => onOuvrirSponsor(a.sponsor) }))
   const aEncaisser = [...sponsors]
-    .map(s => ({ s, reste: (Number(s.montant_contrat) || 0) - getRecu(s) }))
+    .map(s => ({ s, reste: totalDu(s) - getRecu(s) }))
     .filter(x => x.reste > 0)
     .sort((a, b) => b.reste - a.reste)[0]
   if (aEncaisser) {
@@ -107,7 +108,7 @@ export default function AccueilSponsorsOrdinateur({
               </div>
               {sponsors.map(s => {
                 const recu = getRecu(s)
-                const total = Number(s.montant_contrat) || 0
+                const total = totalDu(s)
                 const part = total > 0 ? Math.min(100, (recu / total) * 100) : 0
                 const statut = recu >= total && total > 0 ? colors.accent.success : colors.accent.amber
                 return (
@@ -155,7 +156,7 @@ export default function AccueilSponsorsOrdinateur({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {niveaux.map(n => {
                 const liste = sponsors.filter(s => s.niveau_id === n.id)
-                const montant = liste.reduce((t, sp) => t + (Number(sp.montant_contrat) || 0), 0)
+                const montant = liste.reduce((t, sp) => t + totalDu(sp), 0)
                 const recu = liste.reduce((t, sp) => t + getRecu(sp), 0)
                 return (
                   <div key={n.id}>

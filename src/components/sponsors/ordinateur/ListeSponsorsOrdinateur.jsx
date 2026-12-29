@@ -3,6 +3,7 @@ import { useColors } from '../../../lib/theme'
 import { useSt } from '../../../lib/useStFinance'
 import { Barre } from '../../club/UiFinance'
 import AvatarSponsor from '../mobile/AvatarSponsor'
+import { totalDu } from '../../../lib/encartsSponsor'
 
 const euros = (n) => `${Math.round(n).toLocaleString('fr-FR')}\u00A0€`
 const dateFr = (d) => new Date(d).toLocaleDateString('fr-FR')
@@ -24,7 +25,7 @@ export default function ListeSponsorsOrdinateur({ sponsors, saison, getRecu, get
   const affiches = tri === 'date_fin'
     ? [...filtres].sort((a, b) => (!a.date_fin ? 1 : !b.date_fin ? -1 : new Date(a.date_fin) - new Date(b.date_fin)))
     : tri === 'montant'
-      ? [...filtres].sort((a, b) => (Number(b.montant_contrat) || 0) - (Number(a.montant_contrat) || 0))
+      ? [...filtres].sort((a, b) => totalDu(b) - totalDu(a))
       : filtres
   const pastilles = [['tous', 'Tous'], ['encaisser', 'À encaisser'], ['payes', 'Payés']]
 
@@ -68,7 +69,7 @@ export default function ListeSponsorsOrdinateur({ sponsors, saison, getRecu, get
           </div>
           {affiches.map(s => {
             const recu = getRecu(s)
-            const total = Number(s.montant_contrat) || 0
+            const total = totalDu(s)
             const part = total > 0 ? Math.min(100, (recu / total) * 100) : 0
             const actif = s.id === ficheId
             return (
@@ -77,6 +78,7 @@ export default function ListeSponsorsOrdinateur({ sponsors, saison, getRecu, get
                 <span style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                   <AvatarSponsor sponsor={s} taille={34} />
                   <span style={{ fontSize: '14px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.entreprise}</span>
+                  {s.cloture_le && <span style={{ flexShrink: 0, fontSize: '11px', fontWeight: 700, color: colors.text.secondary, border: `1px solid ${colors.border.strong}`, borderRadius: '10px', padding: '1px 8px' }}>Clôturé</span>}
                 </span>
                 {!etroit && <span style={{ fontSize: '13px', color: colors.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.niveaux_partenariat?.nom || '—'}</span>}
                 <span>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../supabase'
 import { useColors } from '../../lib/theme'
 import { messageErreurSponsor } from '../../lib/secteursSponsor'
-import { PERIODES_COMPARAISON, formatRatio } from '../../lib/chiffresSponsor'
+import { PERIODES_COMPARAISON, formatRatio, formatTauxClic } from '../../lib/chiffresSponsor'
 import { formatEuros, couleurClub } from './formatSponsor'
 import { Logo } from './PetitsElements'
 import { SelecteurPeriode } from './Chiffres'
@@ -17,6 +17,7 @@ function ComparaisonClubs({ onOuvrir }) {
   const [requete, setRequete] = useState({ periode: 'saison', debut: null, fin: null })
   const [erreurLocale, setErreurLocale] = useState('')
   const [lignes, setLignes] = useState(null)
+  const [audiences, setAudiences] = useState({})
   const [etat, setEtat] = useState('chargement')
   const [erreur, setErreur] = useState('')
   const [essai, setEssai] = useState(0)
@@ -28,6 +29,13 @@ function ComparaisonClubs({ onOuvrir }) {
       if (!actif) return
       if (error) { setErreur(messageErreurSponsor(error)); setEtat('erreur'); return }
       setLignes(data || []); setEtat('ok')
+      // Audience de chaque club, mêmes dates que la ligne (un plus : un échec se tait).
+      const params = { p_periode: requete.periode, p_debut: requete.debut, p_fin: requete.fin }
+      const rep = await Promise.all((data || []).map(l => supabase.rpc('stats_audience_partenariat', { p_sponsor_id: l.sponsor_id, ...params })))
+      if (!actif) return
+      const index = {}
+      ;(data || []).forEach((l, i) => { const a = rep[i]?.data?.[0]; if (!rep[i]?.error && a) index[l.sponsor_id] = a })
+      setAudiences(index)
     })()
     return () => { actif = false }
   }, [requete, essai])
@@ -85,6 +93,9 @@ function ComparaisonClubs({ onOuvrir }) {
                   <span>{l.passages} achat{l.passages > 1 ? 's' : ''}</span>
                   <span>Panier moyen : {l.panier_moyen == null ? '-' : formatEuros(l.panier_moyen)}</span>
                   <span>Remises : {formatEuros(l.remises)}</span>
+                  {audiences[l.sponsor_id] && (
+                    <span>Bandeau : {audiences[l.sponsor_id].affichages} affichage{audiences[l.sponsor_id].affichages > 1 ? 's' : ''}, {audiences[l.sponsor_id].clics} clic{audiences[l.sponsor_id].clics > 1 ? 's' : ''} ({formatTauxClic(audiences[l.sponsor_id].taux_clic)})</span>
+                  )}
                   {l.roi != null && <span>Chaque euro du contrat a rapporté {formatRatio(l.roi)}&nbsp;€ de ventes</span>}
                 </div>
               </button>
