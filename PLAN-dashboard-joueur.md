@@ -22,7 +22,7 @@ Statut : PLAN ÉCRIT et décisions de Kevin reçues (2026-12-29). Rien n'est mod
 8. **`CarteAvantage` vouvoie** (« Vos avantages », « Montez la luminosité », « Votre carte ») alors que ta règle est le tutoiement. Ce composant est aussi utilisé dans le dashboard éducateur : à traiter au lot 3, avec un contrôle chez l'éducateur.
 
 ## Lot 1 : cadre commun (toutes les pages)
-Statut : FAIT côté code (2026-12-29, Sonnet 5.5), pas commité. Contrôle visuel de Kevin en attente. Journal en bas du plan.
+Statut : FAIT, commité (b89340c, pas poussé), validé par Kevin (« ok lot 1 »). Journal en bas du plan.
 Modèle conseillé : Sonnet 5.5, effort medium. Le plus gros lot, à faire en 2 sessions si la barre « 5h » dépasse 30 %.
 - **Largeur unique** : aujourd'hui 980 px presque partout, mais 960 (Préparation physique, Recruteurs), 820 (Certification), 1100 (Clubs), et AUCUNE limite sur Mon équipe, Compétition, Entraînement, Préparation tactique, Mes statistiques, Équipement, Actualités. Je pose un seul conteneur (`max 1200 px`, centré) autour de toutes les pages dans `<main>`, et les onglets de rubrique (lignes 3930 à 3945) prennent la même largeur. Les enveloppes propres à chaque page sont retirées.
 - **En-tête compact** : `EnTetePage` garde ses propriétés (kicker, titre, sousTitre, accentMot, droite, style) mais passe en mode compact par défaut : sur-titre petit, titre environ 32 px, une ligne de description, plus de grand cadre ni de fond dégradé. Les 13 appels sont automatiquement mis à jour. L'option « accentMot » (dernier mot en couleur) est gardée.
@@ -112,5 +112,5 @@ Pour chaque lot : `/clear`, `/model sonnet` (`/model opus` pour le lot 6), `/eff
   - **Pas testé** : aucun écran réel (pas de navigateur) : largeur et marges sur toutes les pages, bandeau partenaire avec 0, 1 et plusieurs sponsors (place réservée, bouton d'aide remonté, pause au survol, ligne de progression), clair et sombre, téléphone 375 px.
 
 ## Reste à finir
-- Lot 1 : contrôle visuel de Kevin, puis « ok » et commit sur son accord. Lots 2 à 6 : à faire.
+- Lot 1 : validé et commité (b89340c). Push = production, seulement sur le « push » de Kevin. Lots 2 à 6 : à faire, prochain = lot 2 (Accueil).
 - (ancien) Tout. Réponses de Kevin reçues le 2026-12-29 (voir « Décisions »), sauf confirmation du point 5. Attente de son « ok lot 1 ».
