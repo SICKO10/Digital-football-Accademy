@@ -38,7 +38,7 @@ const STAGE_VIDE = { nom: '', description: '', date_debut: '', date_fin: '', lie
 
 const lienPublicComplet = (stage) => `${window.location.origin}/stage/${stage.lien_public}`
 
-export default function StagesModule({ clubId, accentColor }) {
+export default function StagesModule({ clubId, accentColor, sousBandeau }) {
   const colors = useColors()
   const accent = accentColor || colors.accent.brand
   const [stages, setStages] = useState([])
@@ -115,6 +115,7 @@ export default function StagesModule({ clubId, accentColor }) {
   return (
     <div>
       <BandeauStages accent={accent} onCreer={() => setVue('creation')} lienPublic={stagePublic ? `/stage/${stagePublic.lien_public}?retour=club` : null} />
+      {sousBandeau}
 
       {erreur && <p style={st.erreur}>{erreur}</p>}
 

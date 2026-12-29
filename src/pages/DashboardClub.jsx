@@ -30,6 +30,7 @@ import { t, LANGS, localeOf } from '../lib/translations'
 import { STRIPE_LINKS_CLUB, PALIERS_QUOTA_EQUIPES, CONTACT_EMAIL, stripeUrl } from '../lib/stripeLinks'
 import OnboardingGuide from '../components/OnboardingGuide'
 import ListeCategories from '../components/categories/ListeCategories'
+import ListeEquipesClub from '../components/categories/ListeEquipesClub'
 import CreerCategorie from '../components/categories/CreerCategorie'
 import GrilleConvocations from '../components/categories/GrilleConvocations'
 import ChangerModeCategorie from '../components/categories/ChangerModeCategorie'
@@ -54,7 +55,7 @@ import FloatingHelper from '../components/FloatingHelper'
 import ParrainageWidget from '../components/ParrainageWidget'
 import { libelleStatutGroq } from '../lib/groqQueue'
 import { colors, alpha, police, forme } from '../tokens'
-import { TitreEcran, BanniereRubrique, Etiquette, CarteChiffre, PastilleResultat, Jauge, Icone, EtiquetteStatut } from '../components/identite'
+import { TitreEcran, BanniereEcran, Etiquette, CarteChiffre, PastilleResultat, Jauge, Icone, EtiquetteStatut } from '../components/identite'
 import { Plus, TriangleAlert, LayoutGrid, List, X, Star, ClipboardList, ChartColumn, Pencil, Check, CircleCheck, Lock, Ellipsis, Minus, Trash2, Package, ChevronRight, GraduationCap, Shirt, Eye, Trophy } from 'lucide-react'
 import { GroupeChoix, Etoiles } from '../components/club/UiFinance'
 import { Message, Pastille } from '../components/categories/UiCategories'
@@ -88,11 +89,14 @@ import Configuration from '../components/monclub/Configuration'
 import BandeauPlaces from '../components/monclub/BandeauPlaces'
 import { precharger, memoriserVue } from '../lib/prechargement'
 import SousOngletsGroupe from '../components/club/SousOngletsGroupe'
+import EcussonClub from '../components/EcussonClub'
 import BibliothequeClub from '../components/bibliotheque-club/BibliothequeClub'
 import { aJoue } from '../lib/participation'
 import { GROUPES_CLUB, sousOngletsAccessibles, entreeDeLOnglet, etapeMonClubDeLOnglet, monClubVisible, etapesMonClubVisibles, configurationVisible, etapesConfigurationVisibles, etapeConfigurationDeLOnglet } from '../lib/menuClubGroupes'
 
 // Photo d'en-tête par onglet (public/images/bannieres-club/<nom>.jpg). Les onglets absents n'en ont pas.
+// Photos qui portent déjà leur grand titre au centre : affichées seules, sans titre par-dessus.
+const PHOTO_SEULE = ['configuration', 'profil']
 const BANNIERE_PAR_ONGLET = {
   classements: 'stats-equipe', bibliotheque: 'bibliotheque', deplacements: 'deplacements', discipline: 'discipline',
   educateurs: 'educateurs', projet_sportif: 'projet-sportif', budget: 'finance', sponsors: 'finance',
@@ -1373,7 +1377,7 @@ export default function DashboardClub() {
     // dépasse vite le plafond silencieux de 1000 lignes de PostgREST.
     const [{ data: matchs }, { data: joueurs }] = await Promise.all([
       fetchToutesLignes(() => supabase.from('matchs_equipe').select('*').in('educateur_id', educateurIds).order('date', { ascending: false }).order('id')),
-      fetchToutesLignes(() => supabase.from('equipe_joueurs').select('id, prenom, nom, poste, educateur_id, club_categorie_id, joueur_id, created_at').in('educateur_id', educateurIds).order('created_at', { ascending: false }).order('id')),
+      fetchToutesLignes(() => supabase.from('equipe_joueurs').select('id, prenom, nom, poste, categorie, educateur_id, club_categorie_id, joueur_id, created_at').in('educateur_id', educateurIds).order('created_at', { ascending: false }).order('id')),
     ])
     setMatchsClub(matchs || [])
     setJoueursClub(joueurs || [])
@@ -3426,6 +3430,10 @@ export default function DashboardClub() {
   const TOUTES_ENTREES = [...NAV_GENERAL, ...NAV_SPORTIF, ...NAV_ADMINISTRATIF]
   const TITRES_SECTION = Object.fromEntries(TOUTES_ENTREES.flatMap(item => [item.id, ...(item.subKeys || [])].map(id => [id, item.label])))
   const entreeActive = TOUTES_ENTREES.find(item => item.subKeys?.includes(activeTab))
+  // Sous-onglets d'une entrée regroupée : sous la photo, ou sous le bandeau propre à Stages.
+  const ongletsGroupe = entreeActive
+    ? <SousOngletsGroupe items={entreeActive.subKeys.map(id => ({ id, label: LIBELLES_SOUS_ONGLETS[id] }))} actif={activeTab} onChoisir={setActiveTab} />
+    : null
   // Le tutoriel suit l'écran affiché : chaque étape de Mon club a le sien (Staff et Organigramme gardent les leurs).
   const etapesMonClub = etapesMonClubVisibles(droitsMonClub)
   const etapeAffichee = etapesMonClub.includes(monClubEtape) ? monClubEtape : etapesMonClub[0]
@@ -4100,7 +4108,20 @@ export default function DashboardClub() {
           </div>
 
           <div style={st.content}>
-        {BANNIERE_PAR_ONGLET[activeTab] && <BanniereRubrique cle={BANNIERE_PAR_ONGLET[activeTab]} />}
+        {PHOTO_SEULE.includes(activeTab) && (
+          <div style={{ marginBottom: '18px', borderRadius: '12px', overflow: 'hidden', height: 'clamp(130px, 24vw, 300px)', background: '#0d0f12' }}>
+            <img src={`/images/bannieres-club/${BANNIERE_PAR_ONGLET[activeTab]}.jpg`} alt={TITRES_SECTION[activeTab] || ''} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          </div>
+        )}
+        {BANNIERE_PAR_ONGLET[activeTab] && !PHOTO_SEULE.includes(activeTab) && (
+          <BanniereEcran
+            titre={TITRES_SECTION[activeTab]}
+            sousTitre={club?.club || undefined}
+            ecusson={<EcussonClub nom={club?.club} logo={club?.avatar_url || null} taille={isMobile ? 56 : 76} />}
+            couleur={couleurPrincipale}
+            photoUrl={`/images/bannieres-club/${BANNIERE_PAR_ONGLET[activeTab]}.jpg`}
+          />
+        )}
 
         {/* ── ACCUEIL ── */}
         {activeTab === 'accueil' && bandeauPlaces}
@@ -4130,33 +4151,10 @@ export default function DashboardClub() {
           <ClotureSaisonClub clubId={clubId} userId={monUserId} categories={categories} />
         )}
 
-        {entreeActive && (
-          <SousOngletsGroupe items={entreeActive.subKeys.map(id => ({ id, label: LIBELLES_SOUS_ONGLETS[id] }))} actif={activeTab} onChoisir={setActiveTab} />
-        )}
+        {entreeActive && activeTab !== 'stages' && ongletsGroupe}
 
         {/* ── CATÉGORIES ── */}
         {activeTab === 'categories' && canViewSection('sportif') && (() => {
-          // V2 : en-tête avec chiffres globaux, une carte par catégorie, une
-          // ligne par équipe (éducateur en photo, nombre de joueurs, bilan V/N/D).
-          // Rattachement joueurs/matchs : club_categorie_id en priorité, repli sur
-          // l'éducateur seulement s'il n'encadre qu'une équipe (même règle que
-          // catLabel à l'accueil).
-          const equipeDe = (ligne) => {
-            if (ligne.club_categorie_id) return ligne.club_categorie_id
-            const candidats = categories.filter(c => c.educateur_id === ligne.educateur_id)
-            return candidats.length === 1 ? candidats[0].id : null
-          }
-          const statsEquipe = {}
-          categories.forEach(c => { statsEquipe[c.id] = { joueurs: 0, v: 0, n: 0, d: 0 } })
-          joueursClub.forEach(j => { const id = equipeDe(j); if (statsEquipe[id]) statsEquipe[id].joueurs++ })
-          matchsClub.forEach(m => {
-            const id = equipeDe(m)
-            if (!statsEquipe[id] || m.score_nous === '' || m.score_nous == null || m.score_eux === '' || m.score_eux == null) return
-            const res = resultatMatch(m)
-            if (res === 'V') statsEquipe[id].v++; else if (res === 'D') statsEquipe[id].d++; else statsEquipe[id].n++
-          })
-          const photoEducateur = (id) => educateursAcceptes.find(e => e.educateur_id === id)?.educateur
-          const nbSansEducateur = categories.filter(c => !c.educateur_id).length
           if (vueCategories === 'liste') {
             return <ListeCategories clubId={clubId} equipes={categories} peutCreer={clubId === monUserId} accentColor={couleurPrincipale}
               onCreer={() => setVueCategories('creer')} onConvocations={(c) => { setCategorieGrille(c); setVueCategories('grille') }}
@@ -4177,51 +4175,20 @@ export default function DashboardClub() {
               onTermine={async () => { await chargerCategories(clubId); setVueCategories('liste') }}
               onRetour={() => setVueCategories('liste')} onRetourEquipes={() => setVueCategories('equipes')} />
           }
+          const versFormulaire = (champs) => { setNewCategorie(champs); setShowAddCategorie(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }
           return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            <TitreEcran
-              titre="Catégories & Équipes"
-              sousTitre={<>
-                {categories.length} équipe{categories.length > 1 ? 's' : ''} · {educateursAcceptes.length} éducateur{educateursAcceptes.length > 1 ? 's' : ''} · {joueursClub.length} joueur{joueursClub.length > 1 ? 's' : ''}
-                {nbSansEducateur > 0 && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', marginLeft: '8px', verticalAlign: 'bottom' }}>
-                    <span style={{ color: colors.accent.orange, display: 'inline-flex' }}><Icone icone={TriangleAlert} taille={16} /></span>
-                    {nbSansEducateur} sans éducateur
-                  </span>
-                )}
-              </>}
-              style={{ marginBottom: 0 }}
-              actions={<>
-                <BoutonHistoriqueSaison onClick={() => setHistoriqueSaison({ vue: 'equipe' })} />
-                {canEditSection('sportif') && (
-                  <button className={CLASSE_BOUTON} onClick={() => { setNewCategorie({ nom: 'U13', equipe: 'A', educateur_id: '' }); setShowAddCategorie(true) }}
-                    style={styleBoutonPrincipal(colors)}>
-                    <Icone icone={Plus} />{t('club_ajouter_categorie', lang)}
-                  </button>
-                )}
-              </>}
-            />
-
-            {canEditSection('sportif') && (
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px' }}>
-                <div style={styleCarte(colors)}>
-                  <Etiquette as="p">Les équipes</Etiquette>
-                  <p style={{ margin: '8px 0 0', fontSize: '14px', color: colors.text.secondary, lineHeight: 1.5 }}>
-                    C'est ce que vous voyez ci-dessous : chaque équipe (U13 A, U13 B…) avec son éducateur et ses joueurs. Ajoutez une équipe avec le bouton en haut.
-                  </p>
-                </div>
-                <div style={styleCarteLiseree(colors)}>
-                  <Etiquette as="p">L'organisation des catégories</Etiquette>
-                  <p style={{ margin: '8px 0 0', fontSize: '14px', color: colors.text.secondary, lineHeight: 1.5 }}>
-                    Quand une catégorie a plusieurs équipes, choisissez si chaque équipe garde sa propre liste de joueurs, ou si toutes partagent une seule liste (effectif commun).
-                  </p>
-                  <button className={CLASSE_BOUTON_SECONDAIRE} onClick={() => setVueCategories('liste')} style={{ ...styleBoutonSecondaire(colors), marginTop: '12px' }}>
-                    Choisir l'organisation des catégories
-                  </button>
-                </div>
-              </div>
-            )}
-
+          <ListeEquipesClub
+            clubId={clubId} categories={categories} educateursAcceptes={educateursAcceptes} joueursClub={joueursClub} matchsClub={matchsClub}
+            peutEditer={canEditSection('sportif')} peutOrganiser={clubId === monUserId && canEditSection('sportif')} isMobile={isMobile}
+            couleurEquipe={getCategoryColor} Photo={PhotoPersonne}
+            onAjouterCategorie={() => versFormulaire({ nom: 'U13', equipe: 'A', educateur_id: '' })}
+            onAjouterEquipe={(nom, equipe) => versFormulaire({ nom, equipe, educateur_id: '' })}
+            onOuvrirEffectif={(id) => { setEffectifModal(id); chargerClassements() }}
+            onSupprimer={supprimerCategorie}
+            onChange={async () => { await chargerCategories(clubId); setStatsParCategorie({}) }}
+            onOrganisation={(groupe) => { if (groupe) { setCategorieMode(groupe); setVueCategories('mode') } else setVueCategories('liste') }}
+            onConvocations={(groupe) => { setCategorieGrille(groupe); setVueCategories('grille') }}
+            onHistorique={() => setHistoriqueSaison({ vue: 'equipe' })}>
             {showAddCategorie && (
               <div style={styleCarte(colors)}>
                 <Etiquette as="p" style={{ marginBottom: '12px' }}>Nouvelle équipe</Etiquette>
@@ -4260,73 +4227,7 @@ export default function DashboardClub() {
               </div>
             )}
 
-            {categories.length === 0 ? (
-              <div style={{ ...styleCarte(colors), textAlign: 'center', padding: '3rem 1.5rem' }}>
-                <p style={{ margin: 0, color: colors.text.secondary, fontWeight: 600 }}>{t('club_aucune_categorie', lang)}</p>
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(340px, 1fr))', gap: '14px', alignItems: 'start' }}>
-                {CATEGORIES_STANDARD.map(nom => {
-                  const cats = categories.filter(c => c.nom === nom).sort((a, b) => (a.equipe || '').localeCompare(b.equipe || ''))
-                  if (!cats.length) return null
-                  const color = getCategoryColor(nom)
-                  const prochaineEquipe = EQUIPES.find(e => !cats.some(c => c.equipe === e))
-                  const totalJoueurs = cats.reduce((acc, c) => acc + (statsEquipe[c.id]?.joueurs || 0), 0)
-                  return (
-                    <div key={nom} style={{ ...styleCarte(colors), padding: 0, overflow: 'hidden' }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', padding: '14px 16px 12px', borderBottom: `1px solid ${couleurCraie(colors)}` }}>
-                        <p style={{ margin: 0, flex: 1, fontFamily: police.titre, fontWeight: 700, fontSize: '22px', lineHeight: 1.1, letterSpacing: '0.01em', textTransform: 'uppercase' }}>{labelCategorie(nom)}</p>
-                        <Etiquette style={{ fontVariantNumeric: 'tabular-nums' }}>{cats.length} équipe{cats.length > 1 ? 's' : ''} · {totalJoueurs} joueur{totalJoueurs > 1 ? 's' : ''}</Etiquette>
-                      </div>
-                      <div style={{ padding: '4px 16px 12px' }}>
-                        {cats.map((c, i) => {
-                          const sEq = statsEquipe[c.id] || { joueurs: 0, v: 0, n: 0, d: 0 }
-                          const nbMatchs = sEq.v + sEq.n + sEq.d
-                          const edu = c.educateur ? { ...c.educateur, avatar_url: photoEducateur(c.educateur_id)?.avatar_url } : null
-                          return (
-                            <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderTop: i ? `1px solid ${couleurCraie(colors)}` : 'none', minWidth: 0 }}>
-                              <span aria-hidden="true" style={{ width: '32px', height: '32px', borderRadius: forme.rayonPastille, display: 'flex', alignItems: 'center', justifyContent: 'center', background: color, color: texteSur(color), fontFamily: police.titre, fontWeight: 700, fontSize: '19px', lineHeight: 1, flexShrink: 0 }}>{c.equipe}</span>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
-                                  {edu ? <PhotoPersonne personne={edu} taille={20} /> : <span style={{ color: colors.accent.orange, display: 'inline-flex' }}><Icone icone={TriangleAlert} taille={16} /></span>}
-                                  <span style={{ fontSize: '14px', fontWeight: 600, color: colors.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textTransform: edu ? 'capitalize' : 'none' }}>
-                                    {edu ? `${edu.prenom || ''} ${edu.nom || ''}`.toLowerCase() : t('club_pas_educateur_assigne', lang)}
-                                  </span>
-                                </div>
-                                <div style={{ margin: '5px 0 0', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '13px', color: colors.text.secondary, fontVariantNumeric: 'tabular-nums' }}>
-                                  <span>{sEq.joueurs} joueur{sEq.joueurs > 1 ? 's' : ''}</span>
-                                  {nbMatchs > 0 && [['V', sEq.v], ['N', sEq.n], ['D', sEq.d]].map(([r, nb]) => (
-                                    <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                      <PastilleResultat resultat={r} taille={16} />
-                                      <span style={{ fontFamily: police.titre, fontWeight: 700, fontSize: '15px', color: colors.text.primary }}>{nb}</span>
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                              <button className={CLASSE_BOUTON_SECONDAIRE} onClick={() => { setEffectifModal(c.id); chargerClassements() }}
-                                style={{ ...styleBoutonSecondaire(colors), minHeight: '34px', padding: '0 12px', fontSize: '13px' }}>
-                                {t('club_effectif', lang)}
-                              </button>
-                              {canEditSection('sportif') && (
-                                <button className={CLASSE_CLIQUABLE} onClick={() => supprimerCategorie(c.id)} title="Supprimer cette équipe" aria-label={`Supprimer l'équipe ${labelCategorie(nom)} ${c.equipe}`}
-                                  style={{ background: 'none', border: 'none', color: colors.text.secondary, cursor: 'pointer', padding: '8px', display: 'flex', flexShrink: 0, borderRadius: forme.rayonPastille }}><IcoCorbeilleClub /></button>
-                              )}
-                            </div>
-                          )
-                        })}
-                        {canEditSection('sportif') && prochaineEquipe && (
-                          <button className={CLASSE_CLIQUABLE} onClick={() => { setNewCategorie({ nom, equipe: prochaineEquipe, educateur_id: '' }); setShowAddCategorie(true) }}
-                            style={{ width: '100%', minHeight: '38px', marginTop: '4px', padding: '8px', borderRadius: forme.rayonCarte, border: `1px dashed ${colors.border.strong}`, background: 'transparent', color: colors.text.secondary, fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: police.texte }}>
-                            + Équipe {prochaineEquipe}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
+          </ListeEquipesClub>
           )
         })()}
 
@@ -6651,7 +6552,7 @@ export default function DashboardClub() {
         )}
 
         {activeTab === 'stages' && canViewSection('stages') && clubId && (
-          <StagesModule clubId={clubId} accentColor={couleurPrincipale} />
+          <StagesModule clubId={clubId} accentColor={couleurPrincipale} sousBandeau={ongletsGroupe} />
         )}
 
         {activeTab === 'taches' && canViewSection('taches') && (
