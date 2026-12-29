@@ -54,7 +54,7 @@ import FloatingHelper from '../components/FloatingHelper'
 import ParrainageWidget from '../components/ParrainageWidget'
 import { libelleStatutGroq } from '../lib/groqQueue'
 import { colors, alpha, police, forme } from '../tokens'
-import { TitreEcran, Etiquette, CarteChiffre, PastilleResultat, Jauge, Icone, EtiquetteStatut } from '../components/identite'
+import { TitreEcran, BanniereRubrique, Etiquette, CarteChiffre, PastilleResultat, Jauge, Icone, EtiquetteStatut } from '../components/identite'
 import { Plus, TriangleAlert, LayoutGrid, List, X, Star, ClipboardList, ChartColumn, Pencil, Check, CircleCheck, Lock, Ellipsis, Minus, Trash2, Package, ChevronRight, GraduationCap, Shirt, Eye, Trophy } from 'lucide-react'
 import { GroupeChoix, Etoiles } from '../components/club/UiFinance'
 import { Message, Pastille } from '../components/categories/UiCategories'
@@ -91,6 +91,14 @@ import SousOngletsGroupe from '../components/club/SousOngletsGroupe'
 import BibliothequeClub from '../components/bibliotheque-club/BibliothequeClub'
 import { aJoue } from '../lib/participation'
 import { GROUPES_CLUB, sousOngletsAccessibles, entreeDeLOnglet, etapeMonClubDeLOnglet, monClubVisible, etapesMonClubVisibles, configurationVisible, etapesConfigurationVisibles, etapeConfigurationDeLOnglet } from '../lib/menuClubGroupes'
+
+// Photo d'en-tête par onglet (public/images/bannieres-club/<nom>.jpg). Les onglets absents n'en ont pas.
+const BANNIERE_PAR_ONGLET = {
+  classements: 'stats-equipe', bibliotheque: 'bibliotheque', deplacements: 'deplacements', discipline: 'discipline',
+  educateurs: 'educateurs', projet_sportif: 'projet-sportif', budget: 'finance', sponsors: 'finance',
+  configuration: 'configuration', profil: 'profil',
+}
+
 
 const CLUB_FAQ = [
   { q: "Comment ajouter une catégorie (équipe) ?", a: "Dans Sportif → Catégories → \"+ Ajouter\". Choisis la tranche d'âge, l'équipe (A, B...) et affecte un éducateur." },
@@ -4092,6 +4100,7 @@ export default function DashboardClub() {
           </div>
 
           <div style={st.content}>
+        {BANNIERE_PAR_ONGLET[activeTab] && <BanniereRubrique cle={BANNIERE_PAR_ONGLET[activeTab]} />}
 
         {/* ── ACCUEIL ── */}
         {activeTab === 'accueil' && bandeauPlaces}
