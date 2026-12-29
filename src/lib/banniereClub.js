@@ -1,4 +1,5 @@
 import { supabase } from '../supabase'
+import { filtreDeRubrique } from './voileBanniere'
 
 // Bannières photo personnalisées du dashboard club (PLAN-bannieres-club.md, bloc 1).
 // Service Digital Football : seul un compte admin dépose les photos (outil du bloc 2),
@@ -70,7 +71,46 @@ export async function banniereClubUrls(clubId, { forcer = false } = {}) {
 
 export function oublierBanniereClub(clubId) {
   memoire.delete(clubId)
+  memoireReglages.delete(clubId)
 }
+
+// ── Réglage du filtre (voile) des photos : table bannieres_clubs_reglages (bloc 4) ──
+// Une ligne par rubrique ; la rubrique '*' est le réglage par défaut du club. Aucune ligne = voile standard.
+const memoireReglages = new Map() // clubId -> { reglages: { rubrique: { mode, couleur, intensite } }, expire }
+const reglagesEnCours = new Map()
+
+// Réglages d'un club : { rubrique: { mode, couleur, intensite } }. Objet vide si aucun réglage
+// ou si la lecture échoue : le dashboard garde alors le voile standard.
+export async function banniereClubReglages(clubId, { forcer = false } = {}) {
+  if (!clubId) return {}
+  const connu = memoireReglages.get(clubId)
+  if (!forcer && connu && connu.expire > Date.now()) return connu.reglages
+  if (!forcer && reglagesEnCours.has(clubId)) return reglagesEnCours.get(clubId)
+
+  const promesse = (async () => {
+    let reglages = {}
+    let duree = DUREE_URL_S * 1000 - MARGE_MS
+    try {
+      const { data, error } = await supabase
+        .from('bannieres_clubs_reglages')
+        .select('rubrique, mode, couleur, intensite')
+        .eq('club_id', clubId)
+      if (error) throw error
+      for (const l of data || []) reglages[l.rubrique] = { mode: l.mode, couleur: l.couleur || null, intensite: l.intensite }
+      if (!Object.keys(reglages).length) duree = ABSENCE_MS
+    } catch {
+      reglages = {}
+      duree = ABSENCE_MS
+    }
+    memoireReglages.set(clubId, { reglages, expire: Date.now() + duree })
+    return reglages
+  })()
+
+  reglagesEnCours.set(clubId, promesse)
+  try { return await promesse } finally { reglagesEnCours.delete(clubId) }
+}
+
+export { filtreDeRubrique }
 
 // Réservés à l'outil admin (bloc 2) : la base refuse tout autre compte.
 export async function envoyerBanniereClub(clubId, rubrique, blob) {
@@ -87,4 +127,38 @@ export async function supprimerBanniereClub(clubId, rubrique) {
   const { error } = await supabase.storage.from(BUCKET).remove([chemin])
   memoire.delete(clubId)
   if (error) throw error
+}
+
+// ── Écritures du filtre et de l'identité (outil admin, bloc 6) ──
+// La base refuse tout compte qui n'est pas admin Digital Football (droits posés par le bloc 4).
+
+// Applique l'action calculée par actionDepuisFormulaire() (src/lib/reglageBanniere.js).
+export async function enregistrerReglageBanniere(clubId, rubrique, action) {
+  if (!clubId || !rubrique) throw new Error('Club ou rubrique manquant')
+  if (action?.action === 'supprimer') {
+    const { error } = await supabase.from('bannieres_clubs_reglages').delete().eq('club_id', clubId).eq('rubrique', rubrique)
+    oublierBanniereClub(clubId)
+    if (error) throw error
+    return
+  }
+  if (action?.action === 'ecrire') {
+    const { error } = await supabase.from('bannieres_clubs_reglages').upsert({
+      club_id: clubId,
+      rubrique,
+      mode: action.ligne.mode,
+      couleur: action.ligne.couleur ? action.ligne.couleur.toLowerCase() : null,
+      intensite: action.ligne.intensite,
+    }, { onConflict: 'club_id,rubrique' })
+    oublierBanniereClub(clubId)
+    if (error) throw error
+    return
+  }
+  throw new Error('Action inconnue')
+}
+
+// Couleurs principale et secondaire du club : fonction SQL réservée aux admins (ne touche que ces 2 colonnes).
+export async function enregistrerIdentiteClub(clubId, principale, secondaire) {
+  const { data, error } = await supabase.rpc('admin_identite_club', { p_club_id: clubId, p_principale: principale, p_secondaire: secondaire })
+  if (error) throw error
+  return data
 }

@@ -1,11 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../supabase'
 import { useCoachTheme } from './useCoachTheme'
 import Card from '../../components/coachAdmin/Card'
 import EcussonClub from '../../components/EcussonClub'
 import {
-  banniereClubUrls, envoyerBanniereClub, supprimerBanniereClub, oublierBanniereClub,
+  banniereClubUrls, banniereClubReglages, envoyerBanniereClub, supprimerBanniereClub, oublierBanniereClub,
 } from '../../lib/banniereClub'
+import { IdentiteClub, FiltreClub } from './BannieresClubsReglages'
 
 const BanniereClubEditeur = lazy(() => import('../../components/identite/BanniereEquipeEditeur'))
 
@@ -13,6 +14,7 @@ const BanniereClubEditeur = lazy(() => import('../../components/identite/Bannier
 // puis remplace, rubrique par rubrique, la photo d'en-tête de son dashboard. Le club n'a aucun
 // bouton de son côté. Les droits sont posés côté base : seuls les comptes admin peuvent écrire.
 // Une rubrique sans photo perso garde la photo Digital Football (public/images/bannieres-club).
+// Bloc 6 : le même outil règle aussi les couleurs du club (Identité) et le filtre des bannières (Filtre).
 const RUBRIQUES = [
   { id: 'bibliotheque', titre: 'Bibliothèque' },
   { id: 'categories', titre: 'Catégories & Équipes' },
@@ -32,18 +34,21 @@ const RUBRIQUES = [
 ]
 
 const photoDefaut = (id) => `/images/bannieres-club/${id}.jpg`
+// Mon club s'affiche en photo seule : il n'a pas de filtre à régler.
+const RUBRIQUES_FILTRE = RUBRIQUES.filter(r => !r.photoSeule)
 
 export default function BannieresClubs() {
   const { c, rgba } = useCoachTheme()
   const [clubs, setClubs] = useState(null)
   const [clubId, setClubId] = useState('')
   const [urls, setUrls] = useState(null) // null = chargement
+  const [reglages, setReglages] = useState(null) // null = chargement ; { rubrique: { mode, couleur, intensite } }
   const [rubriqueOuverte, setRubriqueOuverte] = useState(null)
 
   useEffect(() => {
     let annule = false
     supabase.from('profiles')
-      .select('id, club, avatar_url, couleur_principale')
+      .select('id, club, avatar_url, couleur_principale, couleur_secondaire')
       .eq('plan', 'club')
       .order('club', { ascending: true })
       .then(({ data, error }) => {
@@ -62,7 +67,21 @@ export default function BannieresClubs() {
     setUrls(liste)
   }, [])
 
-  useEffect(() => { charger(clubId) }, [clubId, charger])
+  const clubCourant = useRef('')
+  const chargerReglages = useCallback(async (id) => {
+    clubCourant.current = id
+    if (!id) { setReglages(null); return }
+    setReglages(null)
+    const lus = await banniereClubReglages(id, { forcer: true })
+    if (clubCourant.current === id) setReglages(lus) // un autre club choisi entre-temps : on ignore
+  }, [])
+
+  useEffect(() => { charger(clubId); chargerReglages(clubId) }, [clubId, charger, chargerReglages])
+
+  // Après l'enregistrement des couleurs : la liste garde les valeurs écrites par la base.
+  const majCouleurs = (principale, secondaire) => {
+    setClubs(liste => (liste || []).map(x => x.id === clubId ? { ...x, couleur_principale: principale, couleur_secondaire: secondaire } : x))
+  }
 
   const club = (clubs || []).find(x => x.id === clubId) || null
   const nbPerso = urls ? Object.keys(urls).length : 0
@@ -83,7 +102,7 @@ export default function BannieresClubs() {
   return (
     <div>
       <p style={{ margin: '0 0 16px', fontSize: '13px', color: c.textMuted, lineHeight: 1.6, maxWidth: '760px' }}>
-        Service Digital Football : remplace les photos d'en-tête du dashboard d'un club payant, rubrique par rubrique. Le club n'a aucun bouton de son côté et voit la photo dès qu'il recharge sa page. Une rubrique sans photo personnalisée garde la photo Digital Football.
+        Service Digital Football : règle l'identité (couleurs), le filtre des bannières et les photos d'en-tête du dashboard d'un club payant. Le club n'a aucun bouton de son côté et voit les changements dès qu'il recharge sa page. Une rubrique sans photo personnalisée garde la photo Digital Football ; sans réglage de filtre, le club garde le filtre standard.
         Format conseillé : 3 pour 1 (par exemple 2172 x 724), zone de gauche calme et sombre, aucun texte dans l'image.
       </p>
 
@@ -111,6 +130,10 @@ export default function BannieresClubs() {
             </div>
           </div>
 
+          <IdentiteClub club={club} c={c} onEnregistre={majCouleurs} />
+          <FiltreClub club={club} c={c} rubriques={RUBRIQUES_FILTRE} urls={urls} reglages={reglages} onChange={() => chargerReglages(club.id)} />
+
+          <h3 style={{ margin: '24px 0 4px', fontSize: '15px', fontWeight: 800, color: c.text }}>Photos d'en-tête</h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '14px' }}>
             {RUBRIQUES.map(r => {
               const perso = urls?.[r.id] || null

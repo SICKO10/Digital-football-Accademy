@@ -1,6 +1,9 @@
 import { Camera } from 'lucide-react'
 import { police } from '../../tokens'
-import { lireHex, calculerPalette } from '../../lib/paletteClub'
+import { calculerPalette } from '../../lib/paletteClub'
+import { fondSombre, voileBanniere } from '../../lib/voileBanniere'
+
+export { voileBanniere }
 
 // Bannière photo d'en-tête d'écran, réutilisable sur tous les dashboards.
 // Même gabarit que la bannière de la page Stages : sur ordinateur, texte à gauche
@@ -17,6 +20,10 @@ import { lireHex, calculerPalette } from '../../lib/paletteClub'
 //  libelleBouton  texte d'accessibilité du bouton photo
 //  apercuMobile   force la disposition téléphone (aperçu dans l'éditeur de photo)
 //  voileFort      voile plus couvrant (photo qui porte déjà un texte au centre)
+//  filtre         réglage du voile par Digital Football (bannières clubs) :
+//                 null = voile standard ; { mode: 'aucun' } = sans voile (ombre légère sous le texte) ;
+//                 { mode: 'personnalise', couleur, intensite } = couleur (vide = celle du club) et intensité 0 à 100
+//                 (100 = le voile standard). Sans effet sur téléphone, où le voile n'existe pas.
 
 // Disposition téléphone : sous 640 px de large, ou forcée (aperçu dans l'éditeur de photo).
 const MOBILE = (racine) => `
@@ -29,22 +36,14 @@ const MOBILE = (racine) => `
 
 export const PHOTO_GENERIQUE = '/images/banniere-equipe.jpg'
 
-// Fond très sombre teinté de la couleur du club (18 % de la couleur, le reste noir).
-function fondSombre(hex) {
-  const rgb = lireHex(hex)
-  if (!rgb) return [14, 16, 20]
-  return rgb.map(v => Math.round(v * 0.18))
-}
-
 export default function BanniereEcran({
-  titre, sousTitre, ecusson, couleur, photoUrl, onPersonnaliser, libelleBouton = 'Personnaliser la photo', apercuMobile = false, voileFort = false, style,
+  titre, sousTitre, ecusson, couleur, photoUrl, onPersonnaliser, libelleBouton = 'Personnaliser la photo', apercuMobile = false, voileFort = false, filtre = null, style,
 }) {
   const [r, g, b] = fondSombre(couleur)
   const fond = `rgb(${r}, ${g}, ${b})`
-  // voileFort : photo qui porte déjà un texte au centre ; le voile la couvre davantage pour que seul le titre superposé se lise.
-  const voile = voileFort
-    ? `linear-gradient(90deg, rgba(${r},${g},${b},0.97) 0%, rgba(${r},${g},${b},0.95) 58%, rgba(${r},${g},${b},0) 84%)`
-    : `linear-gradient(90deg, rgba(${r},${g},${b},0.94) 0%, rgba(${r},${g},${b},0.84) 34%, rgba(${r},${g},${b},0) 62%)`
+  const voile = voileBanniere({ couleurClub: couleur, voileFort, filtre })
+  // Sans voile, le texte garde une ombre légère pour rester lisible sur la photo.
+  const ombreTexte = filtre?.mode === 'aucun' ? '0 1px 3px rgba(0,0,0,0.65), 0 2px 12px rgba(0,0,0,0.45)' : undefined
   // Filet sous le titre : la couleur du club, éclaircie si besoin pour rester lisible sur fond sombre.
   const filet = calculerPalette(couleur, 'sombre').primary
 
@@ -76,9 +75,9 @@ export default function BanniereEcran({
         <div className="df-banniere-texte">
           {ecusson && <div className="df-banniere-ecusson">{ecusson}</div>}
           <div style={{ minWidth: 0 }}>
-            <h1 style={{ margin: 0, fontFamily: police.titre, textTransform: 'uppercase', fontWeight: 700, lineHeight: 1.05, fontSize: 'clamp(28px, 4.4vw, 44px)', letterSpacing: '0.01em', color: '#ffffff' }}>{titre}</h1>
+            <h1 style={{ margin: 0, fontFamily: police.titre, textTransform: 'uppercase', fontWeight: 700, lineHeight: 1.05, fontSize: 'clamp(28px, 4.4vw, 44px)', letterSpacing: '0.01em', color: '#ffffff', textShadow: ombreTexte }}>{titre}</h1>
             <div aria-hidden="true" style={{ width: '32px', height: '3px', background: filet, margin: '10px 0 8px', borderRadius: '2px' }} />
-            {sousTitre && <p style={{ margin: 0, fontFamily: police.titre, textTransform: 'uppercase', fontWeight: 500, letterSpacing: '0.04em', fontSize: 'clamp(15px, 2vw, 20px)', color: 'rgba(255,255,255,0.88)' }}>{sousTitre}</p>}
+            {sousTitre && <p style={{ margin: 0, fontFamily: police.titre, textTransform: 'uppercase', fontWeight: 500, letterSpacing: '0.04em', fontSize: 'clamp(15px, 2vw, 20px)', color: 'rgba(255,255,255,0.88)', textShadow: ombreTexte }}>{sousTitre}</p>}
           </div>
         </div>
       </>

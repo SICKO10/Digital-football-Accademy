@@ -95,7 +95,7 @@ import SousOngletsGroupe from '../components/club/SousOngletsGroupe'
 import EcussonClub from '../components/EcussonClub'
 import BibliothequeClub from '../components/bibliotheque-club/BibliothequeClub'
 import { aJoue } from '../lib/participation'
-import { banniereClubUrls } from '../lib/banniereClub'
+import { banniereClubUrls, banniereClubReglages, filtreDeRubrique } from '../lib/banniereClub'
 import { GROUPES_CLUB, sousOngletsAccessibles, entreeDeLOnglet, etapeMonClubDeLOnglet, monClubVisible, etapesMonClubVisibles, configurationVisible, etapesConfigurationVisibles, etapeConfigurationDeLOnglet } from '../lib/menuClubGroupes'
 
 // Photo d'en-tête par onglet (public/images/bannieres-club/<nom>.jpg). Les onglets absents n'en ont pas.
@@ -880,6 +880,7 @@ export default function DashboardClub() {
   const { lang, setLang } = useLang()
   const [club, setClub] = useState(null)
   const [clubId, setClubId] = useState(null)
+  const [reglagesFiltre, setReglagesFiltre] = useState({}) // réglage du voile des photos par Digital Football : { rubrique: réglage }
   const [banniersPerso, setBanniersPerso] = useState({}) // photos d'en-tête personnalisées par Digital Football : { rubrique: adresse }
   const [cancelling, setCancelling] = useState(false)
   const [cancelDone, setCancelDone] = useState(false)
@@ -1203,8 +1204,9 @@ export default function DashboardClub() {
   // sans photo perso ou en cas d'erreur on garde les photos Digital Football.
   useEffect(() => {
     let annule = false
-    if (!clubId) { setBanniersPerso({}); return }
+    if (!clubId) { setBanniersPerso({}); setReglagesFiltre({}); return }
     banniereClubUrls(clubId).then(urls => { if (!annule) setBanniersPerso(urls) })
+    banniereClubReglages(clubId).then(r => { if (!annule) setReglagesFiltre(r) })
     return () => { annule = true }
   }, [clubId])
   const photoEnTete = (onglet) => banniersPerso[BANNIERE_PAR_ONGLET[onglet]] || `/images/bannieres-club/${BANNIERE_PAR_ONGLET[onglet]}.jpg`
@@ -4133,6 +4135,7 @@ export default function DashboardClub() {
             ecusson={<EcussonClub nom={club?.club} logo={club?.avatar_url || null} taille={isMobile ? 56 : 76} />}
             couleur={couleurPrincipale}
             photoUrl={photoEnTete(activeTab)}
+            filtre={filtreDeRubrique(reglagesFiltre, BANNIERE_PAR_ONGLET[activeTab])}
           />
         )}
 
