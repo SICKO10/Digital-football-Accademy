@@ -105,8 +105,8 @@ export default function StagesModule({ clubId, accentColor, sousBandeau }) {
 
   return (
     <div>
-      {sousBandeau}
       <BandeauStages accent={accent} onCreer={() => setVue('creation')} lienPublic={stagePublic ? `/stage/${stagePublic.lien_public}?retour=club` : null} />
+      {sousBandeau}
 
       {erreur && <p style={st.erreur}>{erreur}</p>}
 

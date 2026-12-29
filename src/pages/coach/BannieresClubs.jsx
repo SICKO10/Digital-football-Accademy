@@ -16,7 +16,7 @@ const BanniereClubEditeur = lazy(() => import('../../components/identite/Bannier
 const RUBRIQUES = [
   { id: 'bibliotheque', titre: 'Bibliothèque' },
   { id: 'categories', titre: 'Catégories & Équipes' },
-  { id: 'configuration', titre: 'Configuration', voileFort: true },
+  { id: 'configuration', titre: 'Configuration' },
   { id: 'deplacements', titre: 'Déplacements' },
   { id: 'discipline', titre: 'Discipline' },
   { id: 'educateurs', titre: 'Éducateurs' },
@@ -25,7 +25,7 @@ const RUBRIQUES = [
   { id: 'mon-club', titre: 'Mon club', photoSeule: true, note: 'Photo affichée seule, sans titre par-dessus.' },
   { id: 'newsletter', titre: 'Newsletter' },
   { id: 'planning', titre: 'Planning' },
-  { id: 'profil', titre: 'Profil', voileFort: true },
+  { id: 'profil', titre: 'Profil' },
   { id: 'projet-sportif', titre: 'Projet sportif' },
   { id: 'stats-equipe', titre: 'Stat équipe' },
   { id: 'taches', titre: 'Tâches' },

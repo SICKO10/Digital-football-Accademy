@@ -4133,7 +4133,6 @@ export default function DashboardClub() {
             ecusson={<EcussonClub nom={club?.club} logo={club?.avatar_url || null} taille={isMobile ? 56 : 76} />}
             couleur={couleurPrincipale}
             photoUrl={photoEnTete(activeTab)}
-            voileFort={['configuration', 'profil'].includes(activeTab)}
           />
         )}
 

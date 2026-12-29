@@ -287,7 +287,6 @@ export default function TournoiClub({ clubId, categories, readOnly = false, user
     const aucunTournoi = nbOrganises === 0 && !loading && tournois.length === 0
     return (
       <div style={{ maxWidth: 1000 }}>
-        {enListe && sousBandeau}
         {enListe && (
           <BandeauPhoto classe="df-tournois-bandeau" image="/images/tournois-bandeau.jpg" surtitre="Tournois du club"
             titre="Organise tes tournois, des poules à la finale"
@@ -297,6 +296,7 @@ export default function TournoiClub({ clubId, categories, readOnly = false, user
               <button onClick={ouvrirNouveau} style={styleBoutonBandeau(false)}>Ajouter une participation</button>
             </>} />
         )}
+        {enListe && sousBandeau}
         {enListe && <BlocApport cle="df-tournois-apport" titre="Ce que la page Tournois apporte" titreReplie="Découvrir ce que permet la page Tournois" tuiles={APPORTS} accent={accent} videParDefaut={aucunTournoi} />}
 
         <TournoiOrganise clubId={clubId} userId={userId} readOnly={readOnly} onVueChange={setVueOrganise} demandeCreation={demandeCreation} onNombre={setNbOrganises} />
