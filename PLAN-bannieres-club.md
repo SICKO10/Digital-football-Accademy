@@ -122,7 +122,7 @@ Marche à suivre : `/clear`, `/model opus`, `/effort medium`, `/bloc 7 PLAN-bann
   - **Exécuté par Kevin ; vérifié par Claude en lecture : 9/9 au vert, 3 clubs sur 7 avec un logo (inchangé). Tests lancés par Kevin sur la vraie base : 42/42 au vert, R00 « rien ne reste » OK (2026-12-29).**
 
 ### Bloc 8 : détail
-- Statut : FAIT côté Claude (2026-12-29, Sonnet 5.5), pas commité ; reste le parcours écran de Kevin
+- Statut : FAIT, poussé (dd31741, 2026-12-29, Sonnet 5.5) ; reste le parcours écran de Kevin
 - Objectif : depuis `/coach`, Bannières clubs, Kevin choisit un club, importe un logo, voit l'aperçu et l'enregistre.
 - Résultat testable : sur un club de test, le logo change dans l'outil, puis chez le club après rechargement ; un compte non admin reste refusé par l'API.
 - Modèle : Sonnet 5.5 · Effort : medium · Coût estimé : moyen
@@ -193,7 +193,7 @@ Marche à suivre : `/clear`, `/model opus`, `/effort medium`, `/bloc 7 PLAN-bann
 - 2026-12-29 : **bloc 8 FAIT côté Claude (Sonnet 5.5)**, pas commité : API `upload-image` ouverte aux admins pour le seul usage `avatar_club`, section « Logo du club » dans l'outil Bannières clubs. Voir le journal du bloc 8.
 
 ## Reste à finir
-- **Bloc 7 : clos** (en prod, 9/9 et 42/42). **Bloc 8 : fait côté Claude, pas commité** (parcours écran de Kevin à faire). Fichiers SQL du bloc 7 à commiter avec le bloc 8.
+- **Bloc 7 : clos** (en prod, 9/9 et 42/42). **Bloc 8 : fait, commité et poussé le 2026-12-29 (dd31741, avec les 4 fichiers SQL du bloc 7)**, déploiement Vercel en cours ; reste le parcours écran de Kevin.
 - **Bloc 6, à faire par Kevin** : parcours écran (voir « Ce que Kevin teste » du bloc 6) sur AS Cannes. Les tests SQL 53/53 sont au vert (2026-12-29).
 - **Blocs 5 et 6 : commités (ee1647d) et poussés le 2026-12-29 (42ff22e), déploiement Vercel en cours.** Reste le parcours écran de Kevin.
 - Bloc 6 : l'aperçu du défaut du club utilise la photo Digital Football « Planning » ; l'aperçu d'une rubrique avec photo perso la montre. Si la liste des photos est illisible (panne réseau), l'aperçu montre la photo par défaut (même limite que le bloc 2).
