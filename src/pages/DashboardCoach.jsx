@@ -10,7 +10,7 @@ import { COACH_ADMIN_EMAILS } from '../lib/coachAdmin'
 import { CoachThemeProvider } from './coach/ThemeContext'
 import { useCoachTheme } from './coach/useCoachTheme'
 import { SIDEBAR } from './coach/theme'
-import { IcoGrid, IcoUsers, IcoCard, IcoDollar, IcoShare, IcoPlay, IcoShield, IcoBook, IcoHome, IcoMessage, IcoLink, IcoBriefcase, IcoMic, IcoMail, IcoMegaphone, IcoLibrary, IcoEye, IcoTarget } from './coach/NavIcons'
+import { IcoGrid, IcoUsers, IcoCard, IcoDollar, IcoShare, IcoPlay, IcoShield, IcoBook, IcoHome, IcoMessage, IcoLink, IcoBriefcase, IcoMic, IcoMail, IcoMegaphone, IcoLibrary, IcoEye, IcoTarget, IcoImage } from './coach/NavIcons'
 import ToastStack from '../components/coachAdmin/Toast'
 import Overview from './coach/Overview'
 import Users from './coach/Users'
@@ -29,6 +29,7 @@ import ClubsAgents from './coach/ClubsAgents'
 import Communication from './coach/Communication'
 import Bibliotheque from './coach/Bibliotheque'
 import CRM from './coach/CRM'
+import BannieresClubs from './coach/BannieresClubs'
 
 function DashboardCoachInner() {
   const navigate = useNavigate()
@@ -444,6 +445,7 @@ function DashboardCoachInner() {
     ...(isAdminClubs ? [
       { id: 'clubs_admin', label: 'Stripe Club', Icon: IcoLink, badge: 0 },
       { id: 'offres_outils', label: 'Offres Outils', Icon: IcoShare, badge: 0 },
+      { id: 'bannieres_clubs', label: 'Bannières clubs', Icon: IcoImage, badge: 0 },
     ] : []),
   ]
 
@@ -645,6 +647,8 @@ function DashboardCoachInner() {
           {activeSection === 'clubs_admin' && isAdminClubs && <StripeLinks />}
 
           {activeSection === 'offres_outils' && isAdminClubs && <OffresOutils />}
+
+          {activeSection === 'bannieres_clubs' && isAdminClubs && <BannieresClubs />}
 
           {activeSection === 'crm' && isAdminClubs && <CRM auteur={(coachEmail || '').split('@')[0]} />}
 

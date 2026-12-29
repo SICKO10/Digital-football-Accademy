@@ -12,6 +12,12 @@ import { envoyerBanniere, supprimerBanniere } from '../../lib/banniereEquipe'
 //
 // Props :
 //  chemin         chemin du fichier dans le stockage (cf. lib/banniereEquipe.js)
+//  envoyer(blob)  facultatif : enregistre la photo ailleurs que dans les bannières d'équipe
+//                 (outil admin des bannières de clubs). Absent = comportement « Mon équipe ».
+//  retirer()      facultatif : même principe pour le retrait de la photo
+//  consigne       facultatif : phrase d'accueil avant le choix de la photo
+//  messageEchec   facultatif : message si l'enregistrement échoue
+//  mentionRetrait facultatif : phrase de confirmation du retrait
 //  photoActuelle  adresse de la photo personnalisée actuelle, ou null
 //  apercu         { titre, sousTitre, ecusson, couleur } : ce que montrent les aperçus
 //  onFermer()     ferme la fenêtre sans rien changer
@@ -38,7 +44,7 @@ function versBlob(canvas, qualite, type) {
   return new Promise(resolve => canvas.toBlob(resolve, type, qualite))
 }
 
-export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, onFermer, onChange }) {
+export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, onFermer, onChange, envoyer, retirer: retirerPerso, consigne, messageEchec, mentionRetrait }) {
   const [image, setImage] = useState(null) // { img, url } une fois la photo choisie
   const [zoom, setZoom] = useState(1)
   const [centre, setCentre] = useState({ x: 0, y: 0 }) // point de la photo (en pixels d'origine) au centre du cadre
@@ -181,7 +187,7 @@ export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, o
         blob = await versBlob(c, q, type)
       }
       if (!blob || blob.size > TAILLE_MAX_SORTIE) throw new Error('taille')
-      await envoyerBanniere(chemin, blob)
+      await (envoyer ? envoyer(blob) : envoyerBanniere(chemin, blob))
       onChange()
       onFermer()
     } catch (err) {
@@ -190,7 +196,7 @@ export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, o
         ? 'La photo reste trop lourde après réduction. Essaie une autre photo.'
         : err?.message === 'format'
           ? 'Ton navigateur ne sait pas enregistrer ce format de photo. Essaie avec un navigateur à jour.'
-          : 'Enregistrement impossible. Vérifie ta connexion et tes droits sur cette équipe, puis réessaie.')
+          : (messageEchec || 'Enregistrement impossible. Vérifie ta connexion et tes droits sur cette équipe, puis réessaie.'))
       setOccupe(false)
     }
   }
@@ -199,7 +205,7 @@ export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, o
     if (occupe) return
     setOccupe(true); setMessage('')
     try {
-      await supprimerBanniere(chemin)
+      await (retirerPerso ? retirerPerso() : supprimerBanniere(chemin))
       onChange()
       onFermer()
     } catch (err) {
@@ -219,6 +225,14 @@ export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, o
   })
   const etiquette = { margin: '14px 0 6px', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: colors.text.faint }
   const props = { ...apercu, photoUrl: miniature || photoActuelle || null, style: { marginBottom: 0 } }
+  // apercu.photoSeule : rubrique dont la photo s'affiche seule, sans titre ni écusson par-dessus.
+  const apercuBanniere = apercu?.photoSeule
+    ? ({ apercuMobile }) => (
+      <div style={{ borderRadius: '12px', overflow: 'hidden', height: apercuMobile ? '130px' : '200px', background: '#0d0f12' }}>
+        {props.photoUrl && <img src={props.photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
+      </div>
+    )
+    : (extra) => <BanniereEcran {...props} {...extra} />
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="banniere-editeur-titre"
@@ -229,7 +243,7 @@ export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, o
           <div>
             <h2 id="banniere-editeur-titre" style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: colors.text.primary }}>Photo de la bannière</h2>
             <p style={{ margin: '4px 0 0', fontSize: '14px', color: colors.text.faint, lineHeight: 1.5 }}>
-              {image ? 'Glisse la photo pour la placer, zoome avec le curseur.' : 'Choisis une photo de ton équipe. Tu pourras la recadrer avant de l\'enregistrer.'}
+              {image ? 'Glisse la photo pour la placer, zoome avec le curseur.' : (consigne || 'Choisis une photo de ton équipe. Tu pourras la recadrer avant de l\'enregistrer.')}
             </p>
           </div>
           <button ref={boutonFermerRef} type="button" onClick={onFermer} disabled={occupe} aria-label="Fermer"
@@ -259,10 +273,10 @@ export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, o
             <style>{`@media (max-width: 639px) { .df-apercu-ordi { display: none; } }`}</style>
             <div className="df-apercu-ordi" aria-hidden="true">
               <p style={etiquette}>Aperçu sur ordinateur</p>
-              <BanniereEcran {...props} />
+              {apercuBanniere({})}
             </div>
             <p style={etiquette}>Aperçu sur téléphone</p>
-            <div aria-hidden="true" style={{ maxWidth: '375px' }}><BanniereEcran {...props} apercuMobile /></div>
+            <div aria-hidden="true" style={{ maxWidth: '375px' }}>{apercuBanniere({ apercuMobile: true })}</div>
           </>
         )}
 
@@ -272,7 +286,7 @@ export default function BanniereEquipeEditeur({ chemin, photoActuelle, apercu, o
 
         {confirmerRetrait ? (
           <div style={{ marginTop: '18px', padding: '14px', borderRadius: '10px', border: `1px solid ${colors.border.strong}`, position: 'sticky', bottom: '0', background: colors.background.surface }}>
-            <p style={{ margin: '0 0 12px', fontSize: '14px', color: colors.text.primary, lineHeight: 1.5 }}>Retirer ta photo ? La bannière reprendra la photo par défaut.</p>
+            <p style={{ margin: '0 0 12px', fontSize: '14px', color: colors.text.primary, lineHeight: 1.5 }}>{mentionRetrait || 'Retirer ta photo ? La bannière reprendra la photo par défaut.'}</p>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <button type="button" onClick={retirer} disabled={occupe} style={{ ...bouton(false), color: colors.accent.red, borderColor: colors.accent.red }}>
                 <Trash2 size={16} aria-hidden="true" /> {occupe ? 'Retrait...' : 'Oui, retirer'}

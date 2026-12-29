@@ -95,6 +95,7 @@ import SousOngletsGroupe from '../components/club/SousOngletsGroupe'
 import EcussonClub from '../components/EcussonClub'
 import BibliothequeClub from '../components/bibliotheque-club/BibliothequeClub'
 import { aJoue } from '../lib/participation'
+import { banniereClubUrls } from '../lib/banniereClub'
 import { GROUPES_CLUB, sousOngletsAccessibles, entreeDeLOnglet, etapeMonClubDeLOnglet, monClubVisible, etapesMonClubVisibles, configurationVisible, etapesConfigurationVisibles, etapeConfigurationDeLOnglet } from '../lib/menuClubGroupes'
 
 // Photo d'en-tête par onglet (public/images/bannieres-club/<nom>.jpg). Les onglets absents n'en ont pas.
@@ -879,6 +880,7 @@ export default function DashboardClub() {
   const { lang, setLang } = useLang()
   const [club, setClub] = useState(null)
   const [clubId, setClubId] = useState(null)
+  const [banniersPerso, setBanniersPerso] = useState({}) // photos d'en-tête personnalisées par Digital Football : { rubrique: adresse }
   const [cancelling, setCancelling] = useState(false)
   const [cancelDone, setCancelDone] = useState(false)
   const [moi, setMoi] = useState(null) // { id, prenom, nom } — le compte réellement connecté (club OU staff délégué), distinct de clubId (portée des données)
@@ -1196,6 +1198,16 @@ export default function DashboardClub() {
   const couleurChargement = useCouleurChargement()
   const palette = useClubPalette()
   const couleurPrincipale = palette.primary
+
+  // Photos d'en-tête personnalisées (service Digital Football) : une seule liste à l'ouverture,
+  // sans photo perso ou en cas d'erreur on garde les photos Digital Football.
+  useEffect(() => {
+    let annule = false
+    if (!clubId) { setBanniersPerso({}); return }
+    banniereClubUrls(clubId).then(urls => { if (!annule) setBanniersPerso(urls) })
+    return () => { annule = true }
+  }, [clubId])
+  const photoEnTete = (onglet) => banniersPerso[BANNIERE_PAR_ONGLET[onglet]] || `/images/bannieres-club/${BANNIERE_PAR_ONGLET[onglet]}.jpg`
   const couleurSecondaire = club?.couleur_secondaire || colors.accent.cyan
 
   const st = {
@@ -4111,7 +4123,7 @@ export default function DashboardClub() {
           <div style={st.content}>
         {PHOTO_SEULE.includes(activeTab) && (
           <div style={{ marginBottom: '18px', borderRadius: '12px', overflow: 'hidden', height: 'clamp(130px, 24vw, 300px)', background: '#0d0f12' }}>
-            <img src={`/images/bannieres-club/${BANNIERE_PAR_ONGLET[activeTab]}.jpg`} alt={TITRES_SECTION[activeTab] || ''} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            <img src={photoEnTete(activeTab)} alt={TITRES_SECTION[activeTab] || ''} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           </div>
         )}
         {BANNIERE_PAR_ONGLET[activeTab] && !PHOTO_SEULE.includes(activeTab) && (
@@ -4120,7 +4132,7 @@ export default function DashboardClub() {
             sousTitre={club?.club || undefined}
             ecusson={<EcussonClub nom={club?.club} logo={club?.avatar_url || null} taille={isMobile ? 56 : 76} />}
             couleur={couleurPrincipale}
-            photoUrl={`/images/bannieres-club/${BANNIERE_PAR_ONGLET[activeTab]}.jpg`}
+            photoUrl={photoEnTete(activeTab)}
             voileFort={['configuration', 'profil'].includes(activeTab)}
           />
         )}
