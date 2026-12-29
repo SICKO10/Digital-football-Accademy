@@ -60,7 +60,7 @@ import { libelleStatutGroq } from '../lib/groqQueue'
 import { colors, alpha, police, forme } from '../tokens'
 import { TitreEcran, BanniereEcran, Etiquette, CarteChiffre, PastilleResultat, Jauge, Icone, EtiquetteStatut } from '../components/identite'
 import { Plus, TriangleAlert, LayoutGrid, List, X, Star, ClipboardList, ChartColumn, Pencil, Check, CircleCheck, Lock, Ellipsis, Minus, Trash2, Package, ChevronRight, GraduationCap, Shirt, Eye, Trophy } from 'lucide-react'
-import { GroupeChoix, Etoiles } from '../components/club/UiFinance'
+import { GroupeChoix } from '../components/club/UiFinance'
 import { Message, Pastille } from '../components/categories/UiCategories'
 import { styleMontant } from '../lib/identiteFinance'
 import { styleTitreEcran, styleCarte, styleCarteLiseree, styleEtiquette, styleChiffreHeros, styleBoutonPrincipal, styleBoutonSecondaire, styleLigneCraie, couleurCraie, texteSur, couleurClub, styleChamp, styleTableau, CLASSE_BOUTON, CLASSE_BOUTON_SECONDAIRE, CLASSE_CLIQUABLE, CLASSE_CHAMP } from '../lib/identite'
@@ -1033,7 +1033,6 @@ export default function DashboardClub() {
   const [cycleChoisiProfil, setCycleChoisiProfil] = useState('mensuel')
   const [savingProfilClub, setSavingProfilClub] = useState(false)
   const [avatarClubUploading, setAvatarClubUploading] = useState(false)
-  const [avisRecus, setAvisRecus] = useState([])
 
   // Thème visuel du club (couleurs, photo de fond, logo/photo hero, slogan)
   // — persisté sur profiles (pas de table clubs dans ce projet), affiché sur
@@ -1379,7 +1378,7 @@ export default function DashboardClub() {
     // déclaration de activeTab plus haut) — elles ne bloquaient auparavant
     // l'affichage de tout le dashboard que pour des onglets pas forcément
     // ouverts (audit perf 2026-10-27).
-    await Promise.all([rolesEnCours, chargerCategories(resolvedClubId), chargerEducateurs(resolvedClubId), chargerAvisClub(resolvedClubId), chargerStaff(resolvedClubId), chargerBudget(resolvedClubId), chargerAccueilData(resolvedClubId), chargerRolePermissions(resolvedClubId), chargerRoleCategoriesAccess(resolvedClubId), chargerEvenements(resolvedClubId), chargerOrganigramme(resolvedClubId), chargerParentsClub(), chargerInventaire(resolvedClubId), chargerInvitationsEducateurEnvoyees(resolvedClubId), chargerNbDemandesSaison(resolvedClubId)])
+    await Promise.all([rolesEnCours, chargerCategories(resolvedClubId), chargerEducateurs(resolvedClubId), chargerStaff(resolvedClubId), chargerBudget(resolvedClubId), chargerAccueilData(resolvedClubId), chargerRolePermissions(resolvedClubId), chargerRoleCategoriesAccess(resolvedClubId), chargerEvenements(resolvedClubId), chargerOrganigramme(resolvedClubId), chargerParentsClub(), chargerInventaire(resolvedClubId), chargerInvitationsEducateurEnvoyees(resolvedClubId), chargerNbDemandesSaison(resolvedClubId)])
     setLoading(false)
   }
 
@@ -1847,15 +1846,6 @@ export default function DashboardClub() {
       .eq('club_id', uid)
       .order('nom')
     setCategories(data || [])
-  }
-
-  const chargerAvisClub = async (uid) => {
-    const { data } = await supabase
-      .from('avis')
-      .select('*, auteur:profiles_public!avis_auteur_id_fkey(prenom, nom, plan)')
-      .eq('cible_id', uid)
-      .order('created_at', { ascending: false })
-    setAvisRecus(data || [])
   }
 
   // Compteur de l'onglet Éducateurs : demandes des coachs à traiter (circuit saisons).
@@ -5060,7 +5050,6 @@ export default function DashboardClub() {
           <MoteurRecrutement userId={clubId} />
         )}
         {activeTab === 'profil' && canViewSection('profil') && (() => {
-          const moyenne = avisRecus.length ? avisRecus.reduce((s, a) => s + (a.note || 0), 0) / avisRecus.length : null
           const peutEditerProfil = canEditSection('profil')
           const titreBloc = { margin: 0, fontFamily: police.titre, fontWeight: 700, fontSize: '20px', letterSpacing: '0.02em', textTransform: 'uppercase', color: colors.text.primary }
           const carteProfil = { ...styleCarte(colors), padding: '20px' }
@@ -5074,7 +5063,7 @@ export default function DashboardClub() {
 
               <ParrainageWidget userId={clubId} accentColor={couleurClub(colors)} />
 
-              {/* Écusson + nom + note moyenne */}
+              {/* Écusson + nom (la note moyenne des avis est masquée pour le moment) */}
               <div style={{ ...carteProfil, display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
                 <div style={{ position: 'relative', flexShrink: 0 }}>
                   {club?.avatar_url
@@ -5090,14 +5079,6 @@ export default function DashboardClub() {
                 </div>
                 <div>
                   <p style={{ ...styleChiffreHeros(colors, 30), textTransform: 'uppercase', margin: '0 0 6px', letterSpacing: '0.01em' }}>{profilClubEdit.club || 'Nom du club'}</p>
-                  {moyenne !== null ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <Etoiles note={moyenne} />
-                      <span style={{ fontSize: '14px', color: colors.text.secondary }}><span style={styleMontant(colors, 18)}>{moyenne.toFixed(1)}</span> ({avisRecus.length} avis)</span>
-                    </div>
-                  ) : (
-                    <p style={{ fontSize: '14px', color: colors.text.secondary, margin: 0 }}>{t('club_aucun_avis_recu', lang)}</p>
-                  )}
                 </div>
               </div>
 
