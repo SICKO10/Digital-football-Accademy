@@ -192,6 +192,8 @@ Marche à suivre : `/clear`, `/model opus`, `/effort medium`, `/bloc 7 PLAN-bann
 
 - 2026-12-29 : **bloc 8 FAIT côté Claude (Sonnet 5.5)**, pas commité : API `upload-image` ouverte aux admins pour le seul usage `avatar_club`, section « Logo du club » dans l'outil Bannières clubs. Voir le journal du bloc 8.
 
+- 2026-12-29 : rappel de Kevin (logo et couleurs visibles chez club, joueur et éducateur affilié). Vérifié dans le code : principale OK pour les 3 ; secondaire manquait chez le joueur, corrigée (`DashboardJoueur.jsx`). Écart connu : `image_hero_url` (grande image choisie par le club dans Mon club, Identité) passe avant le logo dans le menu et l'en-tête de l'accueil des 3 dashboards (4 clubs sur 7 en ont une, dont AS Cannes). **Décision de Kevin : ne rien changer** ; l'outil affiche un encadré d'avertissement quand le club a cette image. Option écartée pour l'instant : bouton « retirer la grande image » (SQL, Opus).
+
 ## Reste à finir
 - **Bloc 7 : clos** (en prod, 9/9 et 42/42). **Bloc 8 : fait, commité et poussé le 2026-12-29 (dd31741, avec les 4 fichiers SQL du bloc 7)**, déploiement Vercel en cours ; reste le parcours écran de Kevin.
 - **Bloc 6, à faire par Kevin** : parcours écran (voir « Ce que Kevin teste » du bloc 6) sur AS Cannes. Les tests SQL 53/53 sont au vert (2026-12-29).

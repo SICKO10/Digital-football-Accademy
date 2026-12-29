@@ -111,6 +111,15 @@ export default function LogoClub({ club, c, onEnregistre }) {
         </div>
       </div>
 
+      {club.image_hero_url && (
+        <div role="note" style={{ display: 'flex', gap: '12px', alignItems: 'center', margin: '0 0 14px', padding: '10px 12px', borderRadius: '8px', border: `1px solid ${c.warn}`, maxWidth: '760px' }}>
+          <img src={club.image_hero_url} alt="" style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: '8px', flexShrink: 0 }} />
+          <p style={{ margin: 0, fontSize: '12px', color: c.text, lineHeight: 1.5 }}>
+            Ce club a aussi choisi une grande image de logo (Mon club, Identité). Elle passe avant le logo ci-dessus dans le menu et l'en-tête de l'accueil, chez le club, ses éducateurs et ses joueurs. Le logo posé ici s'affiche partout ailleurs (bannières, cartes, documents).
+          </p>
+        </div>
+      )}
+
       {verdict?.erreur && <p role="alert" style={{ margin: '0 0 12px', fontSize: '13px', fontWeight: 600, color: c.danger }}>{verdict.erreur}</p>}
       {verdict && !verdict.erreur && verdict.avertissements.map(a => (
         <p key={a} role="status" style={{ margin: '0 0 8px', fontSize: '12px', color: c.warn, lineHeight: 1.5 }}>{a}</p>

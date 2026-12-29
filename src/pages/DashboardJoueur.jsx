@@ -480,7 +480,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
   const [clubIdInventaire, setClubIdInventaire] = useState(null)
   const [clubAffilieInfo, setClubAffilieInfo] = useState(null) // { club, avatar_url, couleur_principale } — logo/nom du club affilié, pour l'en-tête d'accueil
   const [annoncesClub, setAnnoncesClub] = useState([])
-  useDonnerCouleurClub(loading ? undefined : (clubAffilieInfo?.couleur_principale ?? null))
+  useDonnerCouleurClub(loading ? undefined : (clubAffilieInfo?.couleur_principale ?? null), clubAffilieInfo?.couleur_secondaire ?? null)
   const [annoncesLuesIds, setAnnoncesLuesIds] = useState(new Set())
   const [champsEquipement, setChampsEquipement] = useState([])
   const [mesTailles, setMesTailles] = useState([])
@@ -1074,7 +1074,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
     const { data: ce } = await supabase.from('club_educateurs').select('club_id').eq('educateur_id', a.educateur_id).eq('statut', 'accepte').maybeSingle()
     if (!ce?.club_id) { setClubIdInventaire(null); setClubAffilieInfo(null); setChampsEquipement([]); setMesTailles([]); setEquipementPret(null); setEquipementCommande(null); setPackAttribue(null); return null }
     setClubIdInventaire(ce.club_id)
-    supabase.from('profiles_public').select('club, avatar_url, couleur_principale, image_fond_url, image_hero_url, slogan').eq('id', ce.club_id).maybeSingle().then(({ data }) => setClubAffilieInfo(data || null))
+    supabase.from('profiles_public').select('club, avatar_url, couleur_principale, couleur_secondaire, image_fond_url, image_hero_url, slogan').eq('id', ce.club_id).maybeSingle().then(({ data }) => setClubAffilieInfo(data || null))
     const [{ data: attribution }, { data: tailles }, { data: commande }] = await Promise.all([
       supabase.from('equipement_attributions').select('*, pack:pack_id(*)').eq('club_id', ce.club_id).eq('user_id', uid).maybeSingle(),
       supabase.from('equipement_tailles').select('*').eq('user_id', uid),

@@ -49,7 +49,7 @@ export default function BannieresClubs() {
   useEffect(() => {
     let annule = false
     supabase.from('profiles')
-      .select('id, club, avatar_url, couleur_principale, couleur_secondaire')
+      .select('id, club, avatar_url, image_hero_url, couleur_principale, couleur_secondaire')
       .eq('plan', 'club')
       .order('club', { ascending: true })
       .then(({ data, error }) => {
