@@ -38,6 +38,7 @@ import CreerCategorie from '../components/categories/CreerCategorie'
 import GrilleConvocations from '../components/categories/GrilleConvocations'
 import ChangerModeCategorie from '../components/categories/ChangerModeCategorie'
 import FicheJoueurCategorie from '../components/categories/FicheJoueurCategorie'
+import ReglageChiffresNutrition from '../components/ReglageChiffresNutrition'
 import BlocDisciplineJoueur from '../components/discipline/BlocDisciplineJoueur'
 import EcartsInternes from '../components/discipline/EcartsInternes'
 import DecisionsASaisir from '../components/discipline/DecisionsASaisir'
@@ -7270,6 +7271,7 @@ export default function DashboardClub() {
               )}
 
               <FicheJoueurCategorie ficheId={j.id} />
+              <ReglageChiffresNutrition joueurId={j.joueur_id} style={{ marginBottom: '1rem' }} />
               <BlocDisciplineJoueur ficheId={j.id} />
               <EcartsInternes ficheId={j.id} lectureSeule />
 

@@ -19,27 +19,31 @@ function Jauge({ valeur, couleur, libelle }) {
   )
 }
 
-export function TutorielNutrition({ onFermer }) {
+export function TutorielNutrition({ onFermer, chiffres = false }) {
   const colors = useColors()
   const etapes = [
     {
       titre: 'Ce que tu trouves ici',
-      texte: 'Ta nutrition en trois gestes : un plan pour la journée, un journal pour noter ce que tu manges, un suivi pour voir ton évolution.',
+      texte: chiffres
+        ? 'Ta nutrition en trois gestes : un plan pour la journée, un journal pour noter ce que tu manges, un suivi pour voir ton évolution.'
+        : 'Ta nutrition en trois gestes : des repères pour la journée, un journal pour noter ce que tu manges, des recettes pour t\'inspirer.',
       visuel: (
         <div style={{ display: 'flex', gap: '10px', width: '100%' }}>
           <Carte titre="Mon plan" texte="Ce qu'il te faut aujourd'hui" couleur={colors.accent.green} icone={<IcoPlan />} />
           <Carte titre="Journal" texte="Tes repas notés" couleur={colors.accent.blue} icone={<IcoJournal />} />
-          <Carte titre="Poids" texte="Ton évolution" couleur={colors.accent.orange} icone={<IcoPoids />} />
+          {chiffres
+            ? <Carte titre="Poids" texte="Ton évolution" couleur={colors.accent.orange} icone={<IcoPoids />} />
+            : <Carte titre="Recettes" texte="Des idées de repas" couleur={colors.accent.orange} icone={<IcoPlan />} />}
         </div>
       ),
     },
     {
       titre: 'Un plan qui change avec ta journée',
-      texte: 'Tu ne manges pas pareil un jour de match et un jour de repos. Choisis le type de journée, et tes calories et tes conseils s\'adaptent.',
+      texte: 'Tu ne manges pas pareil un jour de match et un jour de repos. Choisis le type de journée, et ' + (chiffres ? 'tes calories et ' : '') + 'tes conseils s\'adaptent.',
       astuce: 'Si tu es dans une équipe, ton calendrier choisit le bon type de journée pour toi. Tu peux le changer à la main.',
       visuel: <Onglets items={['Jour de match', 'Veille de match', 'Lendemain de match', 'Entraînement', 'Repos']} actif="Entraînement" couleur={colors.accent.green} />,
     },
-    {
+    chiffres && {
       titre: 'Lire tes chiffres',
       texte: 'Le grand nombre est ton objectif de calories pour la journée. Dessous, trois repères :',
       points: [
@@ -63,12 +67,17 @@ export function TutorielNutrition({ onFermer }) {
         <Formulaire colonnes={1} champs={[['Ajouter à quel repas', 'Déjeuner'], ['Rechercher un aliment', 'poulet']]} />
       ),
     },
-    {
+    chiffres ? {
       titre: 'Suivre ton évolution',
       texte: 'Pèse-toi une fois par semaine dans Poids, et regarde le Rapport pour comparer tes journées à ton objectif.',
       astuce: 'Ton poste et ton objectif se changent dans Profil. Les conseils et les calories se mettent à jour tout de suite.',
       visuel: <Onglets items={['Mon plan', 'Journal', 'Recettes', 'Éducation', 'Rapport', 'Poids', 'Profil']} actif="Poids" couleur={colors.accent.green} />,
+    } : {
+      titre: 'Apprendre et t\'inspirer',
+      texte: 'Dans Recettes, des idées de repas pour chaque type de journée. Dans Éducation, tout pour comprendre ce qui aide ton corps à jouer et à récupérer.',
+      astuce: 'Tes repères sont adaptés à ton âge. Ton éducateur peut afficher les chiffres si un professionnel de santé le conseille.',
+      visuel: <Onglets items={['Mon plan', 'Journal', 'Recettes', 'Éducation', 'Profil']} actif="Recettes" couleur={colors.accent.green} />,
     },
-  ]
+  ].filter(Boolean)
   return <TutorielModal titre="Nutrition" etapes={etapes} accent={colors.accent.green} onFermer={onFermer} />
 }

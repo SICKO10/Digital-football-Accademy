@@ -15,11 +15,15 @@ import TuileChiffre from './TuileChiffre'
 // calendrier (type de journée détecté). Le calcul reste celui de
 // lib/nutrition.js, fait par NutritionDashboard.
 export default function NutritionAccueil({
-  profil, tdee, macros, typeJournee, typeJourneeAuto, typesJournee, conseil,
+  profil, chiffres = false, phraseReperes = '', tdee, macros, typeJournee, typeJourneeAuto, typesJournee, conseil,
   totauxJour, aNoteAujourdHui, lignesSemaine, semaineEstExemple,
   onChangerType, onNaviguer, isMobile,
 }) {
   const colors = useColors()
+
+  // Chiffres cachés : on garde les repères simples, sans objectif de calories, kcal ni grammes
+  // personnels (ni conseil fondé sur le poids ou sur une réduction).
+  const conseilsAffiches = chiffres ? conseil.conseils : conseil.conseils.filter(c => !/kg|Réduire|Réduis/.test(c))
 
   const consommees = Math.round(totauxJour.calories)
   const restantes = tdee - consommees
@@ -28,7 +32,9 @@ export default function NutritionAccueil({
   const couleurBarre = depasse ? colors.accent.orange : colors.accent.green
 
   const conseilPoste = CONSEILS_POSTE[profil.poste]
-  const conseilObjectif = CONSEILS_OBJECTIF[profil.objectif]
+  // Chiffres cachés : les conseils de prise de masse et de perte de poids parlent de calories et de pesée, on les retire.
+  const objectifAvecChiffres = profil.objectif === 'prise_masse' || profil.objectif === 'perte_poids'
+  const conseilObjectif = !chiffres && objectifAvecChiffres ? null : CONSEILS_OBJECTIF[profil.objectif]
   const precaution = precautionAge(profil)
 
   const phraseAuto = {
@@ -62,25 +68,36 @@ export default function NutritionAccueil({
       <Carte identite isMobile={isMobile} style={{ marginBottom: spacing['4xl'], borderLeft: `${forme.lisere} solid ${colors.accent.green}` }}>
         <TitreSection couleur={colors.accent.green}>Aujourd'hui · {conseil.titre}</TitreSection>
 
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: spacing.md, flexWrap: 'wrap' }}>
-          <span style={{ fontFamily: police.titre, fontSize: isMobile ? '48px' : '56px', fontWeight: 800, lineHeight: 1, letterSpacing: '0.5px', color: colors.text.primary }}>{consommees}</span>
-          <span style={{ fontFamily: police.titre, fontSize: fontSize['6xl'], fontWeight: 600, color: colors.text.faint }}>/ {tdee} kcal</span>
-        </div>
+        {chiffres ? (
+          <>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: spacing.md, flexWrap: 'wrap' }}>
+              <span style={{ fontFamily: police.titre, fontSize: isMobile ? '48px' : '56px', fontWeight: 800, lineHeight: 1, letterSpacing: '0.5px', color: colors.text.primary }}>{consommees}</span>
+              <span style={{ fontFamily: police.titre, fontSize: fontSize['6xl'], fontWeight: 600, color: colors.text.faint }}>/ {tdee} kcal</span>
+            </div>
 
-        <div role="progressbar" aria-valuemin={0} aria-valuemax={tdee} aria-valuenow={consommees} aria-label="Calories notées aujourd'hui"
-          style={{ background: colors.background.raised, borderRadius: forme.rayonPastille, height: spacing.md, margin: `${spacing['2xl']} 0 ${spacing.lg}`, overflow: 'hidden' }}>
-          <div style={{ background: couleurBarre, width: `${part * 100}%`, height: '100%', borderRadius: forme.rayonPastille }} />
-        </div>
+            <div role="progressbar" aria-valuemin={0} aria-valuemax={tdee} aria-valuenow={consommees} aria-label="Calories notées aujourd'hui"
+              style={{ background: colors.background.raised, borderRadius: forme.rayonPastille, height: spacing.md, margin: `${spacing['2xl']} 0 ${spacing.lg}`, overflow: 'hidden' }}>
+              <div style={{ background: couleurBarre, width: `${part * 100}%`, height: '100%', borderRadius: forme.rayonPastille }} />
+            </div>
 
-        <p style={{ margin: 0, fontSize: fontSize.xl, color: colors.text.secondary }}>
-          {!aNoteAujourdHui
-            ? 'Tu n\'as encore rien noté aujourd\'hui. Ton objectif du jour est de ' + tdee + ' kcal.'
-            : depasse
-              ? `Tu as dépassé ton objectif de ${consommees - tdee} kcal.`
-              : restantes > 0
-                ? `Il te reste ${restantes} kcal pour atteindre ton objectif.`
-                : 'Objectif du jour atteint.'}
-        </p>
+            <p style={{ margin: 0, fontSize: fontSize.xl, color: colors.text.secondary }}>
+              {!aNoteAujourdHui
+                ? 'Tu n\'as encore rien noté aujourd\'hui. Ton objectif du jour est de ' + tdee + ' kcal.'
+                : depasse
+                  ? `Tu as dépassé ton objectif de ${consommees - tdee} kcal.`
+                  : restantes > 0
+                    ? `Il te reste ${restantes} kcal pour atteindre ton objectif.`
+                    : 'Objectif du jour atteint.'}
+            </p>
+          </>
+        ) : (
+          <>
+            <p style={{ margin: 0, fontSize: fontSize.xl, lineHeight: 1.5, color: colors.text.secondary }}>
+              {aNoteAujourdHui ? 'Bien joué, tu as noté tes repas aujourd\'hui.' : 'Tu n\'as encore rien noté aujourd\'hui.'} Regarde les repères de la journée plus bas.
+            </p>
+            {phraseReperes && <p style={{ margin: `${spacing.lg} 0 0`, fontSize: fontSize.md, lineHeight: 1.5, color: colors.text.faint }}>{phraseReperes}</p>}
+          </>
+        )}
 
         <div style={{ marginTop: spacing['3xl'] }}>
           <button style={bouton} onClick={() => onNaviguer('journal')}>
@@ -103,16 +120,16 @@ export default function NutritionAccueil({
         </div>
       </Carte>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: isMobile ? spacing.md : spacing.lg, marginBottom: spacing['4xl'] }}>
+      {chiffres && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: isMobile ? spacing.md : spacing.lg, marginBottom: spacing['4xl'] }}>
         <TuileChiffre style={{ borderRadius: forme.rayonCarte }} isMobile={isMobile} couleur={colors.accent.amber} valeur={`${macros.glucides_g} g`} libelle={`Glucides · ${macros.glucides_pct} %`} />
         <TuileChiffre style={{ borderRadius: forme.rayonCarte }} isMobile={isMobile} couleur={colors.accent.blue} valeur={`${macros.proteines_g} g`} libelle={`Protéines · ${macros.proteines_pct} %`} />
         <TuileChiffre style={{ borderRadius: forme.rayonCarte }} isMobile={isMobile} couleur={colors.accent.orange} valeur={`${macros.lipides_g} g`} libelle={`Lipides · ${macros.lipides_pct} %`} />
-      </div>
+      </div>}
 
       <Carte identite isMobile={isMobile} style={{ marginBottom: spacing['4xl'] }}>
         <TitreSection couleur={conseil.couleur}>{conseil.titre}</TitreSection>
         <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
-          {conseil.conseils.map((c, i) => (
+          {conseilsAffiches.map((c, i) => (
             <li key={i} style={{ display: 'flex', gap: spacing.lg, fontSize: fontSize.lg, lineHeight: 1.5, color: colors.text.secondary }}>
               <span aria-hidden="true" style={{ flexShrink: 0, width: spacing.md, height: spacing.md, borderRadius: forme.rayonPastille, background: conseil.couleur, marginTop: '6px' }} />
               <span>{c}</span>
@@ -121,7 +138,7 @@ export default function NutritionAccueil({
         </ul>
       </Carte>
 
-      {(conseilPoste || conseilObjectif) && (
+      {(conseilPoste || conseilObjectif || precaution) && (
         <Carte identite isMobile={isMobile} style={{ marginBottom: spacing['4xl'] }}>
           <TitreSection>Pour ton profil</TitreSection>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? spacing['3xl'] : spacing['5xl'] }}>
@@ -163,7 +180,7 @@ export default function NutritionAccueil({
           <div key={l.cle} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: spacing.lg, padding: `${spacing.lg} 0`, borderTop: i === 0 ? 'none' : `1px solid ${colors.border.subtle}` }}>
             <span style={{ width: isMobile ? '84px' : '120px', flexShrink: 0, fontSize: fontSize.lg, color: colors.text.secondary }}>{l.jour}</span>
             <span style={{ flex: 1, minWidth: 0, fontSize: fontSize.md, fontWeight: 600, color: l.couleur }}>{l.libelle}</span>
-            <span style={{ fontSize: fontSize.lg, fontWeight: 700, color: colors.text.primary }}>{l.calories} kcal</span>
+            {chiffres && <span style={{ fontSize: fontSize.lg, fontWeight: 700, color: colors.text.primary }}>{l.calories} kcal</span>}
           </div>
         ))}
       </Carte>
@@ -171,7 +188,9 @@ export default function NutritionAccueil({
       <Carte identite isMobile={isMobile}>
         <TitreSection>Comment c'est calculé</TitreSection>
         <p style={{ margin: 0, fontSize: fontSize.lg, lineHeight: 1.6, color: colors.text.secondary }}>
-          Ton plan part de ton poids, de ta taille, de ton âge, de ton nombre d'entraînements par semaine, de ton poste et de ton objectif. C'est une estimation de départ, pas un avis médical : écoute aussi ton énergie et ta récupération.
+          {chiffres
+            ? 'Ton plan part de ton poids, de ta taille, de ton âge, de ton nombre d\'entraînements par semaine, de ton poste et de ton objectif. C\'est une estimation de départ, pas un avis médical : écoute aussi ton énergie et ta récupération.'
+            : 'Tes repères suivent ton type de journée : match, entraînement, récupération ou repos. Mange à ta faim, bois régulièrement et écoute ton énergie et ta récupération.'}
         </p>
         <div style={{ marginTop: spacing['3xl'] }}>
           <button style={boutonDiscret} onClick={() => onNaviguer('profil')}>Modifier mon profil</button>

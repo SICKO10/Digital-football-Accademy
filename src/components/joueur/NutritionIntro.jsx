@@ -14,8 +14,16 @@ const ETAPES = [
   { titre: 'Tu suis ton plan', texte: 'Chaque jour, tu vois quoi manger, tu notes tes repas et tu suis ton poids.' },
 ]
 
-export default function NutritionIntro({ onCommencer, onTutoriel, isMobile }) {
+// Version sans chiffres personnels (joueur mineur ou âge pas encore connu).
+const ETAPES_REPERES = [
+  ETAPES[0],
+  { titre: 'On prépare tes repères', texte: 'Veille et jour de match, récupération, hydratation : des conseils adaptés à ta journée.' },
+  { titre: 'Tu suis ton plan', texte: 'Chaque jour, tu vois quoi privilégier et tu notes tes repas.' },
+]
+
+export default function NutritionIntro({ onCommencer, onTutoriel, isMobile, chiffres = false }) {
   const colors = useColors()
+  const etapes = chiffres ? ETAPES : ETAPES_REPERES
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.lg, marginBottom: spacing['4xl'] }}>
@@ -36,7 +44,7 @@ export default function NutritionIntro({ onCommencer, onTutoriel, isMobile }) {
         </p>
 
         <ol style={{ margin: `${spacing['4xl']} 0 0`, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: isMobile ? spacing['3xl'] : spacing['4xl'] }}>
-          {ETAPES.map((e, i) => (
+          {etapes.map((e, i) => (
             <li key={e.titre} style={{ display: 'flex', gap: spacing.xl, alignItems: 'flex-start', minWidth: 0 }}>
               <span style={{ flexShrink: 0, width: '28px', height: '28px', borderRadius: forme.rayonPastille, background: colors.accent.green, color: colors.black, fontFamily: police.titre, fontSize: fontSize['3xl'], fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
               <div style={{ minWidth: 0 }}>

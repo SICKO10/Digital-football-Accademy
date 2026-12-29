@@ -10,6 +10,10 @@ import BoutonTutoriel from './tutoriels/BoutonTutoriel'
 import { TutorielNutrition } from './tutoriels/TutorielsJoueur'
 import { tutorielDejaVu, marquerTutorielVu, useTutorielsVus } from '../lib/tutoriels'
 import { cadrePage } from '../lib/cadrePage'
+import { lireEtatChiffres } from '../lib/nutritionMineurs'
+
+// Phrase montrée au joueur dont les chiffres (calories, poids) sont cachés : neutre, sans parler de poids.
+const PHRASE_REPERES = 'Tes repères sont adaptés à ton âge. Ton éducateur peut afficher les chiffres si un professionnel de santé le conseille.'
 
 const REPAS_LABELS = {
   petit_dejeuner: 'Petit déjeuner',
@@ -125,7 +129,7 @@ const ALIMENTS_BASE = [
   { nom: 'Edamame', cal100: 121, prot: 11, gluc: 8.9, lip: 5.2 },
 ].map((a, i) => ({ ...a, id: `local_${i}` }))
 
-function RecetteCard({ recette, onAjouter }) {
+function RecetteCard({ recette, onAjouter, chiffres = false }) {
   const colors = useColors()
   const [ouvert, setOuvert] = useState(false)
   const [imageEnErreur, setImageEnErreur] = useState(false)
@@ -136,10 +140,12 @@ function RecetteCard({ recette, onAjouter }) {
           <div style={{ color: colors.text.primary, fontWeight: 700, fontSize: '14px' }}>{recette.nom}</div>
           <div style={{ color: colors.text.faint, fontSize: '11px', marginTop: '2px' }}>{recette.timing}</div>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ color: colors.accent.green, fontWeight: 800, fontSize: '16px' }}>{recette.calories}</div>
-          <div style={{ color: colors.text.faint, fontSize: '10px' }}>kcal</div>
-        </div>
+        {chiffres && (
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ color: colors.accent.green, fontWeight: 800, fontSize: '16px' }}>{recette.calories}</div>
+            <div style={{ color: colors.text.faint, fontSize: '10px' }}>kcal</div>
+          </div>
+        )}
       </div>
 
       {ouvert && (
@@ -164,7 +170,7 @@ function RecetteCard({ recette, onAjouter }) {
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: '16px', marginBottom: '14px' }}>
+            {chiffres && <div style={{ display: 'flex', gap: '16px', marginBottom: '14px' }}>
               {[
                 { label: 'Glucides', val: recette.glucides_g, color: colors.accent.amber },
                 { label: 'Protéines', val: recette.proteines_g, color: colors.accent.green },
@@ -175,7 +181,7 @@ function RecetteCard({ recette, onAjouter }) {
                   <div style={{ color: colors.text.faint, fontSize: '10px' }}>{m.label}</div>
                 </div>
               ))}
-            </div>
+            </div>}
 
             <div style={{ marginBottom: '12px' }}>
               <div style={{ color: colors.text.faint, fontSize: '11px', fontWeight: 700, marginBottom: '6px' }}>INGRÉDIENTS</div>
@@ -231,6 +237,9 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
   const [educationSousSection, setEducationSousSection] = useState('macros')
   const [semaineReelle, setSemaineReelle] = useState(null) // null = pas affilié, repli sur PROGRAMME_SEMAINE générique
   const [loading, setLoading] = useState(true)
+  // État des chiffres (calories, poids). Tant qu'il n'est pas lu, ou en cas de doute, ils restent cachés.
+  const [etat, setEtat] = useState(null)
+  const chiffres = etat?.visibles === true
 
   const chargerJournalSemaine = async () => {
     const il7j = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)
@@ -305,6 +314,7 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
       }
       setJournal(j || [])
       setPoidsHisto(pds || [])
+      setEtat(await lireEtatChiffres(supabase, { ageNutrition: p?.age }))
       setLoading(false)
       await chargerJournalSemaine()
       await detecterTypeJourneeAuto()
@@ -353,6 +363,7 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
     }, { onConflict: 'joueur_id' }).select().single()
     if (error) { console.error('sauvegarderProfil error:', error); alert('Erreur : ' + error.message); return }
     setProfil(data)
+    setEtat(await lireEtatChiffres(supabase, { ageNutrition: data?.age }))
     setOnglet('plan')
   }
 
@@ -437,7 +448,7 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
   // Le tutoriel s'ouvre seul une fois, à la première arrivée sur le plan
   // (profil créé), puis seul le bouton « Tutoriel » le relance.
   const tutoAffiche = tutoOuvert || (!!profil && !tutoFerme && !tutorielDejaVu('nutrition_joueur', joueurId))
-  const modalTuto = tutoAffiche ? <TutorielNutrition onFermer={fermerTuto} /> : null
+  const modalTuto = tutoAffiche ? <TutorielNutrition onFermer={fermerTuto} chiffres={chiffres} /> : null
 
   if (loading) return <div style={{ ...cadre, color: colors.text.faint, fontSize: '13px', textAlign: 'center' }}>Chargement…</div>
 
@@ -445,7 +456,7 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
   if (!profil && !introVue) {
     return (
       <div style={cadre}>
-        <NutritionIntro onCommencer={() => setIntroVue(true)} onTutoriel={() => setTutoOuvert(true)} isMobile={isMobile} />
+        <NutritionIntro onCommencer={() => setIntroVue(true)} onTutoriel={() => setTutoOuvert(true)} isMobile={isMobile} chiffres={chiffres} />
         {modalTuto}
       </div>
     )
@@ -550,7 +561,7 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
 
   const renderPlan = () => (
     <NutritionAccueil
-      profil={profil} tdee={tdee} macros={macros} typeJournee={typeJournee} typeJourneeAuto={typeJourneeAuto}
+      profil={profil} chiffres={chiffres} phraseReperes={PHRASE_REPERES} tdee={tdee} macros={macros} typeJournee={typeJournee} typeJourneeAuto={typeJourneeAuto}
       typesJournee={TYPE_JOURNEE_OPTIONS} conseil={conseil} totauxJour={totauxJour} aNoteAujourdHui={journal.length > 0}
       lignesSemaine={lignesSemaine} semaineEstExemple={!semaineReelle}
       onChangerType={setTypeJournee} onNaviguer={setOnglet} isMobile={isMobile}
@@ -562,7 +573,8 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
     const groupes = Object.keys(REPAS_LABELS).reduce((acc, repas) => { acc[repas] = journal.filter(j => j.repas === repas); return acc }, {})
     return (
       <div>
-        <div style={s.card}>
+        {!chiffres && <p style={{ color: colors.text.faint, fontSize: '12px', margin: '0 0 14px', lineHeight: 1.5 }}>{PHRASE_REPERES}</p>}
+        {chiffres && <div style={s.card}>
           <div style={{ color: colors.accent.green, fontWeight: 700, fontSize: '12px', marginBottom: '10px' }}>RÉSUMÉ AUJOURD'HUI</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', textAlign: 'center' }}>
             {[
@@ -578,7 +590,7 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
               </div>
             ))}
           </div>
-        </div>
+        </div>}
 
         <div style={s.card}>
           <div style={{ marginBottom: '10px' }}>
@@ -604,10 +616,12 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
                         <div style={{ color: colors.text.primary, fontSize: '13px' }}>{aliment.nom}</div>
                         {aliment.marque && <div style={{ color: colors.text.faint, fontSize: '11px' }}>{aliment.marque}</div>}
                       </div>
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ color: colors.accent.green, fontWeight: 700, fontSize: '12px' }}>{aliment.cal100} kcal/100g</div>
-                        <div style={{ color: colors.text.faint, fontSize: '10px' }}>P:{aliment.prot}g G:{aliment.gluc}g L:{aliment.lip}g</div>
-                      </div>
+                      {chiffres && (
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <div style={{ color: colors.accent.green, fontWeight: 700, fontSize: '12px' }}>{aliment.cal100} kcal/100g</div>
+                          <div style={{ color: colors.text.faint, fontSize: '10px' }}>P:{aliment.prot}g G:{aliment.gluc}g L:{aliment.lip}g</div>
+                        </div>
+                      )}
                     </div>
                     <div style={{ color: aliment.source === 'local' ? colors.accent.green : colors.accent.blue, fontSize: '10px', marginTop: '2px', fontWeight: 600 }}>
                       {aliment.source === 'local' ? 'Base locale' : 'USDA'}
@@ -628,10 +642,12 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
                   <div style={{ color: colors.text.primary, fontSize: '13px' }}>{item.aliment_nom}</div>
                   <div style={{ color: colors.text.faint, fontSize: '11px' }}>{item.quantite_g}g</div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ color: colors.accent.green, fontWeight: 700, fontSize: '13px' }}>{Math.round(item.calories)} kcal</div>
-                  <div style={{ color: colors.text.faint, fontSize: '11px' }}>G:{Math.round(item.glucides_g)}g P:{Math.round(item.proteines_g)}g L:{Math.round(item.lipides_g)}g</div>
-                </div>
+                {chiffres && (
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ color: colors.accent.green, fontWeight: 700, fontSize: '13px' }}>{Math.round(item.calories)} kcal</div>
+                    <div style={{ color: colors.text.faint, fontSize: '11px' }}>G:{Math.round(item.glucides_g)}g P:{Math.round(item.proteines_g)}g L:{Math.round(item.lipides_g)}g</div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -709,17 +725,18 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
             <button key={t.value} onClick={() => setTypeJournee(t.value)} style={s.pillTab(typeJournee === t.value)}>{t.label}</button>
           ))}
         </div>
+        {!chiffres && <p style={{ color: colors.text.faint, fontSize: '12px', margin: '0 0 12px', lineHeight: 1.5 }}>{PHRASE_REPERES}</p>}
         <div style={{ color: colors.text.faint, fontSize: '12px', marginBottom: '16px' }}>
           {recettesJour.length} recette{recettesJour.length > 1 ? 's' : ''} recommandée{recettesJour.length > 1 ? 's' : ''} pour ce type de journée
         </div>
-        {recettesJour.map((recette, i) => <RecetteCard key={i} recette={recette} onAjouter={() => ajouterRecetteJournal(recette)} />)}
+        {recettesJour.map((recette, i) => <RecetteCard key={i} chiffres={chiffres} recette={recette} onAjouter={() => ajouterRecetteJournal(recette)} />)}
       </div>
     )
   }
 
   // ── Onglet Éducation (macros / comparateur / hydratation) ──────────────
   const renderEducation = () => (
-    <EducationNutrition sousSection={educationSousSection} setSousSection={setEducationSousSection} profil={profil} />
+    <EducationNutrition sousSection={educationSousSection} setSousSection={setEducationSousSection} profil={chiffres ? profil : null} />
   )
 
   // ── Onglet Rapport (moyennes 7 derniers jours) ──────────────────────────
@@ -819,10 +836,10 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
     { id: 'journal', label: 'Journal' },
     { id: 'recettes', label: 'Recettes' },
     { id: 'education', label: 'Éducation' },
-    { id: 'rapport', label: 'Rapport' },
-    { id: 'poids', label: 'Poids' },
+    { id: 'rapport', label: 'Rapport', chiffres: true },
+    { id: 'poids', label: 'Poids', chiffres: true },
     { id: 'profil', label: 'Profil' },
-  ]
+  ].filter(o => chiffres || !o.chiffres)
 
   return (
     <div style={cadre}>
@@ -839,8 +856,8 @@ export default function NutritionDashboard({ joueurId, educateurId, isMobile = f
       {onglet === 'journal' && renderJournal()}
       {onglet === 'recettes' && renderRecettes()}
       {onglet === 'education' && renderEducation()}
-      {onglet === 'rapport' && renderRapport()}
-      {onglet === 'poids' && renderPoids()}
+      {chiffres && onglet === 'rapport' && renderRapport()}
+      {chiffres && onglet === 'poids' && renderPoids()}
     </div>
   )
 }

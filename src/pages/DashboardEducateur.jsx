@@ -129,6 +129,7 @@ import { calculerExpirationConvocation } from '../lib/convocations'
 import { chargerCategorieCommune } from '../components/categories/chargerCategorieCommune'
 import BandeauEffectifCommun from '../components/categories/BandeauEffectifCommun'
 import FicheJoueurCategorie from '../components/categories/FicheJoueurCategorie'
+import ReglageChiffresNutrition from '../components/ReglageChiffresNutrition'
 import BlocDisciplineJoueur from '../components/discipline/BlocDisciplineJoueur'
 import EcartsInternes from '../components/discipline/EcartsInternes'
 import GrilleConvocations from '../components/categories/GrilleConvocations'
@@ -7885,6 +7886,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                       })()}
 
                       <div style={{ marginBottom: '1rem' }}><FicheJoueurCategorie ficheId={j.id} /></div>
+                      <ReglageChiffresNutrition joueurId={j.joueur_id} style={{ marginBottom: '1rem' }} />
                       <div style={{ marginBottom: '1rem' }}><BlocDisciplineJoueur ficheId={j.id} lectureSeule={clubAffilieAccepte} /></div>
                       <EcartsInternes ficheId={j.id} />
 
