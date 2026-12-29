@@ -96,8 +96,9 @@ import { GROUPES_CLUB, sousOngletsAccessibles, entreeDeLOnglet, etapeMonClubDeLO
 
 // Photo d'en-tête par onglet (public/images/bannieres-club/<nom>.jpg). Les onglets absents n'en ont pas.
 // Photos qui portent déjà leur grand titre au centre : affichées seules, sans titre par-dessus.
-const PHOTO_SEULE = ['configuration', 'profil']
+const PHOTO_SEULE = ['configuration', 'profil', 'mon_club']
 const BANNIERE_PAR_ONGLET = {
+  newsletter: 'newsletter', taches: 'taches', evenements: 'evenements', mon_club: 'mon-club',
   categories: 'categories', planning: 'planning', classements: 'stats-equipe', bibliotheque: 'bibliotheque', deplacements: 'deplacements', discipline: 'discipline',
   educateurs: 'educateurs', projet_sportif: 'projet-sportif', budget: 'finance', sponsors: 'finance',
   configuration: 'configuration', profil: 'profil',
