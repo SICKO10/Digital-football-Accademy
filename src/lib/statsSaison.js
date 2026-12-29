@@ -139,7 +139,10 @@ const moy2 = (n, total) => (total > 0 ? Number((n / total).toFixed(2)) : null)
 // Bilan d'une équipe sur une saison déjà filtrée. Entrées : matchs, séances (avec
 // presences_entrainement), blessures, valeurs RPE (nombres). Les rangs de
 // classement n'existent pas en base : seul le bilan par compétition est donné.
-export const bilanSaisonEquipe = ({ matchs, entrainements, blessures, rpes, aujourdHui }) => {
+// Présence : même règle que « Mon équipe » (taux de présence de l'effectif). Pour chaque joueur de
+// l'équipe et chaque séance passée : la saisie de l'éducateur, sinon la réponse du joueur au sondage
+// (`dispos[séanceId][profilJoueurId]`). Sans `joueursEquipe`, repli sur les seules présences saisies.
+export const bilanSaisonEquipe = ({ matchs, entrainements, blessures, rpes, aujourdHui, joueursEquipe, dispos = {} }) => {
   const joues = (matchs || []).filter(matchJoue).map(m => {
     const bp = parseInt(m.score_nous) || 0, bc = parseInt(m.score_eux) || 0
     return { ...m, bp, bc, res: resultatMatch(m).toLowerCase() }
@@ -161,10 +164,13 @@ export const bilanSaisonEquipe = ({ matchs, entrainements, blessures, rpes, aujo
     return { nom, matchs: l.length, v: l.filter(m => m.res === 'v').length, n: l.filter(m => m.res === 'n').length, d: l.filter(m => m.res === 'd').length }
   })
 
-  // Présence : toutes les présences saisies par le coach sur les séances comptables.
-  const presences = (entrainements || []).filter(e => seanceComptable(e.date, aujourdHui))
-    .flatMap(e => e.presences_entrainement || [])
-    .map(p => statutPresenceEffectif(p, null)).filter(Boolean)
+  const seancesPassees = (entrainements || []).filter(e => seanceComptable(e.date, aujourdHui))
+  const presences = joueursEquipe
+    ? seancesPassees.flatMap(e => joueursEquipe.map(j => statutPresenceEffectif(
+        (e.presences_entrainement || []).find(p => p.joueur_id === j.id),
+        j.joueur_id ? dispos[e.id]?.[j.joueur_id] : null,
+      ))).filter(Boolean)
+    : seancesPassees.flatMap(e => e.presences_entrainement || []).map(p => statutPresenceEffectif(p, null)).filter(Boolean)
   const presents = presences.filter(s => s === 'present' || s === 'convoque').length
 
   const rpeListe = (rpes || []).filter(x => typeof x === 'number' && !Number.isNaN(x))

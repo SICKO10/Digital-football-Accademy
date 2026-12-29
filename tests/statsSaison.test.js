@@ -141,3 +141,21 @@ test('vue d\'ensemble : on additionne les effectifs, pas les pourcentages', asyn
   assert.equal(c.presence, 45)
   assert.equal(cumulerBilans([]).victoires, null)
 })
+
+test('bilan de saison : la présence suit la règle de Mon équipe (appel, sinon sondage, séances à venir exclues)', () => {
+  const joueursEquipe = [{ id: 'j1', joueur_id: 'p1' }, { id: 'j2', joueur_id: 'p2' }, { id: 'j3', joueur_id: null }]
+  const entrainements = [
+    { id: 's1', date: '2026-09-01', presences_entrainement: [{ joueur_id: 'j1', statut: 'absent' }] },
+    { id: 's2', date: '2026-09-08', presences_entrainement: [{ joueur_id: 'j1', statut: 'present' }, { joueur_id: 'j3', statut: 'convoque' }] },
+    { id: 's3', date: '2999-01-01', presences_entrainement: [] },
+  ]
+  const dispos = { s1: { p2: 'present' }, s3: { p1: 'present', p2: 'present' } }
+  const b = bilanSaisonEquipe({ matchs: [], entrainements, blessures: [], rpes: [], aujourdHui: '2026-10-01', joueursEquipe, dispos })
+  // s1 : j1 absent, j2 present (sondage) ; s2 : j1 present, j3 convoqué (j2 sans donnée, non compté)
+  assert.equal(b.nbPresences, 4)
+  assert.equal(b.presents, 3)
+  assert.equal(b.presence, 75)
+  // Sans la liste des joueurs : seules les présences saisies comptent (ancien comportement).
+  const strict = bilanSaisonEquipe({ matchs: [], entrainements, blessures: [], rpes: [], aujourdHui: '2026-10-01' })
+  assert.equal(strict.nbPresences, 3)
+})
