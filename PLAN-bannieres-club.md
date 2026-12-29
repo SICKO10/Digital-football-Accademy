@@ -127,7 +127,7 @@ Marche à suivre pour le bloc 6 : `/clear`, `/model sonnet`, `/effort medium`, `
 
 ## Reste à finir
 - **Bloc 6, à faire par Kevin** : parcours écran (voir « Ce que Kevin teste » du bloc 6) sur AS Cannes. Les tests SQL 53/53 sont au vert (2026-12-29).
-- **Blocs 5 et 6 : commités (ee1647d) le 2026-12-29, pas poussés.** Push = production, seulement sur le « push » de Kevin.
+- **Blocs 5 et 6 : commités (ee1647d) et poussés le 2026-12-29 (42ff22e), déploiement Vercel en cours.** Reste le parcours écran de Kevin.
 - Bloc 6 : l'aperçu du défaut du club utilise la photo Digital Football « Planning » ; l'aperçu d'une rubrique avec photo perso la montre. Si la liste des photos est illisible (panne réseau), l'aperçu montre la photo par défaut (même limite que le bloc 2).
 - Bloc 4 : tests `supabase_bannieres_reglages_tests.sql` lancés par Kevin sur la vraie base le 2026-12-29 : **53/53 au vert, R00 « rien ne reste » OK**.
 - Bloc 5 : commit en attente (`git status` + `git diff` de DashboardClub.jsx avant, voir « Précautions ») ; push = production, seulement sur le « push » de Kevin.
