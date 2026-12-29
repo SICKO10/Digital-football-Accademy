@@ -114,7 +114,7 @@ export default function VueEnsembleStatEquipe({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}>
-      <TitreEcran style={{ marginBottom: 0 }} titre="Stat équipe"
+      <TitreEcran style={{ marginBottom: 0 }}
         surTitre={`${nomClub ? `${nomClub} · ` : ''}${libelleSaison(saison)}`}
         sousTitre={categories.length > 0 ? `${categories.length} équipe${categories.length > 1 ? 's' : ''}. Cliquez sur une équipe pour voir son détail.` : null} />
 

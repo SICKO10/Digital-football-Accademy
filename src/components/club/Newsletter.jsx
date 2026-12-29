@@ -116,7 +116,7 @@ export default function Newsletter({ clubId, auteurNom, auteurId, readOnly }) {
 
   return (
     <div>
-      <TitreEcran titre="Newsletter" sousTitre="Communications envoyées aux membres affiliés du club, dans l'app et par email." />
+      <TitreEcran sousTitre="Communications envoyées aux membres affiliés du club, dans l'app et par email." />
 
       {!readOnly && (
         <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start', marginBottom: '28px', flexWrap: 'wrap' }}>

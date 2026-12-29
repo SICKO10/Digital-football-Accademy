@@ -181,7 +181,7 @@ export default function TachesClub({ clubId, educateursAffilies, readOnly }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', width: '100%' }}>
-      <TitreEcran titre="Tâches & Responsabilités" sousTitre="Qui fait quoi dans le club : les responsabilités permanentes et les tâches à échéance." style={{ marginBottom: 0 }}
+      <TitreEcran sousTitre="Qui fait quoi dans le club : les responsabilités permanentes et les tâches à échéance." style={{ marginBottom: 0 }}
         actions={!readOnly && (
           <button type="button" onClick={ouvrirAjout} className={CLASSE_BOUTON} style={styleBoutonPrincipal(colors)}>
             <Icone icone={Plus} />{onglet === 'responsabilites' ? 'Nouvelle responsabilité' : 'Nouvelle tâche'}

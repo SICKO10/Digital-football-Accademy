@@ -22,7 +22,6 @@ export default function BibliothequeClub({ clubId, userId, peutEditer = false })
   return (
     <div>
       <TitreEcran
-        titre="Bibliothèque"
         sousTitre="Les procédés et les vidéos de votre club, à partager avec vos éducateurs."
       />
       <div role="tablist" className="df-onglets" style={{ ...coqueVars(colors, colors.accent.green), marginBottom: 16 }}>

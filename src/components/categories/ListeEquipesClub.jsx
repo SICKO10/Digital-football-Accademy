@@ -118,7 +118,6 @@ export default function ListeEquipesClub({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}>
       <TitreEcran
-        titre="Catégories & Équipes"
         sousTitre={<>
           {categories.length} équipe{categories.length > 1 ? 's' : ''} · {educateursAcceptes.length} éducateur{educateursAcceptes.length > 1 ? 's' : ''} · {joueursClub.length} joueur{joueursClub.length > 1 ? 's' : ''}
           {nbACompleter > 0 && (

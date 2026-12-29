@@ -4344,7 +4344,6 @@ export default function DashboardClub() {
               {/* ── Colonne principale ── */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0 }}>
                 <TitreEcran
-                  titre="Éducateurs"
                   sousTitre={<>{modeleOutilsClub ? `${educateursAcceptes.length} / ${placesEducateurs} places utilisées` : <>{educateursAcceptes.length} affilié{educateursAcceptes.length > 1 ? 's' : ''}{placesEducateurs != null ? ` sur ${placesEducateurs} inclus` : ''}</>} · {nbEquipesEncadrees} équipe{nbEquipesEncadrees > 1 ? 's' : ''} encadrée{nbEquipesEncadrees > 1 ? 's' : ''}</>}
                   actions={<BoutonHistoriqueSaison onClick={() => setHistoriqueSaison({ vue: 'educateurs' })} style={{ width: isMobile ? '100%' : 'auto' }} />}
                   style={{ marginBottom: 0 }}
@@ -4838,7 +4837,7 @@ export default function DashboardClub() {
           const formaterVal = (val) => val !== null && val !== undefined ? (typeof val === 'number' && !Number.isInteger(val) ? val.toFixed(1) : val) : '–'
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}>
-              <TitreEcran style={{ marginBottom: 0 }} titre="Stat équipe" surTitre={`${club?.club ? `${club.club} · ` : ''}${libelleSaison(saisonActuelle)}`}
+              <TitreEcran style={{ marginBottom: 0 }} surTitre={`${club?.club ? `${club.club} · ` : ''}${libelleSaison(saisonActuelle)}`}
                 sousTitre={catActive ? `${labelCategorie(catActive.nom)} ${catActive.equipe || ''}${catActive.educateur ? ` · ${catActive.educateur.prenom || ''} ${catActive.educateur.nom || ''}` : ''}` : 'Choisissez une équipe'}
                 actions={<>
                   <button type="button" className={CLASSE_BOUTON_SECONDAIRE} onClick={() => navigate({ pathname: location.pathname, search: '?onglet=classements' })} style={styleBoutonSecondaire(colors)}>← Toutes les équipes</button>
@@ -5071,7 +5070,7 @@ export default function DashboardClub() {
           const lienPaiement = palierStripe ? stripeUrl(palierStripe[cycleChoisiProfil], clubId, club?.email) : null
           return (
             <div style={{ maxWidth: '1100px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <TitreEcran titre="Profil du club" sousTitre="Les informations de ton club, ton abonnement et les avis reçus." style={{ marginBottom: 0 }} />
+              <TitreEcran sousTitre="Les informations de ton club, ton abonnement et les avis reçus." style={{ marginBottom: 0 }} />
 
               <ParrainageWidget userId={clubId} accentColor={couleurClub(colors)} />
 
@@ -5318,7 +5317,6 @@ export default function DashboardClub() {
               {/* V2 : en-tête avec onglets compacts et action principale ; liste
                   d'événements avec pavé date ; colonnes de projets épurées. */}
               <TitreEcran
-                titre="Événements & Projets"
                 sousTitre={peutEvenements ? `${evenementsAVenir.length} événement${evenementsAVenir.length > 1 ? 's' : ''} à venir · ${projetsClub.filter(p => p.statut !== 'termine').length} projet${projetsClub.filter(p => p.statut !== 'termine').length > 1 ? 's' : ''} en cours ou en attente` : undefined}
                 actions={<>
                   {sousVues.length > 1 && (

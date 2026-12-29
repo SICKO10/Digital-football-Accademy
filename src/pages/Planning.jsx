@@ -191,7 +191,7 @@ export default function Planning({ matchs = [], evenements = [], projets = [], c
 
   return (
     <div style={{ width: '100%' }}>
-      <TitreEcran titre="Planning" sousTitre={`Vue générale de toutes les équipes · ${nbSurPeriode} événement${nbSurPeriode > 1 ? 's' : ''} sur la période`} />
+      <TitreEcran sousTitre={`Vue générale de toutes les équipes · ${nbSurPeriode} événement${nbSurPeriode > 1 ? 's' : ''} sur la période`} />
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: isMobile ? '12px' : '16px' }}>
         <div role="group" aria-label="Filtrer par pôle" style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '2px', WebkitOverflowScrolling: 'touch' }}>
