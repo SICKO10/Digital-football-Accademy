@@ -914,7 +914,8 @@ function ApercuFicheResponsive({ children }) {
 // Variante « cartes » quand les items portent une description (ex. Planning /
 // Séances de Création entraînement) : deux sections distinctes qu'on doit
 // identifier au premier coup d'œil, pas juste deux libellés dans une pastille.
-function SousOngletsBar({ items, activeSection, setActiveSection }) {
+// pleineLargeur : les onglets se répartissent sur toute la largeur (page Mon profil).
+function SousOngletsBar({ items, activeSection, setActiveSection, pleineLargeur = false }) {
   const colors = useColors()
   // Un seul onglet accessible (les autres sont des outils non activés) : pas de barre.
   if (items.length < 2) return null
@@ -948,7 +949,7 @@ function SousOngletsBar({ items, activeSection, setActiveSection }) {
     )
   }
   return (
-    <div role="tablist" className="df-onglets" style={coqueVars(colors, colors.accent.blue)}>
+    <div role="tablist" className={pleineLargeur ? 'df-onglets df-onglets-pleins' : 'df-onglets'} style={coqueVars(colors, colors.accent.blue)}>
       {items.map(it => (
         <button key={it.key} role="tab" aria-selected={activeSection === it.key} className="df-onglet" onClick={() => setActiveSection(it.key)}>
           {it.label}
@@ -13376,7 +13377,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
               prenom={profilEduEdit.prenom} nom={profilEduEdit.nom} avatarUrl={profilEduEdit.avatar_url}
               role={t('register_educateur_type', lang)} club={clubAffiliation?.statut === 'accepte' ? (clubAffiliation.club?.club || profil?.club) : profil?.club} />
             {/* Rubriques du profil : une seule affichée à la fois */}
-            <SousOngletsBar items={ongletsProfil} activeSection={ongletProfilAffiche} setActiveSection={setOngletProfil} />
+            <SousOngletsBar items={ongletsProfil} activeSection={ongletProfilAffiche} setActiveSection={setOngletProfil} pleineLargeur />
 
             {ongletProfilAffiche === 'profil' && (
             <div className="profil-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', maxWidth: '100%' }}>

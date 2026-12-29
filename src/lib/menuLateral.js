@@ -47,6 +47,8 @@ export const menuLateralCss = `
   .df-menu-chip[data-actif="true"] { border-color: var(--menu-text, #FFFFFF); background: rgba(255,255,255,0.2); }
   .df-onglets { display: flex; gap: 4px; max-width: 100%; width: fit-content; margin-bottom: 24px; border-bottom: 1px solid var(--df-bordure, rgba(0,0,0,0.12)); overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .df-onglet { position: relative; flex-shrink: 0; padding: 10px 16px 11px; border: none; background: transparent; color: var(--df-texte-doux, #5A6B62); font-family: 'Barlow Condensed', sans-serif; font-size: 16px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: color 0.15s ease, background 0.15s ease; }
+  .df-onglets-pleins { width: 100%; }
+  .df-onglets-pleins .df-onglet { flex: 1 1 auto; text-align: center; }
   .df-onglet:hover { color: var(--df-texte, #111111); background: var(--df-survol, rgba(0,0,0,0.04)); }
   .df-onglet:focus-visible { outline: 2px solid var(--df-accent, #1F7A4D); outline-offset: -2px; }
   .df-onglet[aria-selected="true"] { color: var(--df-texte, #111111); font-weight: 700; box-shadow: inset 0 -3px 0 var(--df-accent, #1F7A4D); }
