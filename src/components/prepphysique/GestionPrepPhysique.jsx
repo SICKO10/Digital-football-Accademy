@@ -7,6 +7,10 @@ import { CLASSE_BOUTON_SECONDAIRE, CLASSE_CHAMP } from '../../lib/identite'
 import ChargeTravailEquipe from './ChargeTravailEquipe'
 import AccueilPrepPhysique from './AccueilPrepPhysique'
 import { useChargeEquipe } from './useChargeEquipe'
+import ListeProgrammesPhysiques from './ListeProgrammesPhysiques'
+import { calculerSuivi } from '../../lib/suiviProgrammes'
+import { construireProgramme, dateDepartModele, dateFinProgramme, equipeTropJeune } from '../../lib/modelesProgrammes'
+import { fetchToutesLignesIn } from '../../lib/supabasePagination'
 
 import { Star, Check, X, ArrowLeft, Lock } from 'lucide-react'
 
@@ -27,14 +31,50 @@ const getSaison = () => {
   return `${y}-${y + 1}`
 }
 
-function ModalCreerProgramme({ onClose, onSave, educateurId, equipeActiveId }) {
+const JOURS_LONGS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
+
+// Liste repliable des séances d'un modèle, semaine par semaine, avant de créer.
+function ApercuSeances({ modele, st, lang }) {
+  const semaines = [...new Set(modele.seances.map(s => s.semaine))].sort((a, b) => a - b)
+  return (
+    <details style={{ border: `1px solid ${st.border}`, borderRadius: 6, background: st.card2 }}>
+      <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', padding: '0 14px', cursor: 'pointer', color: st.text, fontSize: 14, fontWeight: 600 }}>{t('prepa_modele_apercu', lang)}</summary>
+      <div style={{ padding: '0 14px 12px', maxHeight: 240, overflowY: 'auto' }}>
+        {semaines.map(sem => (
+          <div key={sem} style={{ marginTop: 10 }}>
+            <div style={{ color: st.text, fontSize: 13, fontWeight: 800 }}>Semaine {sem}</div>
+            <ul style={{ margin: '4px 0 0', paddingLeft: 18, color: st.muted, fontSize: 13, lineHeight: 1.5 }}>
+              {modele.seances.filter(s => s.semaine === sem).sort((a, b) => a.jour - b.jour).map(s => (
+                <li key={`${s.semaine}-${s.jour}`}>{JOURS_LONGS[s.jour - 1]} : {s.titre}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </details>
+  )
+}
+
+function ModalCreerProgramme({ onClose, onSave, educateurId, equipeActiveId, equipeActiveNom = null, modele = null, lang = 'fr' }) {
   const st = useSt()
-  const [form, setForm] = useState({ titre: '', description: '', date_debut: '', date_fin: '', nb_semaines: 2 })
+  const [form, setForm] = useState(() => {
+    if (!modele) return { titre: '', description: '', date_debut: '', date_fin: '', nb_semaines: 2 }
+    const depart = dateDepartModele(new Date().toISOString().slice(0, 10))
+    const { programme } = construireProgramme(modele, depart)
+    return { titre: programme.titre, description: programme.description, date_debut: depart, date_fin: programme.date_fin, nb_semaines: programme.nb_semaines }
+  })
   const [loading, setLoading] = useState(false)
+  const [erreur, setErreur] = useState(null)
+
+  const changerDebut = (valeur) => setForm(f => ({
+    ...f, date_debut: valeur,
+    ...(modele ? { date_fin: valeur ? dateFinProgramme(valeur, modele.nbSemaines) || '' : '' } : {}),
+  }))
 
   const handleSave = async () => {
     if (!form.titre || !form.date_debut || !form.date_fin) return
     setLoading(true)
+    setErreur(null)
     const { data, error } = await supabase.from('programmes_prep').insert({
       educateur_id: educateurId,
       club_categorie_id: equipeActiveId || null,
@@ -46,8 +86,20 @@ function ModalCreerProgramme({ onClose, onSave, educateurId, equipeActiveId }) {
       saison: getSaison(),
       statut: 'actif',
     }).select().single()
+    if (error) { setLoading(false); setErreur("Le programme n'a pas été enregistré. Réessaie dans un instant."); return }
+    if (modele) {
+      const { seances } = construireProgramme(modele, form.date_debut)
+      const { error: errSeances } = await supabase.from('seances_prep').insert(seances.map(s => ({ ...s, programme_id: data.id })))
+      if (errSeances) {
+        // Pas de programme à moitié rempli : on retire celui qu'on vient de créer.
+        await supabase.from('programmes_prep').delete().eq('id', data.id)
+        setLoading(false)
+        setErreur("Les séances du modèle n'ont pas pu être enregistrées, rien n'a été créé. Réessaie dans un instant.")
+        return
+      }
+    }
     setLoading(false)
-    if (!error) onSave(data)
+    onSave(data)
   }
 
   const inp = { width: '100%', background: st.card2, border: `1px solid ${st.border}`, borderRadius: 6, padding: '10px 14px', color: st.text, fontSize: 16, boxSizing: 'border-box' }
@@ -55,7 +107,12 @@ function ModalCreerProgramme({ onClose, onSave, educateurId, equipeActiveId }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div style={{ background: st.card, border: `1px solid ${st.border}`, borderRadius: 6, padding: 32, width: 480, maxWidth: '90vw' }}>
-        <h3 style={{ color: st.text, marginBottom: 24, fontFamily: st.police.titre, fontWeight: 700, fontSize: 24, textTransform: 'uppercase', letterSpacing: '0.02em' }}>Créer un programme</h3>
+        <h3 style={{ color: st.text, marginBottom: 24, fontFamily: st.police.titre, fontWeight: 700, fontSize: 24, textTransform: 'uppercase', letterSpacing: '0.02em' }}>{modele ? modele.titre : 'Créer un programme'}</h3>
+        {modele && equipeTropJeune(modele, equipeActiveNom) && (
+          <p role="note" style={{ margin: '0 0 16px', color: st.text, fontSize: 13, lineHeight: 1.5, padding: '6px 10px', border: `1px solid ${st.border}`, boxShadow: `inset 3px 0 0 ${st.yellow}`, borderRadius: 4 }}>
+            {t('prepa_modele_age_alerte', lang).replace('{n}', modele.ageMin).replace('{equipe}', equipeActiveNom)}
+          </p>
+        )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <label style={{ color: st.muted, fontSize: 12, display: 'block', marginBottom: 6 }}>Titre *</label>
@@ -68,20 +125,22 @@ function ModalCreerProgramme({ onClose, onSave, educateurId, equipeActiveId }) {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
             <div>
               <label style={{ color: st.muted, fontSize: 12, display: 'block', marginBottom: 6 }}>Date début *</label>
-              <input type="date" value={form.date_debut} onChange={e => setForm(f => ({ ...f, date_debut: e.target.value }))} className={CLASSE_CHAMP} style={inp} />
+              <input type="date" value={form.date_debut} onChange={e => changerDebut(e.target.value)} className={CLASSE_CHAMP} style={inp} />
             </div>
             <div>
               <label style={{ color: st.muted, fontSize: 12, display: 'block', marginBottom: 6 }}>Date fin *</label>
-              <input type="date" value={form.date_fin} onChange={e => setForm(f => ({ ...f, date_fin: e.target.value }))} className={CLASSE_CHAMP} style={inp} />
+              <input type="date" value={form.date_fin} readOnly={!!modele} onChange={e => setForm(f => ({ ...f, date_fin: e.target.value }))} className={CLASSE_CHAMP} style={inp} />
             </div>
           </div>
           <div>
             <label style={{ color: st.muted, fontSize: 12, display: 'block', marginBottom: 6 }}>Nombre de semaines</label>
-            <select value={form.nb_semaines} onChange={e => setForm(f => ({ ...f, nb_semaines: parseInt(e.target.value) }))} className={CLASSE_CHAMP} style={inp}>
-              {[1, 2, 3, 4, 6, 8].map(n => <option key={n} value={n}>{n} semaine{n > 1 ? 's' : ''}</option>)}
+            <select value={form.nb_semaines} disabled={!!modele} onChange={e => setForm(f => ({ ...f, nb_semaines: parseInt(e.target.value) }))} className={CLASSE_CHAMP} style={inp}>
+              {[...new Set([1, 2, 3, 4, 6, 8, form.nb_semaines])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n} semaine{n > 1 ? 's' : ''}</option>)}
             </select>
           </div>
+          {modele && <ApercuSeances modele={modele} st={st} lang={lang} />}
         </div>
+        {erreur && <p role="alert" style={{ margin: '16px 0 0', color: st.text, fontSize: 14, padding: '6px 10px', border: `1px solid ${st.border}`, boxShadow: `inset 3px 0 0 ${st.red}`, borderRadius: 4 }}>{erreur}</p>}
         <div style={{ display: 'flex', gap: 12, marginTop: 24, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={{ padding: '10px 20px', background: st.card2, border: `1px solid ${st.border}`, borderRadius: 6, color: st.text, cursor: 'pointer' }}>Annuler</button>
           <button onClick={handleSave} disabled={loading} style={{ padding: '10px 20px', background: st.brand, border: '1px solid transparent', borderRadius: 6, color: st.surBrand, fontWeight: 700, cursor: 'pointer' }}>{loading ? '...' : 'Créer'}</button>
@@ -293,12 +352,15 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [showCreerProgramme, setShowCreerProgramme] = useState(false)
+  const [modeleChoisi, setModeleChoisi] = useState(null)
   const [showClotureProgramme, setShowClotureProgramme] = useState(false)
   const [filtreProgrammes, setFiltreProgrammes] = useState('en_cours') // 'en_cours' | 'archivees'
   const [modalSeance, setModalSeance] = useState(null)
   const [modalSoumission, setModalSoumission] = useState(null)
   const [scanLoading, setScanLoading] = useState(false)
   const [scanResultat, setScanResultat] = useState(null)
+  const [suivis, setSuivis] = useState({}) // programme_id -> résultat de calculerSuivi (cartes « En cours »)
+  const [suiviEnCours, setSuiviEnCours] = useState(false)
   const [joueurOuvert, setJoueurOuvert] = useState(null) // id du joueur déplié dans l'onglet Stats
   // Lecture unique de la charge : chiffre clé de l'accueil et vue Charge de travail.
   const charge = useChargeEquipe(equipeActiveId, chargeAcces && !readOnly)
@@ -367,7 +429,9 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
       const idsEquipeActive = new Set((ejData || []).filter(e => e.club_categorie_id === equipeActiveId).map(e => e.id))
       afData = afData.filter(a => idsEquipeActive.has(a.equipe_joueur_id))
     }
-    setJoueurs(afData.map(a => a.profiles).filter(Boolean))
+    const liste = afData.map(a => a.profiles).filter(Boolean)
+    setJoueurs(liste)
+    return liste
   }
 
   // Les tests physiques ne sont plus scopés à un programme (colonne
@@ -388,6 +452,45 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
   const ouvrirProgramme = async (p) => {
     setSelectedProgramme(p); setVue('detail')
     await Promise.all([loadSeances(p.id), loadJoueurs()])
+  }
+
+  // Cartes « En cours » : séances et cochages de tous les programmes actifs en 2 requêtes
+  // groupées, plus la liste des joueurs de l'équipe. Rien n'est lu hors de la liste des programmes.
+  useEffect(() => {
+    if (vue !== 'programmes') return
+    const actifs = programmes.filter(p => p.statut === 'actif')
+    if (actifs.length === 0) return
+    let annule = false
+    ;(async () => {
+      setSuiviEnCours(true)
+      try {
+        const listeJoueurs = await loadJoueurs()
+        const { data: seancesData, error: errSeances } = await fetchToutesLignesIn(actifs.map(p => p.id),
+          ids => supabase.from('seances_prep').select('id, programme_id, semaine, jour, type_seance').in('programme_id', ids).order('id'))
+        const idsSeances = (seancesData || []).filter(x => x.type_seance !== 'repos').map(x => x.id)
+        const { data: soumData, error: errSoum } = await fetchToutesLignesIn(idsSeances,
+          ids => supabase.from('soumissions_prep').select('id, seance_id, joueur_id').in('seance_id', ids).order('id'))
+        if (annule) return
+        if (errSeances || errSoum) { setSuivis({}); return }
+        const jour = new Date()
+        const aujourdhui = `${jour.getFullYear()}-${String(jour.getMonth() + 1).padStart(2, '0')}-${String(jour.getDate()).padStart(2, '0')}`
+        const resultat = {}
+        for (const p of actifs) {
+          const seancesP = (seancesData || []).filter(x => x.programme_id === p.id)
+          resultat[p.id] = calculerSuivi({ dateDebut: p.date_debut, seances: seancesP, soumissions: soumData || [], joueurIds: (listeJoueurs || []).map(j => j.id), aujourdhui })
+        }
+        setSuivis(resultat)
+      } finally {
+        if (!annule) setSuiviEnCours(false)
+      }
+    })()
+    return () => { annule = true }
+  }, [vue, programmes, equipeActiveId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // « Voir le suivi » depuis une carte : charge ce qu'il faut pour le tableau, sans passer par la grille.
+  const ouvrirSuiviDe = async (p) => {
+    setSelectedProgramme(p); setVue('suivi')
+    await Promise.all([loadSeances(p.id), loadJoueurs(), loadSoumissions(p.id)])
   }
 
   // Vue autonome, pas liée à un programme (contrairement aux vues detail/
@@ -606,8 +709,9 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
   const modalesProgrammes = (
     <>
       {showCreerProgramme && (
-        <ModalCreerProgramme educateurId={educateurId} equipeActiveId={equipeActiveId} onClose={() => setShowCreerProgramme(false)}
-          onSave={(p) => { setProgrammes(prev => [p, ...prev]); setShowCreerProgramme(false); ouvrirProgramme(p) }} />
+        <ModalCreerProgramme educateurId={educateurId} equipeActiveId={equipeActiveId} equipeActiveNom={equipeActiveNom} modele={modeleChoisi} lang={lang}
+          onClose={() => { setShowCreerProgramme(false); setModeleChoisi(null) }}
+          onSave={(p) => { setProgrammes(prev => [p, ...prev]); setShowCreerProgramme(false); setModeleChoisi(null); ouvrirProgramme(p) }} />
       )}
 
       {scanResultat && (
@@ -689,7 +793,7 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
       <AccueilPrepPhysique programmes={programmes} tests={tests} charge={charge} chargeAcces={chargeAcces} readOnly={readOnly}
         scanLoading={scanLoading} isMobile={isMobile} lang={lang}
         onProgrammes={() => { setFiltreProgrammes('en_cours'); setVue('programmes') }}
-        onCreer={() => setShowCreerProgramme(true)}
+        onCreer={() => { setModeleChoisi(null); setShowCreerProgramme(true) }}
         onScanner={handleScanProgramme}
         onTests={ouvrirTests}
         onCharge={() => setVue('charge')} />
@@ -699,82 +803,14 @@ export default function GestionPrepPhysique({ educateurId, clubId, equipeActiveI
 
   // VUE PROGRAMMES
   if (vue === 'programmes') return (
-    <div style={{ padding: 16 }}>
-      <TitreEcran titre={t('prepa_prog_titre', lang)} sousTitre={t('phys_programmes_joueurs', lang)} actions={(
-        <>
-          <button onClick={() => setVue('accueil')} className={CLASSE_BOUTON_SECONDAIRE} style={{ minHeight: 44, padding: '0 16px', background: 'transparent', border: `1px solid ${st.border}`, borderRadius: 6, color: st.text, cursor: 'pointer', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icone icone={ArrowLeft} />{t('phys_retour', lang)}</button>
-          {!readOnly && (
-            <>
-              <label style={{
-                minHeight: 44, padding: '0 20px', background: 'transparent', border: `1px solid ${st.border}`,
-                borderRadius: 6, color: st.text, fontWeight: 700, fontSize: 13,
-                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
-              }}>
-                {t('phys_scanner_programme', lang)}
-                <input type="file" accept="image/*,application/pdf" style={{ display: 'none' }}
-                  onChange={handleScanProgramme} disabled={scanLoading} />
-              </label>
-              <button onClick={() => setShowCreerProgramme(true)} style={{ padding: '10px 20px', background: st.brand, border: '1px solid transparent', borderRadius: 6, color: st.surBrand, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>{t('prepa_prog_creer', lang)}</button>
-            </>
-          )}
-        </>
-      )} />
-      {readOnly && (
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: st.card2, border: `1px solid ${st.border}`, boxShadow: `inset 3px 0 0 ${st.blue}`, color: st.text, fontSize: 13, fontWeight: 600, padding: '4px 12px', borderRadius: 4, marginBottom: 16 }}>
-          {t('equipe_mode_lecture', lang)}
-        </div>
-      )}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-        {[
-          { id: 'en_cours', label: `En cours (${programmes.filter(p => p.statut === 'actif').length})` },
-          { id: 'archivees', label: `Archivées (${programmes.filter(p => p.statut !== 'actif').length})` },
-        ].map(o => (
-          <button key={o.id} onClick={() => setFiltreProgrammes(o.id)}
-            aria-pressed={filtreProgrammes === o.id}
-            style={{ minHeight: 44, padding: '0 16px', borderRadius: 6, border: `1px solid ${filtreProgrammes === o.id ? st.brand : st.border}`, background: filtreProgrammes === o.id ? st.brand : 'transparent', color: filtreProgrammes === o.id ? st.surBrand : st.text, fontSize: 14, fontWeight: filtreProgrammes === o.id ? 700 : 500, cursor: 'pointer' }}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-      {(() => {
-        const programmesFiltres = programmes.filter(p => filtreProgrammes === 'en_cours' ? p.statut === 'actif' : p.statut !== 'actif')
-        return programmesFiltres.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 20px', color: st.muted }}>
-          <div style={{ color: st.text, marginBottom: 8 }}>{filtreProgrammes === 'archivees' ? 'Aucun programme archivé pour l\'instant.' : t('phys_aucun_programme', lang)}</div>
-          {filtreProgrammes === 'en_cours' && <div style={{ fontSize: 14 }}>{t('phys_creer_premier', lang)}</div>}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {programmesFiltres.map(p => (
-            <div key={p.id} onClick={() => ouvrirProgramme(p)} style={{ background: st.card, border: `1px solid ${st.border}`, borderRadius: 6, padding: 20, cursor: 'pointer' }}
-              onMouseEnter={e => e.currentTarget.style.borderColor = st.brand}
-              onMouseLeave={e => e.currentTarget.style.borderColor = st.border}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
-                  <div style={{ color: st.text, fontWeight: 700, fontSize: 16, marginBottom: 4 }}>{p.titre}</div>
-                  {p.description && <div style={{ color: st.muted, fontSize: 13, marginBottom: 8 }}>{p.description}</div>}
-                  <div style={{ color: st.muted, fontSize: 12 }}>{new Date(p.date_debut).toLocaleDateString('fr-FR')} → {new Date(p.date_fin).toLocaleDateString('fr-FR')} · {p.nb_semaines} semaine{p.nb_semaines > 1 ? 's' : ''}</div>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
-                  <span style={{ background: st.card2, border: `1px solid ${st.border}`, color: st.text, padding: '4px 10px', borderRadius: 4, fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 1, background: p.statut === 'actif' ? st.green : st.border }} />
-                    {p.statut === 'actif' ? t('phys_actif', lang) : t('phys_termine', lang)}
-                  </span>
-                  {!readOnly && (
-                    <button onClick={e => { e.stopPropagation(); supprimerProgramme(p.id) }}
-                      className={CLASSE_BOUTON_SECONDAIRE} style={{ minHeight: 44, padding: '0 14px', background: 'transparent', border: `1px solid ${st.red}`, borderRadius: 6, color: st.text, cursor: 'pointer', fontSize: 14 }}>
-                      Supprimer
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )
-      })()}
+    <>
+      <ListeProgrammesPhysiques programmes={programmes} suivis={suivis} suiviEnCours={suiviEnCours} equipeNom={equipeActiveNom}
+        filtre={filtreProgrammes} onFiltre={setFiltreProgrammes} readOnly={readOnly} isMobile={isMobile} lang={lang} scanLoading={scanLoading}
+        onRetour={() => setVue('accueil')} onCreer={() => { setModeleChoisi(null); setShowCreerProgramme(true) }} onScanner={handleScanProgramme}
+        onChoisirModele={(m) => { setModeleChoisi(m); setShowCreerProgramme(true) }}
+        onOuvrir={ouvrirProgramme} onVoirSuivi={ouvrirSuiviDe} onSupprimer={supprimerProgramme} />
       {modalesProgrammes}
-    </div>
+    </>
   )
 
   // VUE TESTS PHYSIQUES — autonome, pas liée à un programme
