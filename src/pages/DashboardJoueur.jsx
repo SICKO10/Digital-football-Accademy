@@ -515,6 +515,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
   const [sendingCode, setSendingCode] = useState(false)
   const [codeError, setCodeError] = useState(null)
   const [codeSuccess, setCodeSuccess] = useState(false)
+  const [rejoindreOuvert, setRejoindreOuvert] = useState(false) // Mon équipe : case « rejoindre une autre équipe » dépliée
   const [eduNote, setEduNote] = useState(null) // éducateur en cours de notation
   const [noteCriteres, setNoteCriteres] = useState({})
   const [noteCommentaire, setNoteCommentaire] = useState('')
@@ -5255,7 +5256,17 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
             <MessageFinSaisonJoueur affiliations={mesAffiliations} isMobile={isMobile} />
 
-            {/* Code d'entrée */}
+            {/* Code d'entrée : toujours en haut tant que le joueur n'a aucune équipe acceptée ;
+                sinon un petit lien qui déplie la case (un joueur peut être dans 2 équipes). */}
+            {mesAffiliations.some(a => a.statut === 'accepte') && !rejoindreOuvert && !codeSuccess && (
+              <div style={{ marginBottom: '1.25rem' }}>
+                <button type="button" onClick={() => setRejoindreOuvert(true)}
+                  style={{ background: 'none', border: 'none', padding: '8px 0', minHeight: '44px', color: colors.accent.brand, fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Key size={14} />Rejoindre une autre équipe
+                </button>
+              </div>
+            )}
+            {!(mesAffiliations.some(a => a.statut === 'accepte') && !rejoindreOuvert && !codeSuccess) && (
             <div style={{ background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: forme.rayonPastille, padding: '20px', marginBottom: '1.5rem' }}>
               <p style={{ margin: '0 0 12px', fontWeight: 700, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}><Key size={15} />{t('jeq_rejoindre', lang)}</p>
               <p style={{ margin: '0 0 14px', fontSize: '12px', color: colors.text.faint }}>{t('jeq_rejoindre_desc', lang)}</p>
@@ -5275,6 +5286,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
               {codeError && <p style={{ color: colors.accent.red, fontSize: '12px', marginTop: '8px', margin: '8px 0 0', display: 'flex', alignItems: 'center', gap: '6px' }}><TriangleAlert size={13} />{codeError}</p>}
               {codeSuccess && <p style={{ color: colors.accent.green, fontSize: '12px', marginTop: '8px', margin: '8px 0 0', display: 'flex', alignItems: 'center', gap: '6px' }}><Check size={13} />{t('jeq_demande_envoyee', lang)}</p>}
             </div>
+            )}
 
             {/* Mes affiliations */}
             {mesAffiliations.some(a => a.statut !== 'archive') && (
@@ -5326,9 +5338,12 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                           <button
                             onClick={() => chargerStatsJoueur(a.id, a.equipe_joueur_id, a.educateur_id, a.club_categorie_id)}
                             disabled={!a.equipe_joueur_id || statsLoading[a.id]}
-                            style={{ width: '100%', background: colors.accent.green, color: colors.accent.onBrand, border: 'none', borderRadius: forme.rayonPastille, padding: '14px', fontWeight: 'bold', fontSize: '15px', cursor: a.equipe_joueur_id ? 'pointer' : 'not-allowed', opacity: a.equipe_joueur_id ? 1 : 0.4 }}>
-                            {statsLoading[a.id] ? '...' : <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><ChartColumn />Mes stats</span>}
+                            style={{ background: 'transparent', color: colors.accent.brand, border: `1px solid ${colors.border.default}`, borderRadius: forme.rayonPastille, padding: '8px 16px', minHeight: '40px', fontWeight: 700, fontSize: '13px', cursor: a.equipe_joueur_id ? 'pointer' : 'not-allowed', opacity: a.equipe_joueur_id ? 1 : 0.5 }}>
+                            {statsLoading[a.id] ? '...' : <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><ChartColumn size={14} />Mes stats</span>}
                           </button>
+                          {!a.equipe_joueur_id && (
+                            <p style={{ margin: '8px 0 0', fontSize: '12px', color: colors.text.faint }}>Tes stats apparaissent quand ton éducateur t'a ajouté à son effectif.</p>
+                          )}
                           {/* Plus de bouton "Évaluer" ici — le rappel apparaît en pop-up
                               quand le coach clôture la saison (cf. cloturesAEvaluer). */}
 

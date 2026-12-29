@@ -13,13 +13,13 @@ const RENOUVELLEMENT_MS = 2 * 60 * 1000
 
 const MESSAGES = {
   FONCTION_FERMEE: 'Les avantages partenaires ne sont pas encore ouverts.',
-  DATE_NAISSANCE_INCONNUE: 'Votre date de naissance n\'est pas renseignée. Demandez à votre éducateur de l\'ajouter.',
+  DATE_NAISSANCE_INCONNUE: 'Ta date de naissance n\'est pas renseignée. Demande à ton éducateur de l\'ajouter.',
   AGE_INSUFFISANT: 'Les avantages partenaires sont réservés aux 15 ans et plus.',
-  PAS_DE_CLUB: 'Vous devez être rattaché à un club.',
-  AVANTAGES_NON_ACTIVES: 'Activez d\'abord vos avantages partenaires.',
-  ACCES_REFUSE: 'Vous n\'êtes pas rattaché à ce club.',
+  PAS_DE_CLUB: 'Tu dois être rattaché à un club.',
+  AVANTAGES_NON_ACTIVES: 'Active d\'abord tes avantages partenaires.',
+  ACCES_REFUSE: 'Tu n\'es pas rattaché à ce club.',
 }
-const messageErreur = (e) => MESSAGES[e?.message] || e?.details || 'Une erreur est survenue. Réessayez dans un instant.'
+const messageErreur = (e) => MESSAGES[e?.message] || e?.details || 'Une erreur est survenue. Réessaie dans un instant.'
 
 function resume(o) {
   if (o.type_remise === 'pourcentage') return `${Number(o.valeur).toLocaleString('fr-FR')} % de remise`
@@ -168,7 +168,7 @@ export default function CarteAvantage({ style, page = false, raccourci = false, 
     await charger()
   }
   const desactiver = async () => {
-    if (!confirm('Désactiver vos avantages partenaires ? Votre carte disparaît tout de suite. Vous pourrez la réactiver quand vous voulez.')) return
+    if (!confirm('Désactiver tes avantages partenaires ? Ta carte disparaît tout de suite. Tu pourras la réactiver quand tu veux.')) return
     setBusy(true); setErreur('')
     const { error } = await supabase.rpc('desactiver_avantages')
     setBusy(false)
@@ -183,7 +183,7 @@ export default function CarteAvantage({ style, page = false, raccourci = false, 
   const carte = { background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderLeft: `3px solid ${colors.accent.blue}`, borderRadius: 12, padding: 14, ...style }
   const titre = <p style={{ margin: '0 0 8px', fontWeight: 800, fontSize: 15, color: colors.text.primary }}>Avantages partenaires</p>
   const texte = { margin: '0 0 8px', fontSize: 13, color: colors.text.secondary, lineHeight: 1.5 }
-  const bouton = (plein) => ({ minHeight: 44, padding: '8px 16px', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: busy ? 'default' : 'pointer', border: `1px solid ${colors.accent.blue}`, background: plein ? colors.accent.blue : 'transparent', color: plein ? '#fff' : colors.accent.blue, opacity: busy ? 0.6 : 1 })
+  const bouton = (plein) => ({ minHeight: 44, padding: '8px 16px', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: busy ? 'default' : 'pointer', border: `1px solid ${colors.accent.brand}`, background: plein ? colors.accent.brand : 'transparent', color: plein ? colors.accent.onBrand : colors.accent.brand, opacity: busy ? 0.6 : 1 })
 
   // Accueil : seul l'état actif ouvre la carte ; à activer renvoie vers la rubrique ; le reste n'affiche rien.
   if (raccourci && etat.etat !== 'actif' && etat.etat !== 'a_activer') return null
@@ -203,7 +203,7 @@ export default function CarteAvantage({ style, page = false, raccourci = false, 
     return <div style={carte}>{titre}<p style={{ ...texte, margin: 0 }}>Les avantages partenaires sont réservés à partir de 15 ans.</p></div>
   }
   if (etat.etat === 'date_naissance_inconnue') {
-    return <div style={carte}>{titre}<p style={{ ...texte, margin: 0 }}>Votre date de naissance n'est pas renseignée. Voyez votre éducateur pour l'ajouter : les avantages s'ouvriront ensuite.</p></div>
+    return <div style={carte}>{titre}<p style={{ ...texte, margin: 0 }}>Ta date de naissance n'est pas renseignée. Vois avec ton éducateur pour l'ajouter : les avantages s'ouvriront ensuite.</p></div>
   }
 
   const offres = club?.offres || []
@@ -238,7 +238,7 @@ export default function CarteAvantage({ style, page = false, raccourci = false, 
     return (
       <div style={carte}>
         {titre}
-        <p style={texte}>Votre club a des partenaires qui offrent des avantages aux adhérents. Activez votre carte pour en profiter chez eux.</p>
+        <p style={texte}>Ton club a des partenaires qui offrent des avantages aux adhérents. Active ta carte pour en profiter chez eux.</p>
         {choixClub}
         {listeOffres}
         <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', margin: '0 0 10px', fontSize: 13, color: colors.text.secondary, lineHeight: 1.5, cursor: 'pointer' }}>
@@ -272,9 +272,9 @@ export default function CarteAvantage({ style, page = false, raccourci = false, 
           <p style={{ margin: 0, fontSize: 40, fontWeight: 800, letterSpacing: 6, fontFamily: 'monospace' }}>{qr.code_court}</p>
         </>
       ) : (
-        <p style={{ fontSize: 15, color: '#555' }}>{erreur || 'Préparation de votre carte…'}</p>
+        <p style={{ fontSize: 15, color: '#555' }}>{erreur || 'Préparation de ta carte…'}</p>
       )}
-      <p style={{ margin: '20px 0 0', maxWidth: 320, fontSize: 13, color: '#555', lineHeight: 1.5 }}>Montez la luminosité de l'écran pour faciliter le scan. Ce QR se renouvelle tout seul : une capture d'écran ne servira pas longtemps.</p>
+      <p style={{ margin: '20px 0 0', maxWidth: 320, fontSize: 13, color: '#555', lineHeight: 1.5 }}>Monte la luminosité de l'écran pour faciliter le scan. Ce QR se renouvelle tout seul : une capture d'écran ne servira pas longtemps.</p>
     </div>
   )
 
@@ -322,21 +322,21 @@ export default function CarteAvantage({ style, page = false, raccourci = false, 
           {qr && actif ? (
             <>
               <div style={{ display: 'inline-block', background: '#fff', padding: 12, borderRadius: 12 }}>
-                <QRCodeSVG value={qr.jeton} size={200} level="M" />
+                <QRCodeSVG value={qr.jeton} size={Math.max(180, Math.min(280, (typeof window !== 'undefined' ? window.innerWidth : 360) - 110))} level="M" />
               </div>
-              <p style={{ margin: '10px 0 0', fontSize: 12, color: colors.text.faint }}>Code à donner en caisse si le scan ne marche pas</p>
-              <p style={{ margin: '2px 0 0', fontSize: 26, fontWeight: 800, letterSpacing: 3, color: colors.text.primary, fontFamily: 'monospace' }}>{qr.code_court}</p>
+              <p style={{ margin: '12px 0 0', fontSize: 13, color: colors.text.faint }}>Code à donner en caisse si le scan ne marche pas</p>
+              <p style={{ margin: '2px 0 0', fontSize: 36, fontWeight: 800, letterSpacing: 4, color: colors.text.primary, fontFamily: 'monospace' }}>{qr.code_court}</p>
               <p style={{ margin: '6px 0 0', fontSize: 12, color: colors.text.faint }}>Ce QR se renouvelle tout seul. Une capture d'écran ne servira pas longtemps.</p>
             </>
           ) : (
-            <p style={{ ...texte, color: colors.text.faint }}>{erreur ? '' : 'Préparation de votre carte…'}</p>
+            <p style={{ ...texte, color: colors.text.faint }}>{erreur ? '' : 'Préparation de ta carte…'}</p>
           )}
           <div><button type="button" onClick={() => setPlein(true)} style={{ ...bouton(true), marginTop: 12 }}>Afficher ma carte</button></div>
           {messageErreurBloc}
         </div>
         {pleinEcran}
         {encadreEconomies}
-        <p style={{ margin: '0 0 10px', fontWeight: 800, fontSize: 15, color: colors.text.primary }}>Vos avantages chez les partenaires</p>
+        <p style={{ margin: '0 0 10px', fontWeight: 800, fontSize: 15, color: colors.text.primary }}>Tes avantages chez les partenaires</p>
         {offres.length === 0 ? <p style={{ ...texte, color: colors.text.faint }}>Aucune offre en cours pour le moment.</p> : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12, marginBottom: 20 }}>
             {offres.map(o => <OffreFidelite key={o.offre_id} o={o} colors={colors} />)}
@@ -363,7 +363,7 @@ export default function CarteAvantage({ style, page = false, raccourci = false, 
             <p style={{ margin: '4px 0 0', fontSize: 12, color: colors.text.faint }}>Ce QR se renouvelle tout seul. Une capture d'écran ne servira pas longtemps.</p>
           </>
         ) : (
-          <p style={{ ...texte, color: colors.text.faint }}>{erreur ? '' : 'Préparation de votre carte…'}</p>
+          <p style={{ ...texte, color: colors.text.faint }}>{erreur ? '' : 'Préparation de ta carte…'}</p>
         )}
       </div>
       {messageErreurBloc}

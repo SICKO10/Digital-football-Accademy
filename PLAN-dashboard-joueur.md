@@ -43,6 +43,7 @@ Modèle conseillé : Sonnet 5.5, effort medium.
 - Fichiers : `DashboardJoueur.jsx` (bloc Accueil), `src/components/joueur/AfficheMatch.jsx`, nouveau `ProchainRendezVous.jsx`, `EnTeteJoueur.jsx`, `src/components/SondageSemaine.jsx`, `src/index.css` (si la classe de légende y est), `translations.js`.
 
 ## Lot 3 : Mon équipe et Avantages
+Statut : FAIT côté code (2026-12-29), attend le contrôle visuel et le « ok » de Kevin. Journal en bas du plan.
 Modèle conseillé : Sonnet 5.5, effort medium.
 - **Mon équipe** (`DashboardJoueur.jsx`, vers les lignes 5237 à 5330) : la case « Rejoindre une équipe » est toujours en haut. Si le joueur a au moins une affiliation acceptée, elle devient un petit lien « Rejoindre une autre équipe » qui déplie la case (un joueur peut être dans 2 équipes, la fonction reste). Le bouton plein largeur « Mes stats » sous chaque éducateur passe en bouton secondaire discret.
 - **Avantages** (`CarteAvantage`) : « Activer mes avantages » dans la couleur du club. Une fois activé, la carte en page montre un QR de 200 px dans une carte de 420 px : je l'agrandis (environ 280 px, texte du code court plus gros) et je garde le mode « Afficher ma carte » en plein écran, qui existe déjà (QR jusqu'à 320 px). Passage au tutoiement dans tout le composant, avec contrôle de la version éducateur. Les offres de test restent visibles (décision n°7).
@@ -121,6 +122,13 @@ Pour chaque lot : `/clear`, `/model sonnet` (`/model opus` pour le lot 6), `/eff
   - **Vérifié** : build OK ; 6 nouveaux tests (`tests/prochainRendezVous.test.js`), `npm test` 787 réussis et 10 échecs, les mêmes qu'avant (catalogue d'outils, Stripe) ; rendu serveur des 5 cas du bloc (entraînement plus proche, convocation, match seul, vide, non affilié) et de la carte profil ; ESLint : seules 3 erreurs déjà présentes avant (`monogramme`, `charger`).
   - **Pas testé** : aucun écran réel (pas de navigateur) : hauteur réelle de la carte profil, grille à 7 jours entre 768 et 1100 px, liste verticale sur téléphone 375 px, clair et sombre, réponse à la convocation en vrai.
 
+- 2026-12-29 : **lot 3 FAIT côté code (Sonnet 5.5, effort medium)**. Sauvegardes `lot3_*` dans `backups/dashboard-joueur-20261229/`.
+  - **Mon équipe** : avec au moins une équipe acceptée, la case « Rejoindre une équipe » est remplacée par un lien « Rejoindre une autre équipe » qui déplie la même case (code, erreur, message de succès inchangés ; la case reste ouverte après l'envoi). Sans équipe acceptée : case visible comme avant. « Mes stats » : bouton secondaire discret (contour, texte en couleur du club, largeur automatique, 40 px de haut) ; s'il est inactif (pas encore dans l'effectif), une phrase dit pourquoi.
+  - **Avantages** (`CarteAvantage`) : boutons (« Activer mes avantages », « Afficher ma carte », « Désactiver ») dans la couleur du club (`accent.brand` / `accent.onBrand`). QR de la rubrique : jusqu'à 280 px (au lieu de 200, réduit selon la largeur de l'écran, 180 px minimum), code court en 36 px. Mode « Afficher ma carte » plein écran inchangé. Tutoiement partout dans le composant (messages d'erreur, consentement, confirmation, plein écran, en-têtes). Offres de test laissées visibles.
+  - **Dashboard éducateur** : il utilise `CarteAvantage page` (ligne 13878), donc il reçoit le tutoiement, les boutons à la couleur de son club et le QR plus grand, comme validé (décision 8). Aucun autre changement chez lui.
+  - **Vérifié** : build OK ; ESLint propre sur `CarteAvantage.jsx` ; `npm test` 802 réussis et 10 échecs, les mêmes qu'avant (catalogue d'outils, Stripe).
+  - **Pas testé** : aucun écran réel (pas de navigateur) : lien et case dépliée avec 0, 1 et 2 équipes, état « en attente » seul, bouton Mes stats actif et inactif, carte Avantages à activer puis active (QR 280 px sur téléphone 375 px), clair et sombre, version éducateur.
+
 ## Reste à finir
-- Lot 1 : validé et commité (b89340c). Push = production, seulement sur le « push » de Kevin. Lot 2 : fait, non commité, attend le « ok » de Kevin. Lots 3 à 6 : à faire, prochain = lot 3 (Mon équipe et Avantages).
+- Lot 1 : validé et commité (b89340c). Push = production, seulement sur le « push » de Kevin. Lot 2 : commité (3a259ac). Lot 3 : fait, non commité, attend le « ok » de Kevin. Lots 4 à 6 : à faire, prochain = lot 4 (Moi).
 - (ancien) Tout. Réponses de Kevin reçues le 2026-12-29 (voir « Décisions »), sauf confirmation du point 5. Attente de son « ok lot 1 ».
