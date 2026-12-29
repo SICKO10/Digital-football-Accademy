@@ -92,7 +92,7 @@ const TUTORIELS = {
     etapes: [
       {
         titre: 'Crée tes équipes',
-        texte: 'Clique sur « + Ajouter une catégorie » : le formulaire « Nouvelle équipe » s’ouvre.',
+        texte: 'Clique sur « Ajouter une catégorie » : le formulaire « Nouvelle équipe » s’ouvre. Pour une équipe B ou C, utilise le menu ··· d’une équipe existante.',
         points: [
           'Choisis la catégorie (U11, U13…) et la section (masculin / féminin).',
           'Donne la lettre de l’équipe (A, B…).',
@@ -102,15 +102,15 @@ const TUTORIELS = {
         visuel: <Formulaire champs={[['Catégorie', 'U13'], ['Équipe', 'A'], ['Éducateur responsable', 'Karim B.', true]]} bouton="Ajouter" />,
       },
       {
-        titre: 'Lire une catégorie',
-        texte: 'Chaque catégorie est une carte, avec une ligne par équipe : son éducateur, son effectif et son bilan victoires / nuls / défaites.',
+        titre: 'Lire la liste',
+        texte: 'Chaque catégorie est une carte, avec une ligne par équipe : son éducateur, son effectif et son bilan victoires / nuls / défaites. Le filtre « À compléter » montre les équipes sans éducateur ou sans joueur. Clique sur une ligne pour voir l’effectif.',
         visuel: <Liste titre="U13" lignes={[['Équipe A · Karim B.', '18 joueurs'], ['Équipe B · Pas d’éducateur assigné', '12 joueurs']]} />,
       },
       {
-        titre: 'Rattacher les joueurs',
-        texte: 'Les joueurs arrivent avec l’effectif de leur éducateur. « Auto-assigner les joueurs (équipe A) » rattache d’un coup ceux qui n’ont pas encore d’équipe.',
-        astuce: 'Ils vont par défaut dans l’équipe A : ajuste ensuite à la main ceux de l’équipe B.',
-        visuel: <Boutons items={['Auto-assigner les joueurs (équipe A)', '+ Ajouter une catégorie']} actifs={['Auto-assigner les joueurs (équipe A)']} />,
+        titre: 'Le menu ··· d’une équipe',
+        texte: 'Il permet d’ajouter une équipe, de changer l’éducateur ou de supprimer l’équipe. Quand tu changes d’éducateur, les joueurs et les matchs saisis par l’ancien restent dans son compte.',
+        astuce: 'Une équipe sans joueur : « Relancer l’éducateur » ouvre un email prêt à envoyer. Les joueurs sont ajoutés par l’éducateur, pas par le club.',
+        visuel: <Boutons items={['Effectif', 'Ajouter une équipe B', 'Changer l’éducateur', 'Supprimer']} actifs={['Effectif']} />,
       },
     ],
   }),
@@ -235,7 +235,7 @@ const TUTORIELS = {
     etapes: [
       {
         titre: 'Choisis une équipe',
-        texte: 'Sélectionne l’équipe en haut de la page : son bilan s’affiche (matchs joués, clean sheets, stats détaillées) avec ses derniers résultats.',
+        texte: 'La page d’arrivée compare toutes les équipes sur la saison en cours : matchs, victoires, buts et présence. Clique sur un en-tête de colonne pour trier, puis sur une équipe pour voir son détail (victoires, clean sheets, stats détaillées, derniers résultats). Dans le détail, la liste « Équipe » permet de passer à une autre équipe, et « ← Toutes les équipes » ramène à la comparaison.',
         visuel: <Onglets items={['U11 A', 'U13 A', 'U15 A', 'U18 A']} actif="U13 A" couleur={c.accent.green} />,
       },
       {
@@ -245,7 +245,7 @@ const TUTORIELS = {
       },
       {
         titre: 'Le classement des joueurs',
-        texte: 'Classe les joueurs de l’équipe selon le critère de ton choix. Les joueurs doivent être rattachés à l’équipe par leur éducateur pour apparaître.',
+        texte: 'Classe les joueurs de l’équipe, sur la saison en cours, selon le critère de ton choix (la note de l’éducateur reste la moyenne de toutes les saisons). Les joueurs doivent être rattachés à l’équipe par leur éducateur pour apparaître.',
         visuel: <Onglets items={['Buteurs', 'Passeurs', 'Matchs joués', 'Présence', 'Points séance', 'Note éducateur']} actif="Buteurs" couleur={c.accent.green} />,
       },
     ],

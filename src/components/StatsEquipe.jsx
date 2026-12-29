@@ -6,6 +6,7 @@ import { useColors } from '../lib/theme'
 import { resultatMatch } from '../lib/resultatMatch'
 import { useWindowWidth } from '../hooks/useWindowWidth'
 import { saisonActuelle, filtrerParSaison } from '../lib/saison'
+import { cleCompetition, filtresCompetition } from '../lib/competitions'
 
 const NATURES_BUT = [
   { value: 'cpa', label: 'CPA' },
@@ -87,7 +88,7 @@ function BarresHorizontales({ data, color, colors }) {
 // (est_note_equipe=true), calculée par l'appelant. Seul DashboardEducateur.jsx la
 // passe : c'est l'éducateur qui note ses propres matchs, cette donnée n'existe pas
 // côté DashboardJoueur.jsx/DashboardClub.jsx qui réutilisent aussi ce composant.
-export default function StatsEquipe({ matchs: tousMatchs = [], masquerVND = false, noteEquipe = null, saison = saisonActuelle() }) {
+export default function StatsEquipe({ matchs: tousMatchs = [], masquerVND = false, masquerCleanSheets = false, noteEquipe = null, saison = saisonActuelle() }) {
   // Seuls les matchs de la saison demandée (en cours par défaut) comptent.
   const matchs = useMemo(() => filtrerParSaison(tousMatchs, saison), [tousMatchs, saison])
   const colors = useColors()
@@ -95,14 +96,13 @@ export default function StatsEquipe({ matchs: tousMatchs = [], masquerVND = fals
   const [filtreCompetition, setFiltreCompetition] = useState('all')
   const [filtreLieu, setFiltreLieu] = useState('all')
 
-  const competitionsDisponibles = useMemo(
-    () => [...new Set(matchs.map(m => m.competition).filter(Boolean))],
-    [matchs]
-  )
+  // Filtres de compétition : noms nettoyés (espaces, casse) et raccourcis, les écritures
+  // différentes d'une même compétition ne font plus qu'un seul bouton.
+  const competitionsDisponibles = useMemo(() => filtresCompetition(matchs), [matchs])
 
   const matchsJoues = useMemo(() => matchs
     .filter(m => m.score_nous !== null && m.score_nous !== '' && m.score_eux !== null && m.score_eux !== '')
-    .filter(m => filtreCompetition === 'all' || m.competition === filtreCompetition)
+    .filter(m => filtreCompetition === 'all' || cleCompetition(m.competition) === filtreCompetition)
     .filter(m => filtreLieu === 'all' || (filtreLieu === 'domicile' ? m.domicile : !m.domicile))
     .sort((a, b) => new Date(b.date) - new Date(a.date)),
     [matchs, filtreCompetition, filtreLieu]
@@ -236,7 +236,7 @@ export default function StatsEquipe({ matchs: tousMatchs = [], masquerVND = fals
           <div role="group" aria-label="Compétition" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <button type="button" className={CLASSE_CLIQUABLE} aria-pressed={filtreCompetition === 'all'} onClick={() => setFiltreCompetition('all')} style={filtre(filtreCompetition === 'all')}>Toutes compétitions</button>
             {competitionsDisponibles.map(c => (
-              <button type="button" key={c} className={CLASSE_CLIQUABLE} aria-pressed={filtreCompetition === c} onClick={() => setFiltreCompetition(c)} style={filtre(filtreCompetition === c)}>{c}</button>
+              <button type="button" key={c.cle} className={CLASSE_CLIQUABLE} title={c.titre} aria-pressed={filtreCompetition === c.cle} onClick={() => setFiltreCompetition(c.cle)} style={filtre(filtreCompetition === c.cle)}>{c.libelle}</button>
             ))}
           </div>
         )}
@@ -271,7 +271,7 @@ export default function StatsEquipe({ matchs: tousMatchs = [], masquerVND = fals
             <CarteChiffre etiquette="Buts marqués" valeur={butsP} taille={32} detail={`${(butsP / total).toFixed(1)} par match`} />
             <CarteChiffre etiquette="Buts encaissés" valeur={butsE} taille={32} detail={`${(butsE / total).toFixed(1)} par match`} />
             <CarteChiffre etiquette="Différence" valeur={diff > 0 ? `+${diff}` : diff} taille={32} detail={`sur ${total} match${total > 1 ? 's' : ''}`} />
-            <CarteChiffre etiquette="Clean sheets" valeur={cleanSheets} taille={32} detail={`${pct(cleanSheets, total)}% des matchs`} />
+            {!masquerCleanSheets && <CarteChiffre etiquette="Clean sheets" valeur={cleanSheets} taille={32} detail={`${pct(cleanSheets, total)}% des matchs`} />}
           </div>
 
           {/* Forme + domicile/extérieur */}
@@ -351,7 +351,7 @@ export default function StatsEquipe({ matchs: tousMatchs = [], masquerVND = fals
           )}
 
           <p style={{ ...petitTexte, fontSize: '12px', color: colors.text.dim, textAlign: 'center' }}>
-            {total} match{total > 1 ? 's' : ''} joué{total > 1 ? 's' : ''}{filtreCompetition !== 'all' ? ` · ${filtreCompetition}` : ''}{filtreLieu !== 'all' ? ` · ${filtreLieu === 'domicile' ? 'domicile' : 'extérieur'}` : ''}
+            {total} match{total > 1 ? 's' : ''} joué{total > 1 ? 's' : ''}{filtreCompetition !== 'all' ? ` · ${competitionsDisponibles.find(c => c.cle === filtreCompetition)?.libelle || ''}` : ''}{filtreLieu !== 'all' ? ` · ${filtreLieu === 'domicile' ? 'domicile' : 'extérieur'}` : ''}
           </p>
         </>
       )}

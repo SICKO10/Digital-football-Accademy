@@ -11,8 +11,10 @@ import OutilNonActive from '../components/outils/OutilNonActive'
 import MesOutils from '../components/outils/MesOutils'
 import PaiementForfaitClub from '../components/outils/PaiementForfaitClub'
 import { retourDuPortail } from '../lib/outilsApi'
+import { dansSaison, filtrerParSaison, libelleSaison } from '../lib/saison'
+import { equipeDuMatch } from '../lib/equipeDuJoueur'
 import { useEffect, useState, Fragment, lazy, Suspense } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase, signOutSafe } from '../supabase'
 import MoteurRecrutement from './MoteurRecrutement'
 import { CRITERES_EDU } from '../lib/criteresEdu'
@@ -30,6 +32,8 @@ import { t, LANGS, localeOf } from '../lib/translations'
 import { STRIPE_LINKS_CLUB, PALIERS_QUOTA_EQUIPES, CONTACT_EMAIL, stripeUrl } from '../lib/stripeLinks'
 import OnboardingGuide from '../components/OnboardingGuide'
 import ListeCategories from '../components/categories/ListeCategories'
+import ListeEquipesClub from '../components/categories/ListeEquipesClub'
+import VueEnsembleStatEquipe from '../components/club/VueEnsembleStatEquipe'
 import CreerCategorie from '../components/categories/CreerCategorie'
 import GrilleConvocations from '../components/categories/GrilleConvocations'
 import ChangerModeCategorie from '../components/categories/ChangerModeCategorie'
@@ -562,7 +566,7 @@ function AccueilClub({ clubId, categories, educateursAcceptes, educateursEnAtten
   // club_categorie_id (fiable) en priorité — un même éducateur peut gérer
   // plusieurs catégories (ex. U18 réelle + U11 de test), educateur_id seul
   // mélangerait leurs matchs et afficherait le mauvais nom de catégorie
-  // (même bug déjà corrigé pour le classement, cf. chargerMatchsCategorie).
+  // (même bug déjà corrigé pour le classement, cf. lib/equipeDuJoueur).
   // Repli sur educateur_id seul uniquement si ce coach n'a qu'UNE catégorie.
   const catLabel = (m) => {
     let cat = m.club_categorie_id ? categories.find(c => c.id === m.club_categorie_id) : null
@@ -870,6 +874,7 @@ function OrgNode({ node, depth = 0, expandedNodes, onToggle, searchQuery, canEdi
 
 export default function DashboardClub() {
   const navigate = useNavigate()
+  const location = useLocation()
   const colors = useColors()
   const { lang, setLang } = useLang()
   const [club, setClub] = useState(null)
@@ -886,7 +891,7 @@ export default function DashboardClub() {
   const [activeTabBrut, setActiveTabEtat] = useState(() => {
     if (retourDuPortail()) return 'configuration'
     const onglet = new URLSearchParams(window.location.search).get('onglet')
-    return onglet === 'stages' ? 'stages' : 'accueil'
+    return onglet === 'stages' ? 'stages' : onglet === 'classements' ? 'classements' : 'accueil'
   })
   // Staff et Organigramme sont des étapes de Mon club : les anciens liens qui les ouvrent
   // (raccourcis, tutoriels) arrivent sur Mon club, à la bonne étape.
@@ -1061,8 +1066,6 @@ export default function DashboardClub() {
   const [effectifModal, setEffectifModal] = useState(null) // categorieId en cours d'affichage
   const [effectifVue, setEffectifVue] = useState('poste') // 'poste' | 'liste'
   const [joueurDetail, setJoueurDetail] = useState(null) // id du joueur affiché en fiche individuelle
-  const [clubMatchs, setClubMatchs] = useState({}) // { categorieId: [matchs] }
-  const [, setLoadingMatchs] = useState(false)
   const [ligueUrls, setLigueUrls] = useState({}) // { categorieId: url }
 
   // Accueil (club-wide, tous éducateurs affiliés confondus)
@@ -1268,12 +1271,26 @@ export default function DashboardClub() {
     }
   }, [activeTab, categories])
 
+  // Stat équipe : l'adresse porte l'écran (?onglet=classements = vue d'ensemble,
+  // &equipe=<id> = détail d'une équipe). Le retour du navigateur revient donc à la
+  // vue d'ensemble, et quitter l'onglet nettoie l'adresse. Une équipe inconnue
+  // ramène à la vue d'ensemble.
+  const equipeStat = activeTab === 'classements' ? new URLSearchParams(location.search).get('equipe') : null
+  const equipeStatValide = equipeStat && categories.some(c => c.id === equipeStat) ? equipeStat : null
   useEffect(() => {
-    if (activeTab === 'classements' && categorieActive) {
-      chargerMatchsCategorie(categorieActive)
-      chargerLigueUrl(categorieActive)
+    const params = new URLSearchParams(location.search)
+    if (activeTab === 'classements') {
+      if (params.get('onglet') !== 'classements') navigate({ pathname: location.pathname, search: '?onglet=classements' }, { replace: true })
+    } else if (params.get('onglet') === 'classements') {
+      navigate({ pathname: location.pathname, search: '' }, { replace: true })
     }
-  }, [activeTab, categorieActive])
+  }, [activeTab, location.search])
+
+  useEffect(() => {
+    if (activeTab === 'classements' && equipeStatValide) {
+      chargerLigueUrl(equipeStatValide)
+    }
+  }, [activeTab, equipeStatValide])
 
   // Chargement à la demande (retirés du Promise.all initial de init(), qui
   // bloquait l'affichage de tout le dashboard derrière ces deux requêtes —
@@ -1377,7 +1394,7 @@ export default function DashboardClub() {
     // dépasse vite le plafond silencieux de 1000 lignes de PostgREST.
     const [{ data: matchs }, { data: joueurs }] = await Promise.all([
       fetchToutesLignes(() => supabase.from('matchs_equipe').select('*').in('educateur_id', educateurIds).order('date', { ascending: false }).order('id')),
-      fetchToutesLignes(() => supabase.from('equipe_joueurs').select('id, prenom, nom, poste, educateur_id, club_categorie_id, joueur_id, created_at').in('educateur_id', educateurIds).order('created_at', { ascending: false }).order('id')),
+      fetchToutesLignes(() => supabase.from('equipe_joueurs').select('id, prenom, nom, poste, categorie, educateur_id, club_categorie_id, joueur_id, created_at').in('educateur_id', educateurIds).order('created_at', { ascending: false }).order('id')),
     ])
     setMatchsClub(matchs || [])
     setJoueursClub(joueurs || [])
@@ -2686,7 +2703,7 @@ export default function DashboardClub() {
       : { data: [] }
     const photoProfil = Object.fromEntries((profilsPhotos || []).map(p => [p.id, p.avatar_url]))
     const [{ data: statsMatch }, { data: presences }, { data: notes }, { data: dispos }, { data: entrainementsClub }] = await Promise.all([
-      fetchToutesLignesIn(joueurIds, ids => supabase.from('stats_match').select('joueur_id, match_id, buts, passes_dec, minutes, a_participe, clean_sheet, carton_jaune, carton_rouge, matchs_equipe(score_nous, score_eux, tab_nous, tab_eux)').in('joueur_id', ids).order('match_id').order('joueur_id')),
+      fetchToutesLignesIn(joueurIds, ids => supabase.from('stats_match').select('joueur_id, match_id, buts, passes_dec, minutes, a_participe, clean_sheet, carton_jaune, carton_rouge, matchs_equipe(date, score_nous, score_eux, tab_nous, tab_eux)').in('joueur_id', ids).order('match_id').order('joueur_id')),
       fetchToutesLignesIn(joueurIds, ids => supabase.from('presences_entrainement').select('entrainement_id, joueur_id, statut, present, point_seance').in('joueur_id', ids).order('entrainement_id').order('joueur_id')),
       // Moyenne des notes de match de chaque joueur (sur 10), comme le classement « Note » de l'éducateur.
       supabase.rpc('notes_moyennes_equipe_club', { p_club_id: clubId }),
@@ -2721,6 +2738,10 @@ export default function DashboardClub() {
         }))
       const totalPresences = pr.filter(p => p.statut).length
       const presents = pr.filter(p => estStatutPresent(p.statut)).length
+      // Présence de l'équipe (Stat équipe) : saison en cours seulement.
+      const prSaison = pr.filter(p => dansSaison(p.date, saisonActuelle))
+      const totalPresencesSaison = prSaison.filter(p => p.statut).length
+      const presentsSaison = prSaison.filter(p => estStatutPresent(p.statut)).length
       const points = (presences || []).filter(p => p.joueur_id === joueurId && p.point_seance).length
       const noteGlobale = noteMatch ? Number(noteMatch.moyenne) : null
 
@@ -2746,7 +2767,21 @@ export default function DashboardClub() {
       const presenceMensuelle = Object.entries(moisMap).sort(([a], [b]) => a.localeCompare(b))
         .map(([month, s]) => ({ month, taux: s.total ? Math.round((s.present / s.total) * 100) : 0, present: s.present, total: s.total, points: s.points }))
 
+      // Même chose sur la saison en cours seulement : c'est ce que montre le
+      // classement de Stat équipe (l'effectif et la fiche joueur gardent le cumul).
+      const smSaison = sm.filter(r => r.matchs_equipe && dansSaison(r.matchs_equipe.date, saisonActuelle))
+      const smJouesSaison = smSaison.filter(aJoue)
+      const saison = {
+        buts: smSaison.reduce((s, r) => s + (r.buts || 0), 0),
+        passes: smSaison.reduce((s, r) => s + (r.passes_dec || 0), 0),
+        matchsJoues: smJouesSaison.length,
+        tauxPresence: totalPresencesSaison ? Math.round((presentsSaison / totalPresencesSaison) * 100) : null,
+        pointsSeance: (presences || []).filter(p => p.joueur_id === joueurId && p.point_seance && entrainementParId[p.entrainement_id] && dansSaison(entrainementParId[p.entrainement_id].date, saisonActuelle)).length,
+        noteGlobale, // moyenne de toutes les saisons (la base ne la découpe pas)
+      }
+
       return {
+        saison,
         buts: sm.reduce((s, r) => s + (r.buts || 0), 0),
         passes: sm.reduce((s, r) => s + (r.passes_dec || 0), 0),
         matchsJoues: smJoues.length,
@@ -2757,8 +2792,8 @@ export default function DashboardClub() {
         tauxPresence: totalPresences ? Math.round((presents / totalPresences) * 100) : null,
         // Compteurs bruts (présent stricto sensu, sans convoqué) pour le taux de présence
         // effectif agrégé au niveau équipe, dans l'onglet Classements.
-        presenceEffectifTotal: totalPresences,
-        presenceEffectifPresents: presents,
+        presenceEffectifTotal: totalPresencesSaison,
+        presenceEffectifPresents: presentsSaison,
         pointsSeance: points,
         noteGlobale,
         presenceMensuelle,
@@ -2809,30 +2844,6 @@ export default function DashboardClub() {
     { label: t('stats_pres_attaquants', lang), color: colors.accent.green, match: p => p && ['attaquant', 'ailier'].some(k => p.toLowerCase().includes(k)) },
     { label: 'Autres', color: colors.text.faint, match: p => !p || !['gardien', 'défenseur', 'defenseur', 'latéral', 'lateral', 'milieu', 'attaquant', 'ailier'].some(k => p.toLowerCase().includes(k)) },
   ]
-
-  const chargerMatchsCategorie = async (categorieId) => {
-    const cat = categories.find(c => c.id === categorieId)
-    if (!cat || !cat.educateur_id || clubMatchs[categorieId]) return
-    setLoadingMatchs(true)
-    const { data } = await supabase
-      .from('matchs_equipe')
-      .select('*')
-      .eq('educateur_id', cat.educateur_id)
-      .order('date', { ascending: false })
-    // club_categorie_id (fiable) en priorité — un même éducateur peut gérer
-    // plusieurs équipes (switcher DashboardEducateur.jsx), educateur_id seul
-    // mélangerait leurs matchs (bug initial : U18 visible dans le classement
-    // U11). Repli sur les matchs pas encore rattachés (club_categorie_id
-    // null, créés avant que les points d'insert écrivent cette colonne)
-    // uniquement si ce coach n'a qu'UNE seule catégorie — aucune ambiguïté
-    // possible dans ce cas. S'il en a plusieurs, on les exclut plutôt que de
-    // deviner (matchs_equipe n'a pas de nom de catégorie en texte permettant
-    // un repli fiable, contrairement à equipe_joueurs).
-    const educateurACategorieUnique = categories.filter(c => c.educateur_id === cat.educateur_id).length === 1
-    const filtres = (data || []).filter(m => m.club_categorie_id === categorieId || (m.club_categorie_id == null && educateurACategorieUnique))
-    setClubMatchs(prev => ({ ...prev, [categorieId]: filtres }))
-    setLoadingMatchs(false)
-  }
 
   const [autoAssignLoading, setAutoAssignLoading] = useState(false)
   const [autoAssignResult, setAutoAssignResult] = useState(null)
@@ -4155,27 +4166,6 @@ export default function DashboardClub() {
 
         {/* ── CATÉGORIES ── */}
         {activeTab === 'categories' && canViewSection('sportif') && (() => {
-          // V2 : en-tête avec chiffres globaux, une carte par catégorie, une
-          // ligne par équipe (éducateur en photo, nombre de joueurs, bilan V/N/D).
-          // Rattachement joueurs/matchs : club_categorie_id en priorité, repli sur
-          // l'éducateur seulement s'il n'encadre qu'une équipe (même règle que
-          // catLabel à l'accueil).
-          const equipeDe = (ligne) => {
-            if (ligne.club_categorie_id) return ligne.club_categorie_id
-            const candidats = categories.filter(c => c.educateur_id === ligne.educateur_id)
-            return candidats.length === 1 ? candidats[0].id : null
-          }
-          const statsEquipe = {}
-          categories.forEach(c => { statsEquipe[c.id] = { joueurs: 0, v: 0, n: 0, d: 0 } })
-          joueursClub.forEach(j => { const id = equipeDe(j); if (statsEquipe[id]) statsEquipe[id].joueurs++ })
-          matchsClub.forEach(m => {
-            const id = equipeDe(m)
-            if (!statsEquipe[id] || m.score_nous === '' || m.score_nous == null || m.score_eux === '' || m.score_eux == null) return
-            const res = resultatMatch(m)
-            if (res === 'V') statsEquipe[id].v++; else if (res === 'D') statsEquipe[id].d++; else statsEquipe[id].n++
-          })
-          const photoEducateur = (id) => educateursAcceptes.find(e => e.educateur_id === id)?.educateur
-          const nbSansEducateur = categories.filter(c => !c.educateur_id).length
           if (vueCategories === 'liste') {
             return <ListeCategories clubId={clubId} equipes={categories} peutCreer={clubId === monUserId} accentColor={couleurPrincipale}
               onCreer={() => setVueCategories('creer')} onConvocations={(c) => { setCategorieGrille(c); setVueCategories('grille') }}
@@ -4196,51 +4186,20 @@ export default function DashboardClub() {
               onTermine={async () => { await chargerCategories(clubId); setVueCategories('liste') }}
               onRetour={() => setVueCategories('liste')} onRetourEquipes={() => setVueCategories('equipes')} />
           }
+          const versFormulaire = (champs) => { setNewCategorie(champs); setShowAddCategorie(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }
           return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            <TitreEcran
-              titre="Catégories & Équipes"
-              sousTitre={<>
-                {categories.length} équipe{categories.length > 1 ? 's' : ''} · {educateursAcceptes.length} éducateur{educateursAcceptes.length > 1 ? 's' : ''} · {joueursClub.length} joueur{joueursClub.length > 1 ? 's' : ''}
-                {nbSansEducateur > 0 && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', marginLeft: '8px', verticalAlign: 'bottom' }}>
-                    <span style={{ color: colors.accent.orange, display: 'inline-flex' }}><Icone icone={TriangleAlert} taille={16} /></span>
-                    {nbSansEducateur} sans éducateur
-                  </span>
-                )}
-              </>}
-              style={{ marginBottom: 0 }}
-              actions={<>
-                <BoutonHistoriqueSaison onClick={() => setHistoriqueSaison({ vue: 'equipe' })} />
-                {canEditSection('sportif') && (
-                  <button className={CLASSE_BOUTON} onClick={() => { setNewCategorie({ nom: 'U13', equipe: 'A', educateur_id: '' }); setShowAddCategorie(true) }}
-                    style={styleBoutonPrincipal(colors)}>
-                    <Icone icone={Plus} />{t('club_ajouter_categorie', lang)}
-                  </button>
-                )}
-              </>}
-            />
-
-            {canEditSection('sportif') && (
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px' }}>
-                <div style={styleCarte(colors)}>
-                  <Etiquette as="p">Les équipes</Etiquette>
-                  <p style={{ margin: '8px 0 0', fontSize: '14px', color: colors.text.secondary, lineHeight: 1.5 }}>
-                    C'est ce que vous voyez ci-dessous : chaque équipe (U13 A, U13 B…) avec son éducateur et ses joueurs. Ajoutez une équipe avec le bouton en haut.
-                  </p>
-                </div>
-                <div style={styleCarteLiseree(colors)}>
-                  <Etiquette as="p">L'organisation des catégories</Etiquette>
-                  <p style={{ margin: '8px 0 0', fontSize: '14px', color: colors.text.secondary, lineHeight: 1.5 }}>
-                    Quand une catégorie a plusieurs équipes, choisissez si chaque équipe garde sa propre liste de joueurs, ou si toutes partagent une seule liste (effectif commun).
-                  </p>
-                  <button className={CLASSE_BOUTON_SECONDAIRE} onClick={() => setVueCategories('liste')} style={{ ...styleBoutonSecondaire(colors), marginTop: '12px' }}>
-                    Choisir l'organisation des catégories
-                  </button>
-                </div>
-              </div>
-            )}
-
+          <ListeEquipesClub
+            clubId={clubId} categories={categories} educateursAcceptes={educateursAcceptes} joueursClub={joueursClub} matchsClub={matchsClub}
+            peutEditer={canEditSection('sportif')} peutOrganiser={clubId === monUserId && canEditSection('sportif')} isMobile={isMobile}
+            couleurEquipe={getCategoryColor} Photo={PhotoPersonne}
+            onAjouterCategorie={() => versFormulaire({ nom: 'U13', equipe: 'A', educateur_id: '' })}
+            onAjouterEquipe={(nom, equipe) => versFormulaire({ nom, equipe, educateur_id: '' })}
+            onOuvrirEffectif={(id) => { setEffectifModal(id); chargerClassements() }}
+            onSupprimer={supprimerCategorie}
+            onChange={async () => { await chargerCategories(clubId); setStatsParCategorie({}) }}
+            onOrganisation={(groupe) => { if (groupe) { setCategorieMode(groupe); setVueCategories('mode') } else setVueCategories('liste') }}
+            onConvocations={(groupe) => { setCategorieGrille(groupe); setVueCategories('grille') }}
+            onHistorique={() => setHistoriqueSaison({ vue: 'equipe' })}>
             {showAddCategorie && (
               <div style={styleCarte(colors)}>
                 <Etiquette as="p" style={{ marginBottom: '12px' }}>Nouvelle équipe</Etiquette>
@@ -4279,73 +4238,7 @@ export default function DashboardClub() {
               </div>
             )}
 
-            {categories.length === 0 ? (
-              <div style={{ ...styleCarte(colors), textAlign: 'center', padding: '3rem 1.5rem' }}>
-                <p style={{ margin: 0, color: colors.text.secondary, fontWeight: 600 }}>{t('club_aucune_categorie', lang)}</p>
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(340px, 1fr))', gap: '14px', alignItems: 'start' }}>
-                {CATEGORIES_STANDARD.map(nom => {
-                  const cats = categories.filter(c => c.nom === nom).sort((a, b) => (a.equipe || '').localeCompare(b.equipe || ''))
-                  if (!cats.length) return null
-                  const color = getCategoryColor(nom)
-                  const prochaineEquipe = EQUIPES.find(e => !cats.some(c => c.equipe === e))
-                  const totalJoueurs = cats.reduce((acc, c) => acc + (statsEquipe[c.id]?.joueurs || 0), 0)
-                  return (
-                    <div key={nom} style={{ ...styleCarte(colors), padding: 0, overflow: 'hidden' }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', padding: '14px 16px 12px', borderBottom: `1px solid ${couleurCraie(colors)}` }}>
-                        <p style={{ margin: 0, flex: 1, fontFamily: police.titre, fontWeight: 700, fontSize: '22px', lineHeight: 1.1, letterSpacing: '0.01em', textTransform: 'uppercase' }}>{labelCategorie(nom)}</p>
-                        <Etiquette style={{ fontVariantNumeric: 'tabular-nums' }}>{cats.length} équipe{cats.length > 1 ? 's' : ''} · {totalJoueurs} joueur{totalJoueurs > 1 ? 's' : ''}</Etiquette>
-                      </div>
-                      <div style={{ padding: '4px 16px 12px' }}>
-                        {cats.map((c, i) => {
-                          const sEq = statsEquipe[c.id] || { joueurs: 0, v: 0, n: 0, d: 0 }
-                          const nbMatchs = sEq.v + sEq.n + sEq.d
-                          const edu = c.educateur ? { ...c.educateur, avatar_url: photoEducateur(c.educateur_id)?.avatar_url } : null
-                          return (
-                            <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderTop: i ? `1px solid ${couleurCraie(colors)}` : 'none', minWidth: 0 }}>
-                              <span aria-hidden="true" style={{ width: '32px', height: '32px', borderRadius: forme.rayonPastille, display: 'flex', alignItems: 'center', justifyContent: 'center', background: color, color: texteSur(color), fontFamily: police.titre, fontWeight: 700, fontSize: '19px', lineHeight: 1, flexShrink: 0 }}>{c.equipe}</span>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
-                                  {edu ? <PhotoPersonne personne={edu} taille={20} /> : <span style={{ color: colors.accent.orange, display: 'inline-flex' }}><Icone icone={TriangleAlert} taille={16} /></span>}
-                                  <span style={{ fontSize: '14px', fontWeight: 600, color: colors.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textTransform: edu ? 'capitalize' : 'none' }}>
-                                    {edu ? `${edu.prenom || ''} ${edu.nom || ''}`.toLowerCase() : t('club_pas_educateur_assigne', lang)}
-                                  </span>
-                                </div>
-                                <div style={{ margin: '5px 0 0', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '13px', color: colors.text.secondary, fontVariantNumeric: 'tabular-nums' }}>
-                                  <span>{sEq.joueurs} joueur{sEq.joueurs > 1 ? 's' : ''}</span>
-                                  {nbMatchs > 0 && [['V', sEq.v], ['N', sEq.n], ['D', sEq.d]].map(([r, nb]) => (
-                                    <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                      <PastilleResultat resultat={r} taille={16} />
-                                      <span style={{ fontFamily: police.titre, fontWeight: 700, fontSize: '15px', color: colors.text.primary }}>{nb}</span>
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                              <button className={CLASSE_BOUTON_SECONDAIRE} onClick={() => { setEffectifModal(c.id); chargerClassements() }}
-                                style={{ ...styleBoutonSecondaire(colors), minHeight: '34px', padding: '0 12px', fontSize: '13px' }}>
-                                {t('club_effectif', lang)}
-                              </button>
-                              {canEditSection('sportif') && (
-                                <button className={CLASSE_CLIQUABLE} onClick={() => supprimerCategorie(c.id)} title="Supprimer cette équipe" aria-label={`Supprimer l'équipe ${labelCategorie(nom)} ${c.equipe}`}
-                                  style={{ background: 'none', border: 'none', color: colors.text.secondary, cursor: 'pointer', padding: '8px', display: 'flex', flexShrink: 0, borderRadius: forme.rayonPastille }}><IcoCorbeilleClub /></button>
-                              )}
-                            </div>
-                          )
-                        })}
-                        {canEditSection('sportif') && prochaineEquipe && (
-                          <button className={CLASSE_CLIQUABLE} onClick={() => { setNewCategorie({ nom, equipe: prochaineEquipe, educateur_id: '' }); setShowAddCategorie(true) }}
-                            style={{ width: '100%', minHeight: '38px', marginTop: '4px', padding: '8px', borderRadius: forme.rayonCarte, border: `1px dashed ${colors.border.strong}`, background: 'transparent', color: colors.text.secondary, fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: police.texte }}>
-                            + Équipe {prochaineEquipe}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
+          </ListeEquipesClub>
           )
         })()}
 
@@ -4897,6 +4790,8 @@ export default function DashboardClub() {
         )}
 
         {activeTab === 'classements' && canViewSection('sportif') && (() => {
+          // L'équipe affichée vient de l'adresse (&equipe=<id>), pas de l'état local.
+          const categorieActive = equipeStatValide
           const TRIS = [
             { key: 'buts', label: t('stats_graph_buteurs', lang).replace(/^[^\p{L}]+/u, ''), Icone: IcoBallon, unite: v => v > 1 ? 'buts' : 'but' },
             { key: 'passes', label: t('stats_filtre_passeurs', lang).replace(/^[^\p{L}]+/u, ''), Icone: IcoCibleClub, unite: v => v > 1 ? 'passes' : 'passe' },
@@ -4907,13 +4802,21 @@ export default function DashboardClub() {
           ]
           const catData = categorieActive ? statsParCategorie[categorieActive] : null
           const triActif = TRIS.find(t => t.key === triClassement) || TRIS[0]
-          const sorted = catData ? [...catData.joueurs].sort((a, b) => (b.stats[triClassement] || 0) - (a.stats[triClassement] || 0)) : []
+          const sorted = catData ? [...catData.joueurs].sort((a, b) => (b.stats.saison[triClassement] || 0) - (a.stats.saison[triClassement] || 0)) : []
           const carteSt = { ...styleCarte(colors), padding: isMobile ? '14px' : '18px 20px' }
           const tab = styleTableau(colors)
           const texteCourant = { margin: 0, fontFamily: police.texte, fontSize: '14px', color: colors.text.secondary }
 
           if (categories.length === 0) {
             return <div style={{ ...carteSt, textAlign: 'center', padding: '3rem' }}><p style={texteCourant}>{t('club_creer_categories_dabord', lang)}</p></div>
+          }
+          // Vue d'ensemble : arrivée sur l'onglet, sans équipe choisie.
+          if (!categorieActive) {
+            return <VueEnsembleStatEquipe nomClub={club?.club || ''} saison={saisonActuelle} categories={categories} matchsClub={matchsClub}
+              statsParCategorie={statsParCategorie}
+              presencesPretes={!loadingClassements && (Object.keys(statsParCategorie).length > 0 || joueursClub.length === 0)}
+              couleurEquipe={getCategoryColor} isMobile={isMobile}
+              onOuvrir={(id) => navigate({ pathname: location.pathname, search: `?onglet=classements&equipe=${id}` })} />
           }
           if (loadingClassements) {
             return <p role="status" style={{ ...texteCourant, textAlign: 'center', padding: '2rem' }}>{t('club_chargement_classements', lang)}</p>
@@ -4933,26 +4836,27 @@ export default function DashboardClub() {
           const catActive = categories.find(c => c.id === categorieActive)
           const formaterVal = (val) => val !== null && val !== undefined ? (typeof val === 'number' && !Number.isInteger(val) ? val.toFixed(1) : val) : '–'
           return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <TitreEcran style={{ marginBottom: 0 }} titre="Stat équipe"
-                sousTitre={catActive ? `${labelCategorie(catActive.nom)} ${catActive.equipe || ''}${catActive.educateur ? ` · ${catActive.educateur.prenom || ''} ${catActive.educateur.nom || ''}` : ''}` : 'Choisis une équipe'}
-                actions={<BoutonHistoriqueSaison onClick={() => setHistoriqueSaison({ vue: 'equipe', equipeId: categorieActive })} style={{ width: isMobile ? '100%' : 'auto' }} />} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}>
+              <TitreEcran style={{ marginBottom: 0 }} titre="Stat équipe" surTitre={`${club?.club ? `${club.club} · ` : ''}${libelleSaison(saisonActuelle)}`}
+                sousTitre={catActive ? `${labelCategorie(catActive.nom)} ${catActive.equipe || ''}${catActive.educateur ? ` · ${catActive.educateur.prenom || ''} ${catActive.educateur.nom || ''}` : ''}` : 'Choisissez une équipe'}
+                actions={<>
+                  <button type="button" className={CLASSE_BOUTON_SECONDAIRE} onClick={() => navigate({ pathname: location.pathname, search: '?onglet=classements' })} style={styleBoutonSecondaire(colors)}>← Toutes les équipes</button>
+                  <BoutonHistoriqueSaison onClick={() => setHistoriqueSaison({ vue: 'equipe', equipeId: categorieActive })} style={{ width: isMobile ? '100%' : 'auto' }} />
+                </>} />
 
-              <div role="group" aria-label="Choisir une équipe" style={{ display: 'flex', gap: '8px', flexWrap: isMobile ? 'nowrap' : 'wrap', overflowX: 'auto', scrollbarWidth: 'none' }}>
-                {categories.map(c => {
-                  const actif = categorieActive === c.id
-                  return (
-                    <button type="button" key={c.id} className={CLASSE_CLIQUABLE} aria-pressed={actif} onClick={() => setCategorieActive(c.id)} style={boutonChoix(actif)}>
-                      <span aria-hidden="true" style={{ width: '8px', height: '8px', borderRadius: '1px', background: getCategoryColor(c.nom), boxShadow: `0 0 0 1.5px ${actif ? colors.accent.onBrand : colors.text.primary}`, flexShrink: 0 }} />
-                      {labelCategorie(c.nom)} {c.equipe}
-                    </button>
-                  )
-                })}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', maxWidth: isMobile ? '100%' : '420px' }}>
+                <label htmlFor="stat-equipe-choix" style={{ ...texteCourant, flexShrink: 0 }}>Équipe</label>
+                <select id="stat-equipe-choix" className={CLASSE_CHAMP} style={{ ...styleChamp(colors), flex: 1 }} value={categorieActive}
+                  onChange={e => navigate({ pathname: location.pathname, search: `?onglet=classements&equipe=${e.target.value}` }, { replace: true })}>
+                  {categories.map(c => <option key={c.id} value={c.id}>{labelCategorie(c.nom)} {c.equipe}</option>)}
+                </select>
               </div>
 
               {/* ── Résultats & classement officiel ── */}
               {(() => {
-                const matchsCat = clubMatchs[categorieActive] || []
+                // Matchs de l'équipe : pris dans ceux du tableau de bord (aucune requête de plus),
+                // saison en cours seulement. Même règle de rattachement que la vue d'ensemble.
+                const matchsCat = filtrerParSaison(matchsClub.filter(m => equipeDuMatch(m, categories) === categorieActive), saisonActuelle)
                 // matchsCat est trié par date décroissante (query .order('date',
                 // {ascending:false})), mais contient aussi les matchs à venir sans
                 // score — "Derniers résultats" doit se baser sur matchsAvecScore
@@ -4985,7 +4889,7 @@ export default function DashboardClub() {
                       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(0,1fr))' : 'repeat(4, minmax(0,1fr))', gap: '12px' }}>
                         <CarteChiffre etiquette={t('jp_matchs_joues', lang)} valeur={nbMatchsJoues} taille={32} detail={`${matchsCat.length - nbMatchsJoues} à venir`} />
                         <div style={carteSt}>
-                          <Etiquette as="span" style={{ display: 'block' }}>Bilan</Etiquette>
+                          <Etiquette as="span" style={{ display: 'block' }}>Victoires</Etiquette>
                           <span style={{ ...styleChiffreHeros(colors, 32), display: 'block', marginTop: '10px' }}>{tauxV}<span style={{ fontSize: '0.55em', fontWeight: 600, marginLeft: '0.15em' }}>{' '}%</span></span>
                           <Jauge style={{ marginTop: '10px' }} legende={false} segments={[{ libelle: 'Victoires', valeur: victoires }, { libelle: 'Nuls', valeur: nuls }, { libelle: 'Défaites', valeur: defaites }]} />
                           <span style={{ display: 'block', marginTop: '8px', fontFamily: police.texte, fontSize: '13px', color: colors.text.secondary, fontVariantNumeric: 'tabular-nums' }}>{victoires}V · {nuls}N · {defaites}D</span>
@@ -4999,7 +4903,7 @@ export default function DashboardClub() {
                     {nbMatchsJoues > 0 && (
                       <div>
                         <Etiquette as="p" style={{ margin: '0 0 12px' }}>Stats détaillées</Etiquette>
-                        <StatsEquipe matchs={matchsCat} masquerVND />
+                        <StatsEquipe matchs={matchsCat} saison={saisonActuelle} masquerVND masquerCleanSheets />
                       </div>
                     )}
 
@@ -5087,8 +4991,8 @@ export default function DashboardClub() {
                                 </div>
                                 <p style={{ margin: 0, maxWidth: '100%', fontFamily: police.texte, fontWeight: 600, color: colors.text.primary, fontSize: isMobile ? (premier ? '13px' : '12px') : (premier ? '16px' : '14px'), lineHeight: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{j.prenom} {j.nom}</p>
                                 <p style={{ margin: '2px 0 0', maxWidth: '100%', fontFamily: police.texte, fontSize: '12px', color: colors.text.dim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.poste || '—'}</p>
-                                <p style={{ ...styleChiffreHeros(colors, isMobile ? (premier ? 30 : 24) : (premier ? 44 : 32)), margin: '8px 0 0' }}>{formaterVal(j.stats[triClassement])}</p>
-                                <p style={{ margin: '4px 0 0', fontFamily: police.texte, fontSize: '12px', color: colors.text.dim }}>{triActif.unite(Number(j.stats[triClassement]))}</p>
+                                <p style={{ ...styleChiffreHeros(colors, isMobile ? (premier ? 30 : 24) : (premier ? 44 : 32)), margin: '8px 0 0' }}>{formaterVal(j.stats.saison[triClassement])}</p>
+                                <p style={{ margin: '4px 0 0', fontFamily: police.texte, fontSize: '12px', color: colors.text.dim }}>{triActif.unite(Number(j.stats.saison[triClassement]))}</p>
                               </div>
                             )
                           })}
@@ -5116,7 +5020,7 @@ export default function DashboardClub() {
                       </thead>
                       <tbody>
                         {sorted.map((j, i) => {
-                          const val = j.stats[triClassement]
+                          const val = j.stats.saison[triClassement]
                           const vide = !Number(val)
                           return (
                             <tr key={j.id} className="classement-club-ligne">
