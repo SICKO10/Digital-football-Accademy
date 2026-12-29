@@ -165,9 +165,68 @@ function CarteSchema({ schema, colors, locale, onOuvrir }) {
 // ensuite (src/constants/phasesJeu.js), puis les coups de pied arrêtés.
 const ONGLETS = [
   { key: 'schemas', label: 'Schémas partagés' },
-  ...PHASES_JEU.map(p => ({ key: p.cle, label: p.court })),
-  { key: 'cpa', label: 'CPA' },
+  ...PHASES_JEU.map(p => ({ key: p.cle, label: p.long })),
+  { key: 'cpa', label: 'Coups de pied arrêtés' },
 ]
+
+// Rangée de pastilles aux noms complets (« Construction médiane »...). Sur
+// ordinateur elle défile de côté sans barre visible, avec un léger fondu sur
+// le bord où il reste des pastilles. Sur téléphone : une liste déroulante.
+export function BarreOnglets({ onglets, actif, onChoisir, isMobile, colors, tabStyle }) {
+  const ref = useRef(null)
+  const [bords, setBords] = useState({ gauche: false, droite: false })
+
+  const mesurer = () => {
+    const el = ref.current
+    if (!el) return
+    setBords({ gauche: el.scrollLeft > 4, droite: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 })
+  }
+
+  useEffect(() => {
+    if (isMobile) return undefined
+    mesurer()
+    const el = ref.current
+    if (!el) return undefined
+    const obs = new ResizeObserver(mesurer)
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [isMobile])
+
+  // La pastille choisie reste visible dans la rangée.
+  useEffect(() => {
+    if (isMobile || !ref.current) return
+    const bouton = ref.current.querySelector('[aria-current="true"]')
+    if (bouton && bouton.scrollIntoView) bouton.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [actif, isMobile])
+
+  if (isMobile) {
+    return (
+      <select aria-label="Phase de jeu" value={actif} onChange={e => onChoisir(e.target.value)}
+        style={{
+          width: '100%', minHeight: '44px', padding: `0 ${spacing['2xl']}`, borderRadius: forme.rayonCarte,
+          border: `1px solid ${colors.border.subtle}`, background: colors.background.sunken, color: colors.text.primary,
+          fontSize: fontSize.lg, fontWeight: 700, fontFamily: 'inherit',
+        }}>
+        {onglets.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+      </select>
+    )
+  }
+
+  const fondu = `linear-gradient(90deg, ${bords.gauche ? 'transparent 0, #000 28px' : '#000 0'}, ${bords.droite ? '#000 calc(100% - 28px), transparent 100%' : '#000 100%'})`
+  return (
+    <div style={{ background: colors.background.sunken, borderRadius: forme.rayonCarte, border: `1px solid ${colors.border.subtle}`, maxWidth: '100%', overflow: 'hidden' }}>
+      <div ref={ref} onScroll={mesurer} className="sous-onglets"
+        style={{
+          display: 'flex', gap: spacing.xs, padding: spacing.xs, overflowX: 'auto', scrollbarWidth: 'none',
+          WebkitMaskImage: fondu, maskImage: fondu,
+        }}>
+        {onglets.map(o => (
+          <button key={o.key} aria-current={actif === o.key ? 'true' : undefined} style={{ ...tabStyle(actif === o.key), flexShrink: 0 }} onClick={() => onChoisir(o.key)}>{o.label}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 // Vue joueur du projet tactique du club : les zones de terrain que le club/
 // éducateur a personnalisées (table terrain_zones, éditées côté club dans
@@ -397,9 +456,7 @@ export default function PreparationTactiqueJoueur({ educateurIds = [], clubId, c
       <EnTetePage isMobile={isMobile} kicker="Ton espace tactique" titre="Préparation tactique" accentMot="tactique"
         sousTitre="Le projet de jeu de ton club, phase par phase, et les schémas que ton éducateur partage avec toi. Arrive au match en sachant exactement quoi faire." />
 
-      <div style={{ display: 'flex', gap: spacing.xs, background: colors.background.sunken, borderRadius: forme.rayonCarte, padding: spacing.xs, width: 'fit-content', maxWidth: '100%', overflowX: 'auto', border: `1px solid ${colors.border.subtle}` }}>
-        {ONGLETS.map(o => <button key={o.key} style={tabStyle(onglet === o.key)} onClick={() => setOnglet(o.key)}>{o.label}</button>)}
-      </div>
+      <BarreOnglets onglets={ONGLETS} actif={onglet} onChoisir={setOnglet} isMobile={isMobile} colors={colors} tabStyle={tabStyle} />
 
       {onglet !== 'schemas' && blocPhasesVide}
 

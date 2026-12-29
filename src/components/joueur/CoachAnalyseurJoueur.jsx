@@ -1,6 +1,7 @@
 import { useColors } from '../../lib/theme'
 import { localeOf, t } from '../../lib/translations'
 import { alpha, fontSize, forme, police, spacing } from '../../tokens'
+import { cadrePage } from '../../lib/cadrePage'
 import Carte from './Carte'
 import TitreSection from './TitreSection'
 import EmptyState from '../EmptyState'
@@ -19,7 +20,8 @@ export default function CoachAnalyseurJoueur({ sansEntete = false,
 }) {
   const colors = useColors()
   const locale = localeOf(lang)
-  const cadre = { padding: isMobile ? spacing['2xl'] : `${spacing['4xl']} 40px`, maxWidth: '980px', margin: '0 auto' }
+  // Même cadre que les autres pages ; sous l'en-tête de la rubrique (sansEntete), pas de marge haute en plus.
+  const cadre = { ...cadrePage(isMobile), ...(sansEntete ? { paddingTop: 0 } : {}) }
   const prenom = coachSelectionne?.prenom
   const coachIds = coaches.map(c => c.id)
   const echanges = messages

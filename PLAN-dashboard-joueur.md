@@ -65,6 +65,7 @@ Modèle conseillé : Sonnet 5.5, effort medium (Opus seulement si une fonction S
 - Fichiers : `src/lib/postes.js`, `src/components/joueur/EnTeteJoueur.jsx`, `src/pages/MesStats.jsx`, `DashboardJoueur.jsx`, `src/components/NutritionDashboard.jsx` (préremplissage seulement), `src/components/joueur/AnalysesJoueur.jsx`.
 
 ## Lot 5 : Progresser
+Statut : FAIT côté code (2026-12-29), attend le « ok » de Kevin. Journal en bas du plan.
 Modèle conseillé : Sonnet 5.5, effort medium.
 - **Préparation tactique** (`PreparationTactiqueJoueur.jsx`, ligne 167) : les pastilles utilisent `court` de `src/constants/phasesJeu.js` (« Constr. méd. », « Trans. OFF-DEF »). Le fichier contient déjà `long` : « Construction médiane », « Transition offensive vers défensive »... Je passe sur `long`, dans une rangée de pastilles qui défile sans barre visible (avec un léger fondu sur les bords), et une liste déroulante sur téléphone.
 - **Analyses** : la vraie miniature existe déjà pour les liens YouTube et les vidéos Cloudinary (`miniatureDe`). Les autres liens (Google Drive, Veo...) n'ont pas d'image accessible, d'où l'icône. Je vérifierai sur ton compte quels liens affichent l'icône ; si tu as un exemple de lien sans miniature, dis-moi lequel, sinon je laisse l'icône pour ceux-là.
@@ -139,6 +140,13 @@ Pour chaque lot : `/clear`, `/model sonnet` (`/model opus` pour le lot 6), `/eff
   - **Vérifié** : build OK ; 5 nouveaux tests (`tests/postes.test.js`) ; `npm test` 807 réussis et 10 échecs, les mêmes qu'avant (catalogue d'outils, Stripe) ; ESLint : seule l'erreur déjà présente de `MesStats` (`charger` dans un effet).
   - **Pas testé** : aucun écran réel (pas de navigateur) : poste sur l'Accueil et sur Mes statistiques pour un joueur avec poste éducateur différent du poste profil, bouton « Mon profil » de retour depuis Historique et Saisie, hauteur des champs sur Mon profil (clair et sombre, 375 px), préremplissage du poste à la première ouverture de Nutrition.
 
+- 2026-12-29 : **lot 5 FAIT côté code (Sonnet 5.5, effort medium)**. Sauvegardes `lot5_*` dans `backups/dashboard-joueur-20261229/`.
+  - **Préparation tactique** : les pastilles passent aux noms complets (« Construction médiane », « Transition offensive vers défensive », « Coups de pied arrêtés »). Ordinateur : rangée qui défile de côté sans barre visible, léger fondu de 28 px sur le bord où il reste des pastilles, la pastille choisie reste visible. Téléphone : une liste déroulante de 44 px de haut. Nouveau composant `BarreOnglets` dans `PreparationTactiqueJoueur.jsx` (exporté pour le test de rendu).
+  - **Analyses** : aucune miniature ajoutée, l'icône vidéo reste pour les liens sans image (Drive, Veo...). Écart utile : `AnalysesJoueur` et `CoachAnalyseurJoueur` avaient encore leur propre largeur de 980 px avec des marges différentes, donc le contenu n'était pas aligné avec l'en-tête de la rubrique (1200 px). Ils prennent maintenant `cadrePage`, sans marge haute en plus sous l'en-tête.
+  - **Entraînement et Préparation physique** : rien de plus, les états vides ont été faits au lot 1.
+  - **Vérifié** : build OK ; `npm test` 807 réussis et 10 échecs, les mêmes qu'avant ; ESLint : mêmes 10 problèmes qu'avant sur `PreparationTactiqueJoueur.jsx`, aucun dans le code ajouté ; rendu serveur de la barre (ordinateur : 10 pastilles aux noms longs, `aria-current` sur la bonne ; téléphone : liste déroulante avec la bonne valeur).
+  - **Pas testé** : aucun écran réel (pas de navigateur) : fondu et défilement de la rangée à 1200 px et à 800 px, liste déroulante sur 375 px (clair et sombre), alignement d'Analyses et Coach analyseur avec l'en-tête.
+
 ## Reste à finir
-- Lot 1 : validé et commité (b89340c). Push = production, seulement sur le « push » de Kevin. Lot 2 : commité (3a259ac). Lot 3 : commité (c790780). Lot 4 : fait côté code, non commité, attend le « ok » de Kevin. Lots 5 et 6 : à faire, prochain = lot 5 (Progresser).
+- Lot 1 : validé et commité (b89340c). Push = production, seulement sur le « push » de Kevin. Lot 2 : commité (3a259ac). Lot 3 : commité (c790780). Lot 4 : commité (181c93a). Lot 5 : fait côté code, non commité, attend le « ok » de Kevin. Lot 6 : à faire (Nutrition et mineurs, Opus, avec fichier SQL lancé par Kevin).
 - (ancien) Tout. Réponses de Kevin reçues le 2026-12-29 (voir « Décisions »), sauf confirmation du point 5. Attente de son « ok lot 1 ».
