@@ -44,7 +44,7 @@ import MesSaisonsJoueur from '../components/saisons/MesSaisonsJoueur'
 import MessageFinSaisonJoueur from '../components/saisons/MessageFinSaisonJoueur'
 import { libelleSaison } from '../lib/saison'
 import SponsorsBar from '../components/SponsorsBar'
-import NoteSeanceForm from '../components/NoteSeanceForm'
+import FenetreRpeObligatoire from '../components/rpe/FenetreRpeObligatoire'
 import { useLang } from '../hooks/useLang'
 import { t, localeOf } from '../lib/translations'
 import MesEvaluationsJoueur from '../components/MesEvaluationsJoueur'
@@ -491,7 +491,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
   const [equipementCommande, setEquipementCommande] = useState(null) // ligne equipement_commandes quel que soit le statut (affichage "Remis le ...")
   const [packAttribue, setPackAttribue] = useState(null) // equipement_packs attribué à ce joueur (equipement_attributions)
   const [mesNotes, setMesNotes] = useState([]) // notations_match reçues, la plus récente d'abord
-  const [notesSeanceEnAttente, setNotesSeanceEnAttente] = useState([]) // seances_notes_demandes ouvertes, pas encore répondues
+  const [notesSeanceEnAttente, setNotesSeanceEnAttente] = useState([]) // demandes de ressenti (auto et manuelles) sans réponse, via rpe_mes_demandes
   const [rdvsMedicaux, setRdvsMedicaux] = useState([]) // suivi_medical statut='prevu', tous à venir (planning + alerte du jour)
   const [evalOuverte, setEvalOuverte] = useState(null) // { affiliationId, index } — carré de note ouvert dans "Mes évaluations"
   const [moyennePerso, setMoyennePerso] = useState(null)
@@ -651,22 +651,15 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
     setMoyennePerso(notees.length ? (notees.reduce((s, n) => s + Number(n.note), 0) / notees.length).toFixed(1) : null)
   }
 
-  // Demandes de note de séance ouvertes chez mon éducateur affilié, moins
-  // celles où j'ai déjà répondu — la RLS (seances_notes_demandes/joueurs)
-  // impose de toute façon ce scoping côté serveur, ce chargement reflète
-  // juste ce que le joueur peut réellement voir.
-  async function chargerNotesSeanceEnAttente(educateurId) {
-    if (!educateurId) { setNotesSeanceEnAttente([]); return }
-    const { data: demandes } = await supabase.from('seances_notes_demandes')
-      .select('id, titre, date_seance, statut, match_id').eq('educateur_id', educateurId).eq('statut', 'ouverte')
-      .order('date_seance', { ascending: false })
-    if (!demandes?.length) { setNotesSeanceEnAttente([]); return }
-    const { data: dejaRepondu } = await supabase.from('seances_notes_joueurs')
-      .select('demande_id').eq('joueur_id', userId).in('demande_id', demandes.map(d => d.id))
-    const { data: absences } = await supabase.from('seances_notes_absences')
-      .select('demande_id').eq('joueur_id', userId).in('demande_id', demandes.map(d => d.id))
-    const repondues = new Set([...(dejaRepondu || []), ...(absences || [])].map(r => r.demande_id))
-    setNotesSeanceEnAttente(demandes.filter(d => !repondues.has(d.id)))
+  // Demandes de ressenti (automatiques et manuelles) qui attendent ma réponse,
+  // toutes équipes confondues : la base les crée si besoin puis me les renvoie
+  // (rpe_mes_demandes, PLAN-rpe-automatique.md). Jamais pour un parent ou un
+  // éducateur qui consulte ce dashboard en lecture seule.
+  async function chargerNotesSeanceEnAttente() {
+    if (readOnly || joueurIdOverride) return
+    const { data, error } = await supabase.rpc('rpe_mes_demandes')
+    if (error) { console.error('rpe_mes_demandes error:', error); return }
+    setNotesSeanceEnAttente(data || [])
   }
 
   // Rdv médicaux à venir (suivi_medical statut='prevu') — RLS (joueur_lit_suivi)
@@ -733,13 +726,24 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
       const acceptees = mesAffiliations.filter(af => af.statut === 'accepte')
       const a = acceptees[0]
       if (acceptees.length > 0) { chargerCalendrierEtDispos(acceptees); chargerPlanningSemaine(acceptees); chargerTauxPresence(acceptees); chargerCompetition(acceptees) }
-      if (a) { chargerMesNotes(a.equipe_joueur_id); chargerNotesSeanceEnAttente(a.educateur_id) }
+      if (a) chargerMesNotes(a.equipe_joueur_id)
     }
     if (onglet === 'competition') {
       const acceptees = mesAffiliations.filter(af => af.statut === 'accepte')
       if (acceptees.length > 0) chargerCompetition(acceptees)
     }
   }, [onglet, userId, mesAffiliations])
+
+  // Demandes de ressenti : au démarrage, puis à chaque retour sur l'app (onglet
+  // du navigateur ou téléphone qui se réveille), quel que soit l'onglet ouvert.
+  useEffect(() => {
+    if (!userId || readOnly || joueurIdOverride) return undefined
+    chargerNotesSeanceEnAttente()
+    const auRetour = () => { if (document.visibilityState === 'visible') chargerNotesSeanceEnAttente() }
+    document.addEventListener('visibilitychange', auRetour)
+    return () => document.removeEventListener('visibilitychange', auRetour)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, readOnly, joueurIdOverride])
 
   // Progression de l'accueil : résumé des matchs que le joueur a saisis lui-même.
   // Rechargé à chaque retour sur l'accueil, pour refléter une saisie qui vient d'être faite.
@@ -3738,25 +3742,13 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
 
       {popupEquipementPret}
 
-      {/* ── Note de séance obligatoire : bloque tout le dashboard (overlay plein
-          écran, sans bouton fermer) tant qu'il reste une demande de ressenti
-          ouverte non répondue — la plus récente en premier (déjà l'ordre
-          renvoyé par chargerNotesSeanceEnAttente). Réutilise NoteSeanceForm
-          tel quel (mêmes règles/validation/RLS que l'ancien affichage non
-          bloquant qu'il remplace), seul l'emplacement/l'habillage changent. ── */}
-      {notesSeanceEnAttente.length > 0 && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: colors.background.overlay, backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', overflowY: 'auto' }}>
-          <div style={{ maxWidth: '420px', width: '100%' }}>
-            <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-              <p style={{ color: colors.accent.green, fontWeight: 800, fontSize: '12px', letterSpacing: '1.5px', margin: 0, textTransform: 'uppercase' }}>{t(notesSeanceEnAttente[0]?.match_id ? 'charge_form_bandeau_match' : 'charge_form_bandeau_seance', lang)}</p>
-              <p style={{ color: colors.text.faint, fontSize: '12px', margin: '4px 0 0' }}>
-                Réponds pour accéder à ton dashboard{notesSeanceEnAttente.length > 1 ? ` — 1/${notesSeanceEnAttente.length}` : ''}
-              </p>
-            </div>
-            <NoteSeanceForm demande={notesSeanceEnAttente[0]} joueurId={userId} lang={lang}
-              onSubmit={() => setNotesSeanceEnAttente(prev => prev.slice(1))} />
-          </div>
-        </div>
+      {/* ── Ressenti obligatoire (RPE) : fenêtre plein écran, sans bouton fermer, tant
+          qu'il reste une demande sans réponse. Présent : formulaire RPE ; absent,
+          blessé, malade : une seule touche. Voir FenetreRpeObligatoire. ── */}
+      {notesSeanceEnAttente.length > 0 && !readOnly && !joueurIdOverride && (
+        <FenetreRpeObligatoire demandes={notesSeanceEnAttente} joueurId={userId} lang={lang} setLang={setLang}
+          onDeconnexion={handleLogout}
+          onTraitee={id => setNotesSeanceEnAttente(prev => prev.filter(x => x.demande_id !== id))} />
       )}
 
       {/* ── SIDEBAR ── */}
@@ -4364,6 +4356,7 @@ function DashboardJoueur({ joueurIdOverride, readOnly } = {}) {
                   Voir mes statistiques →
                 </button>
               } />
+
 
             <Carte identite isMobile={isMobile} style={{ marginBottom: spacing['2xl'] }}>
               <TitreSection>{t('jp_identite', lang)}</TitreSection>

@@ -426,3 +426,5 @@ input[type="date"] {
   body > #eval-print { display: block !important; background: #fff; }
   #eval-print, #eval-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+.planning-joueur-grille::-webkit-scrollbar { display: none; }

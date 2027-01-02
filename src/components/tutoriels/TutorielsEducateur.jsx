@@ -850,6 +850,39 @@ export function TutorielCharge({ onFermer }) {
       ),
     },
     {
+      titre: 'Le RPE automatique',
+      texte: 'Dans « Par séance », l’interrupteur « Demander le RPE automatiquement » fait la demande à ta place, pour chaque entraînement et chaque match de la saison.',
+      points: [
+        'La demande part 2 heures après le début (le lendemain à minuit si l’heure n’est pas renseignée). Les séances d’avant l’activation ne sont pas concernées.',
+        'Tes joueurs présents doivent répondre avant d’accéder à leur espace. Ils choisissent Présent, ou Absent, Blessé, Malade en deux touches.',
+        'Ceux que tu as notés absents, blessés ou malades à l’appel ne sont pas sollicités.',
+        'Une séance ne doit pas être demandée ? Menu de la séance, « Ne pas demander le RPE » (« Rétablir le RPE automatique » la remet).',
+      ],
+      astuce: 'Dans Mon profil, « Téléphone pour mes joueurs » : si tu coches « Visible par mes joueurs », un joueur absent, blessé ou malade peut te prévenir en un geste par WhatsApp ou SMS.',
+      visuel: (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', maxWidth: '360px' }}>
+          <Bouton plein actif couleur={colors.accent.green}>Demander le RPE automatiquement</Bouton>
+          <Bouton>Ne pas demander le RPE</Bouton>
+        </div>
+      ),
+    },
+    {
+      titre: 'Suivre les réponses',
+      texte: 'En haut de « Par séance », le taux de réponse de l’équipe sur la saison. Sous chaque séance, tu vois combien de joueurs ont répondu et qui manque.',
+      points: [
+        '« Sans réponse » indique qui n’a pas répondu et depuis combien de jours.',
+        'Un joueur qui déclare Absent, Blessé ou Malade compte comme une réponse. Dans l’appel, la ligne affiche « Déclaré par le joueur ».',
+        'Si la déclaration du joueur et ton appel ne concordent pas, l’appel fait foi. Rien n’est modifié à ta place.',
+      ],
+      visuel: (
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
+          <Statut couleur={colors.accent.green}>Répondu</Statut>
+          <Statut couleur={orange}>Sans réponse</Statut>
+          <Statut couleur={colors.accent.red}>Blessé</Statut>
+        </div>
+      ),
+    },
+    {
       titre: 'Lire le tableau',
       texte: 'Préparation physique → « Charge de travail » → « Par joueur ». Chaque joueur a un feu, calculé avec le ratio : charge des 7 derniers jours ÷ moyenne par semaine des 28 derniers jours.',
       points: [

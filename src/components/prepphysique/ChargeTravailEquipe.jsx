@@ -12,6 +12,8 @@ import { tutorielDejaVu, marquerTutorielVu, useTutorielsVus } from '../../lib/tu
 import { activeParDefaut } from '../../lib/chargeTravail'
 import { jourLocal } from './useChargeEquipe'
 import RessentiParSeance from './RessentiParSeance'
+import { resumerSuivi } from '../../lib/rpeAuto'
+import { saisonActuelle, bornesDatesSaison } from '../../lib/saison'
 
 // Vue « Charge de travail » d'une équipe (Préparation physique).
 // Les données viennent de la fonction SQL charge_travail_equipe (une ligne par
@@ -49,7 +51,7 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
   // Réglages de l'équipe (lecture légère) ; les lignes de charge viennent de l'accueil.
   const charger = useCallback(async () => {
     if (!equipeId) { setReglageCharge(true); return }
-    const reg = await supabase.from('charge_travail_reglages').select('id, actif, envoi_auto_match, duree_seance_defaut').eq('club_categorie_id', equipeId).maybeSingle()
+    const reg = await supabase.from('charge_travail_reglages').select('id, actif, envoi_auto_match, duree_seance_defaut, rpe_auto, rpe_auto_depuis').eq('club_categorie_id', equipeId).maybeSingle()
     const r = reg.error ? null : reg.data
     setReglage(r)
     setForm({
@@ -74,6 +76,29 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
   const couleurFeu = (couleur) => ({ rouge: pal.red, orange: pal.yellow, vert: pal.green, bleu: pal.blue, gris: pal.muted }[couleur])
 
   const ficheJoueur = joueurOuvert && analyse ? analyse.joueurs.find(j => j.id === joueurOuvert) : null
+  // Suivi des réponses (lot 5) : la base renvoie une ligne par demande et par
+  // joueur visé, et crée au passage les demandes automatiques arrivées à
+  // échéance. Lu à l'ouverture de l'écran Par séance, pour la saison en cours.
+  const [suivi, setSuivi] = useState({ resume: null, erreur: false })
+  const demandesConnues = ressenti?.demandes
+  const rechargerDemandes = ressenti?.onRecharger
+  useEffect(() => {
+    if (mode !== 'seance' || !equipeId) return undefined
+    let annule = false
+    ;(async () => {
+      const { data, error } = await supabase.rpc('rpe_suivi_equipe', { p_club_categorie: equipeId, p_depuis: bornesDatesSaison(saisonActuelle()).debut })
+      if (annule) return
+      if (error) { console.error('rpe_suivi_equipe error:', error); setSuivi({ resume: null, erreur: true }); return }
+      setSuivi({ resume: resumerSuivi(data || []), erreur: false })
+      // Une demande créée par la base pendant cet appel n'est pas encore dans la liste de l'écran.
+      const connues = new Set((demandesConnues || []).map(d => d.id))
+      if ((data || []).some(l => !connues.has(l.demande_id))) rechargerDemandes?.()
+    })()
+    return () => { annule = true }
+    // demandesConnues volontairement hors liste : ne relire qu'à l'ouverture, au changement d'équipe ou d'interrupteur.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, equipeId, reglage?.rpe_auto])
+
   if (ficheJoueur) {
     return <ChargeTravailJoueur joueur={ficheJoueur} aujourdhui={aujourdhui} couleurFeu={couleurFeu} isMobile={isMobile} lang={lang} onRetour={() => setJoueurOuvert(null)} />
   }
@@ -105,6 +130,23 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
   }
 
   const equipeActive = reglage ? (reglage.actif ?? parDefaut) : parDefaut
+
+  // RPE automatique (PLAN-rpe-automatique.md) : interrupteur de l'écran
+  // Par séance. Seule la colonne rpe_auto est envoyée ; la base pose elle-même
+  // la date d'activation (rpe_auto_depuis) et garde les autres réglages.
+  const basculerRpeAuto = async (valeur) => {
+    const { data: auth } = await supabase.auth.getUser()
+    const uid = auth?.user?.id
+    if (!uid || !equipeId) return false
+    const { error } = await supabase.from('charge_travail_reglages').upsert({
+      educateur_id: uid, club_categorie_id: equipeId, rpe_auto: valeur, updated_at: new Date().toISOString(),
+    }, { onConflict: 'educateur_id,club_categorie_id' })
+    if (error) { console.error('basculerRpeAuto error:', error); return false }
+    await charger()
+    ressenti?.onRpeAutoChange?.()
+    return true
+  }
+  const rpeAuto = !!reglage?.rpe_auto
 
   const carte = { ...st.card, marginBottom: 16 }
 
@@ -139,7 +181,9 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
 
       {mode === 'seance' ? (
         <RessentiParSeance demandes={ressenti?.demandes} reponses={ressenti?.reponses} absences={ressenti?.absences}
-          equipeActiveId={equipeId} equipeUnique={equipeUnique} demandeIdOuverte={ressenti?.demandeIdOuverte} isMobile={isMobile} lang={lang} />
+          equipeActiveId={equipeId} equipeUnique={equipeUnique} demandeIdOuverte={ressenti?.demandeIdOuverte} isMobile={isMobile} lang={lang}
+          suivi={suivi}
+          rpeAuto={equipeId && reglageCharge ? { actif: rpeAuto, depuis: reglage?.rpe_auto_depuis || null, basculer: basculerRpeAuto } : null} />
       ) : (
       <>
       {!equipeId && <div style={{ ...carte, color: pal.muted }}>{t('charge_pas_equipe', lang)}</div>}
@@ -239,9 +283,10 @@ export default function ChargeTravailEquipe({ equipeId, equipeNom, educateurId, 
                 <input type="checkbox" checked={form.actif} onChange={e => setForm(f => ({ ...f, actif: e.target.checked }))} style={{ width: 20, height: 20, marginTop: 1, flexShrink: 0 }} />
                 <span>{t('charge_reglage_actif', lang)}<span style={{ display: 'block', color: pal.muted, fontSize: 12, marginTop: 2 }}>{t('charge_reglage_actif_aide', lang)}</span></span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, color: st.text, fontSize: 14, cursor: 'pointer', minHeight: 44 }}>
-                <input type="checkbox" checked={form.envoi_auto_match} onChange={e => setForm(f => ({ ...f, envoi_auto_match: e.target.checked }))} style={{ width: 20, height: 20, marginTop: 1, flexShrink: 0 }} />
-                <span>{t('charge_reglage_auto', lang)}</span>
+              {/* Avec le RPE automatique, le match est déjà demandé : l'envoi au score est sans effet. */}
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, color: st.text, fontSize: 14, cursor: rpeAuto ? 'default' : 'pointer', minHeight: 44, opacity: rpeAuto ? 0.55 : 1 }}>
+                <input type="checkbox" checked={rpeAuto || form.envoi_auto_match} disabled={rpeAuto} onChange={e => setForm(f => ({ ...f, envoi_auto_match: e.target.checked }))} style={{ width: 20, height: 20, marginTop: 1, flexShrink: 0 }} />
+                <span>{t('charge_reglage_auto', lang)}{rpeAuto && <span style={{ display: 'block', color: pal.muted, fontSize: 12, marginTop: 2 }}>{t('rpe_auto_inclus', lang)}</span>}</span>
               </label>
               <div>
                 <label htmlFor="charge-duree" style={{ ...st.label }}>{t('charge_reglage_duree', lang)}</label>

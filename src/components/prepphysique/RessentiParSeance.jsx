@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { t } from '../../lib/translations'
+import { t, localeOf } from '../../lib/translations'
 import { useColors } from '../../lib/theme'
 import { police, forme } from '../../tokens'
 import { Etiquette, EtiquetteStatut, Jauge } from '../identite'
@@ -8,6 +8,7 @@ import { styleCarte, styleEtiquette, styleChiffreHeros, couleurCraie, texteSur, 
 import { ZONES_RPE, DEFINITION_RPE, zoneRpe, rpeDeReponse } from '../../lib/rpe'
 import { saisonActuelle, libelleSaison, filtrerParSaison } from '../../lib/saison'
 import { resumeDemande, niveauRessenti, NIVEAUX_RESSENTI, libelleReponses } from '../../lib/ressentiRpe'
+import { estPreAnnulation, etatLigneSuivi, joursDepuis } from '../../lib/rpeAuto'
 
 // Charge de travail > Par séance : le ressenti RPE de chaque séance et de chaque
 // match de la saison (ancien onglet « Ressenti RPE » de Stats équipe, déplacé
@@ -21,7 +22,123 @@ const IcoChevronBas = ({ ouvert }) => <svg width="16" height="16" viewBox="0 0 2
 
 const LIBELLE_RESSENTI = { tres_bien: 'Très bien', bien: 'Bien', moyen: 'Moyen', difficile: 'Difficile' }
 
-export default function RessentiParSeance({ demandes, reponses, absences, equipeActiveId, equipeUnique = true, demandeIdOuverte = null, isMobile = false, lang = 'fr' }) {
+// Interrupteur « RPE automatique » de l'équipe (PLAN-rpe-automatique.md,
+// décision D1 : réglé ici, là où l'éducateur suit les réponses).
+// `rpeAuto` : { actif, depuis, basculer(valeur) -> Promise<bool> }.
+function InterrupteurRpeAuto({ rpeAuto, lang }) {
+  const colors = useColors()
+  const [enCours, setEnCours] = useState(false)
+  const [erreur, setErreur] = useState(false)
+  const changer = async (valeur) => {
+    setEnCours(true); setErreur(false)
+    const ok = await rpeAuto.basculer(valeur)
+    setEnCours(false)
+    if (!ok) setErreur(true)
+  }
+  const depuis = rpeAuto.actif && rpeAuto.depuis
+    ? new Date(rpeAuto.depuis).toLocaleDateString(localeOf(lang), { day: 'numeric', month: 'long', year: 'numeric' })
+    : null
+  return (
+    <div style={{ ...styleCarte(colors), margin: '0 0 12px', padding: '14px 18px', boxShadow: rpeAuto.actif ? `inset 3px 0 0 ${colors.accent.success}` : undefined }}>
+      <label style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', cursor: enCours ? 'default' : 'pointer', minHeight: '44px' }}>
+        <input type="checkbox" role="switch" checked={rpeAuto.actif} disabled={enCours} aria-checked={rpeAuto.actif}
+          onChange={e => changer(e.target.checked)} style={{ width: '22px', height: '22px', marginTop: '1px', flexShrink: 0, cursor: 'inherit' }} />
+        <span style={{ minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: '15px', fontWeight: 700, color: colors.text.primary }}>{t('rpe_auto_interrupteur', lang)}</span>
+          <span style={{ display: 'block', marginTop: '4px', fontSize: '13px', color: colors.text.secondary, lineHeight: 1.5 }}>{t('rpe_auto_interrupteur_aide', lang)}</span>
+          {depuis && <span style={{ display: 'block', marginTop: '6px', fontSize: '12px', color: colors.text.secondary }}>{t('rpe_auto_actif_depuis', lang).replace('{d}', depuis)}</span>}
+        </span>
+      </label>
+      {erreur && <p role="alert" style={{ margin: '8px 0 0', fontSize: '13px', fontWeight: 600, color: colors.text.primary, boxShadow: `inset 3px 0 0 ${colors.accent.red}`, paddingLeft: '8px' }}>{t('rpe_auto_erreur', lang)}</p>}
+    </div>
+  )
+}
+
+// Suivi des réponses d'une demande (PLAN-rpe-automatique.md, lot 5) : qui a
+// répondu, qui a déclaré Absent / Blessé / Malade, qui n'a pas répondu et
+// depuis quand. `groupe` vient de resumerSuivi (lib/rpeAuto), `lignes` de la
+// fonction SQL rpe_suivi_equipe. L'appel de l'éducateur fait foi.
+const MOTIF_CLE = { A: 'rpe_suivi_st_absent', B: 'rpe_suivi_st_blesse', M: 'rpe_suivi_st_malade' }
+const libelleAppel = (s, lang) => s ? t(`rpe_suivi_st_${s}`, lang) : ''
+const ORDRE_ETAT = { sans_reponse: 0, declare: 1, repondu: 2, ecarte: 3, annule: 4 }
+
+export function SuiviDemande({ groupe, ouverte, lang, detailOuvert = false }) {
+  const colors = useColors()
+  const [detail, setDetail] = useState(detailOuvert)
+  const maintenant = new Date()
+  const craie = `1px solid ${couleurCraie(colors)}`
+  const lignes = groupe.lignes
+    .map(l => ({ l, etat: etatLigneSuivi(l) }))
+    // Les réponses normales sont déjà dans le tableau du dessous : on ne
+    // les répète ici que si elles contredisent l'appel.
+    .filter(({ l, etat }) => etat !== 'annule' && (etat !== 'repondu' || l.discordance))
+    .sort((a, b) => ORDRE_ETAT[a.etat] - ORDRE_ETAT[b.etat] || `${a.l.nom} ${a.l.prenom}`.localeCompare(`${b.l.nom} ${b.l.prenom}`))
+  const stat = (libelle, n) => (
+    <span style={{ fontSize: '13px', color: colors.text.secondary }}>{libelle} : <strong style={{ color: colors.text.primary }}>{n}</strong></span>
+  )
+  const depuisTexte = (envoi) => {
+    const n = joursDepuis(envoi, maintenant)
+    return n === 0 ? t('rpe_suivi_depuis_0', lang) : n === 1 ? t('rpe_suivi_depuis_1', lang) : t('rpe_suivi_depuis_n', lang).replace('{n}', n)
+  }
+  return (
+    <div style={{ borderTop: craie, padding: '12px 18px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 18px' }}>
+        {stat(t('rpe_suivi_reponses', lang), groupe.repondu)}
+        {stat(t('rpe_suivi_declares', lang), groupe.declares)}
+        {ouverte && stat(t('rpe_suivi_sans', lang), groupe.sansReponse)}
+        {lignes.length > 0 && (
+          <button type="button" aria-expanded={detail} onClick={() => setDetail(v => !v)}
+            style={{ marginLeft: 'auto', minHeight: '44px', padding: '0 4px', background: 'transparent', border: 'none', color: colors.text.primary, fontSize: '13px', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: police.texte }}>
+            {detail ? t('rpe_suivi_masquer', lang) : t('rpe_suivi_voir', lang)}
+          </button>
+        )}
+      </div>
+      {detail && (
+        <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
+          {lignes.map(({ l, etat }) => {
+            const declare = etat === 'declare' ? t(MOTIF_CLE[l.motif] || MOTIF_CLE.A, lang) : etat === 'repondu' ? t('rpe_suivi_st_present', lang) : null
+            return (
+              <li key={l.joueur_id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px', padding: '8px 0', borderTop: craie }}>
+                <span style={{ flex: '1 1 140px', minWidth: 0, fontSize: '14px', fontWeight: 700, overflowWrap: 'anywhere' }}>{l.prenom} {l.nom}</span>
+                {etat === 'sans_reponse' && (
+                  <EtiquetteStatut couleur={colors.accent.amber}>{t('rpe_suivi_sans', lang)} {depuisTexte(l.envoi_a)}</EtiquetteStatut>
+                )}
+                {etat === 'declare' && !l.discordance && <EtiquetteStatut couleur={colors.accent.info}>{declare}</EtiquetteStatut>}
+                {etat === 'repondu' && <EtiquetteStatut couleur={colors.accent.success}>{t('rpe_suivi_repondu', lang)}</EtiquetteStatut>}
+                {etat === 'ecarte' && <EtiquetteStatut couleur={colors.text.dim}>{t('rpe_suivi_ecarte', lang)}</EtiquetteStatut>}
+                {l.discordance && (
+                  <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                    <EtiquetteStatut couleur={colors.accent.orange}>{t('rpe_suivi_declare_pastille', lang).replace('{s}', declare)}</EtiquetteStatut>
+                    <EtiquetteStatut couleur={colors.text.dim}>{t('rpe_suivi_appel_pastille', lang).replace('{s}', libelleAppel(l.appel, lang))}</EtiquetteStatut>
+                    <span style={{ fontSize: '12px', color: colors.text.secondary }}>{t('rpe_suivi_appel_fait_foi', lang)}</span>
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+// Taux de réponse de l'équipe sur la saison (en tête de l'écran).
+function TauxReponseSaison({ taux, lang }) {
+  const colors = useColors()
+  if (!taux || taux.pct == null) return null
+  return (
+    <div style={{ ...styleCarte(colors), margin: 0, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+      <p style={{ ...styleChiffreHeros(colors, 32), margin: 0 }}>{taux.pct}<span style={{ fontFamily: police.texte, fontSize: '16px', color: colors.text.secondary, fontWeight: 600 }}> %</span></p>
+      <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+        <Etiquette as="p" style={{ margin: 0 }}>{t('rpe_suivi_taux', lang)}</Etiquette>
+        <p style={{ margin: '4px 0 0', fontSize: '13px', color: colors.text.primary, fontWeight: 600 }}>{t('rpe_suivi_taux_detail', lang).replace('{r}', taux.repondu).replace('{n}', taux.recu)}</p>
+        <p style={{ margin: '4px 0 0', fontSize: '12px', color: colors.text.secondary, lineHeight: 1.5 }}>{t('rpe_suivi_taux_aide', lang)}</p>
+      </div>
+    </div>
+  )
+}
+
+export default function RessentiParSeance({ demandes, reponses, absences, equipeActiveId, equipeUnique = true, demandeIdOuverte = null, isMobile = false, lang = 'fr', rpeAuto = null, suivi = null }) {
   const colors = useColors()
   const [ouverts, setOuverts] = useState({}) // { [demande.id]: bool } ; la plus récente est ouverte par défaut
   // Arrivée par « Voir le détail » depuis une séance : on amène la demande à l'écran.
@@ -39,7 +156,13 @@ export default function RessentiParSeance({ demandes, reponses, absences, equipe
   // visible pour un éducateur à équipe unique (même règle que les programmes).
   const demandesTriees = filtrerParSaison(demandes || [], saisonActuelle(), d => d.date_seance)
     .filter(d => !equipeActiveId || d.club_categorie_id === equipeActiveId || (!d.club_categorie_id && equipeUnique))
+    // « Ne pas demander le RPE » : ce n'est pas une demande envoyée, on ne la liste pas.
+    .filter(d => !estPreAnnulation(d, (reponses || []).filter(r => r.demande_id === d.id).length))
     .sort((a, b) => (b.date_seance || '').localeCompare(a.date_seance || ''))
+
+  const interrupteur = rpeAuto ? <InterrupteurRpeAuto rpeAuto={rpeAuto} lang={lang} /> : null
+  const tauxSaison = suivi?.resume ? <TauxReponseSaison taux={suivi.resume.taux} lang={lang} /> : null
+  const erreurSuivi = suivi?.erreur ? <p role="alert" style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: colors.text.primary, boxShadow: `inset 3px 0 0 ${colors.accent.red}`, paddingLeft: '8px' }}>{t('rpe_suivi_erreur', lang)}</p> : null
 
   // Légende de l'échelle RPE — repliable, ouverte tant qu'il n'y a aucune demande.
   const legendeRpe = (
@@ -72,6 +195,7 @@ export default function RessentiParSeance({ demandes, reponses, absences, equipe
   if (demandesTriees.length === 0) {
     return (
       <>
+        {interrupteur}
         <Etiquette as="p" style={{ marginBottom: '12px' }}>Saison {libelleSaison(saisonActuelle())}</Etiquette>
         {legendeRpe}
         <div style={{ ...styleCarte(colors), textAlign: 'center', padding: '40px 20px' }}>
@@ -113,6 +237,9 @@ export default function RessentiParSeance({ demandes, reponses, absences, equipe
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {interrupteur}
+      {erreurSuivi}
+      {tauxSaison}
       <Etiquette as="p">Saison {libelleSaison(saisonActuelle())}</Etiquette>
       {legendeRpe}
       {demandesTriees.map(d => {
@@ -122,6 +249,7 @@ export default function RessentiParSeance({ demandes, reponses, absences, equipe
         const dateD = new Date(`${d.date_seance}T12:00:00`)
         const ouverte = d.statut === 'ouverte'
         const estMatch = !!d.match_id
+        const groupe = suivi?.resume?.parDemande?.[d.id] || null
         return (
           <div key={d.id} id={`ressenti-${d.id}`} style={{ ...styleCarte(colors), padding: 0, overflow: 'hidden' }}>
             <button type="button" aria-expanded={ouvert} className={CLASSE_CLIQUABLE} onClick={() => setOuverts(prev => ({ ...prev, [d.id]: !ouvert }))}
@@ -136,6 +264,7 @@ export default function RessentiParSeance({ demandes, reponses, absences, equipe
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
                   {estMatch && <EtiquetteStatut couleur={colors.accent.info}>{t('ressenti_match', lang)}</EtiquetteStatut>}
                   <EtiquetteStatut couleur={ouverte ? colors.accent.success : colors.text.dim}>{ouverte ? 'En cours' : 'Fermée'}</EtiquetteStatut>
+                  {groupe && ouverte && groupe.sansReponse > 0 && <EtiquetteStatut couleur={colors.accent.amber}>{t('rpe_suivi_sans', lang)} : {groupe.sansReponse}</EtiquetteStatut>}
                   <span style={{ fontSize: '13px', color: colors.text.secondary }}>{libelleReponses(resume)}{resume.nbAbsents > 0 ? ` · ${resume.nbAbsents} absent${resume.nbAbsents > 1 ? 's' : ''}` : ''}</span>
                 </div>
                 {reps.length > 0 && (
@@ -162,11 +291,13 @@ export default function RessentiParSeance({ demandes, reponses, absences, equipe
               </p>
             )}
 
-            {ouvert && absents.length > 0 && (
+            {ouvert && !groupe && absents.length > 0 && (
               <p style={{ margin: 0, padding: '12px 18px', borderTop: craie, fontSize: '13px', color: colors.text.secondary }}>
                 <strong style={{ color: colors.text.primary }}>Absents déclarés :</strong> {absents.map(a => `${a.profiles?.prenom || ''} ${a.profiles?.nom || ''}`.trim()).filter(Boolean).join(', ')}
               </p>
             )}
+
+            {ouvert && groupe && <SuiviDemande groupe={groupe} ouverte={ouverte} lang={lang} />}
 
             {ouvert && (
               reps.length === 0 ? (

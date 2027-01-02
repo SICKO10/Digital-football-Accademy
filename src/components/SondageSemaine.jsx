@@ -392,13 +392,13 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
       {header}
       {infoBlessure && <p role="status" style={{ margin: '0 0 10px', fontSize: '12px', fontWeight: 600, color: colors2.accent.orange }}>{infoBlessure}</p>}
       <LegendePresence />
-      <div ref={grilleRef} style={{
+      <div ref={grilleRef} className="planning-joueur-grille" style={{
         display: 'grid', gap: '6px', minWidth: 0,
         // Ordinateur : les 7 jours côte à côte (défilement de côté seulement si la fenêtre est
         // étroite). Téléphone : un jour par ligne, du lundi au dimanche.
         gridTemplateColumns: isMobile ? '1fr' : 'repeat(7, minmax(120px, 1fr))',
         ...(isMobile ? {} : {
-        overflowX: 'auto', scrollSnapType: 'x proximity', paddingBottom: '4px',
+        overflowX: 'auto', scrollSnapType: 'x proximity', paddingBottom: '4px', scrollbarWidth: 'none', msOverflowStyle: 'none',
         backgroundImage: `linear-gradient(to right, ${colors.background.surface}, ${colors.background.surface}), linear-gradient(to right, ${colors.background.surface}, ${colors.background.surface}), linear-gradient(to right, ${colors.accent.green}55, transparent), linear-gradient(to left, ${colors.accent.green}55, transparent)`,
         backgroundPosition: 'left center, right center, left center, right center',
         backgroundRepeat: 'no-repeat',
@@ -425,8 +425,9 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
           }
           return (
             <div key={dStr} data-aujourdhui={estAujourdhui} style={{
-              minWidth: 0, background: colors2.background.sunken, borderRadius: '10px', padding: '10px 8px',
-              border: `1px solid ${estAujourdhui ? accentColor : colors2.border.faint}`,
+              minWidth: 0, background: estAujourdhui ? `${accentColor}12` : colors2.background.sunken, borderRadius: '10px', padding: '10px 8px',
+              border: `${estAujourdhui ? 2 : 1}px solid ${estAujourdhui ? accentColor : colors2.border.faint}`,
+              opacity: evs.length === 0 && !estAujourdhui ? 0.6 : 1,
               display: 'flex', flexDirection: 'column', gap: '6px', scrollSnapAlign: isMobile ? undefined : 'start',
             }}>
               <p style={{ margin: 0, fontSize: isMobile ? '12px' : '10px', fontWeight: 700, textTransform: 'uppercase', color: estAujourdhui ? accentColor : evs.length ? colors2.text.faint : colors2.text.ghost, textAlign: isMobile ? 'left' : 'center' }}>
@@ -451,8 +452,14 @@ export default function SondageSemaine({ mode, userId, educateurId, equipeCatego
 
 function EvenementJoueur({ ev, statut, onChoisir, saving, isMobile = false }) {
   const colors = useColors()
+  const [ouvert, setOuvert] = useState(false)
   const clos = ev.type === 'entrainement' && sondageEstClos(ev)
   const couleurType = ev.type === 'match' ? colors.accent.blue : colors.accent.green
+  const convoque = statut === 'convoque'
+  // « Convoqué » est un badge à part : la réponse du joueur est P, A, B ou M.
+  const reponse = convoque ? null : OPTIONS_SONDAGE.find(o => o.val === statut)
+  const choix = OPTIONS_SONDAGE.filter(o => o.val !== 'convoque')
+  const haut = isMobile ? '44px' : '32px'
   return (
     <div style={{ background: colors.background.surface, border: `1px solid ${couleurType}25`, borderRadius: '8px', padding: '8px' }}>
       <p style={{ margin: 0, fontSize: isMobile ? '13px' : '10px', fontWeight: 700, color: couleurType, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.titre}</p>
@@ -463,21 +470,36 @@ function EvenementJoueur({ ev, statut, onChoisir, saving, isMobile = false }) {
             {ev.domicile ? 'Domicile' : 'Extérieur'}
           </span>
         )}
+        {convoque && (
+          <span style={{ background: `${colors.accent.info}25`, color: colors.accent.info, padding: '1px 6px', borderRadius: '4px', fontSize: isMobile ? '11px' : '9px', fontWeight: 700 }}>Convoqué</span>
+        )}
       </div>
       {clos ? (
-        <p style={{ margin: '5px 0 0', fontSize: '9px', color: colors.text.ghost, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}><IconLock size={10} />Clos</p>
+        <p style={{ margin: '5px 0 0', fontSize: isMobile ? '12px' : '9px', color: colors.text.ghost, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+          <IconLock size={10} />{reponse ? `Ta réponse : ${reponse.label} · clos` : 'Clos'}
+        </p>
       ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', justifyContent: 'center' }}>
-          {OPTIONS_SONDAGE.map(opt => {
-            const actif = statut === opt.val
-            return (
-              <button key={opt.val} title={opt.label} aria-label={opt.label} aria-pressed={actif} disabled={saving} onClick={() => onChoisir(opt.val)}
-                style={{ width: isMobile ? '36px' : '24px', height: isMobile ? '36px' : '24px', padding: 0, borderRadius: '50%', background: actif ? `${opt.color}25` : 'transparent', border: `1px solid ${actif ? opt.color : colors.border.default}`, color: opt.color, fontSize: isMobile ? '14px' : '11px', fontWeight: 800, lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {opt.label[0]}
-              </button>
-            )
-          })}
-        </div>
+        <>
+          <button type="button" disabled={saving} aria-expanded={ouvert} onClick={() => setOuvert(o => !o)}
+            style={{ width: '100%', minHeight: haut, padding: '4px 8px', borderRadius: '8px', cursor: 'pointer', fontFamily: 'Barlow, sans-serif', fontSize: isMobile ? '13px' : '10px', fontWeight: 700, lineHeight: 1.2,
+              background: reponse ? `${reponse.color}25` : 'transparent', border: `1px solid ${reponse ? reponse.color : colors.border.default}`, color: reponse ? reponse.color : colors.text.secondary }}>
+            {reponse ? `Ta réponse : ${reponse.label}` : 'Répondre'}
+          </button>
+          {ouvert && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', marginTop: '6px' }}>
+              {choix.map(opt => {
+                const actif = statut === opt.val
+                return (
+                  <button key={opt.val} type="button" aria-pressed={actif} disabled={saving}
+                    onClick={() => { setOuvert(false); onChoisir(opt.val) }}
+                    style={{ minHeight: haut, padding: '4px', borderRadius: '8px', background: actif ? `${opt.color}25` : 'transparent', border: `1px solid ${actif ? opt.color : colors.border.default}`, color: opt.color, fontSize: isMobile ? '13px' : '10px', fontWeight: 700, cursor: 'pointer', fontFamily: 'Barlow, sans-serif' }}>
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   )

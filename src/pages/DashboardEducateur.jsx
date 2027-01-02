@@ -23,6 +23,8 @@ import { tutorielDejaVu, marquerTutorielVu, useTutorielsVus } from '../lib/tutor
 import BoutonTutoriel from '../components/tutoriels/BoutonTutoriel'
 import { ZONES_RPE, DEFINITION_RPE, zoneRpe, rpeDeReponse } from '../lib/rpe'
 import { activeParDefaut } from '../lib/chargeTravail'
+import { etatRpeAuto, rpeAutoConcerne, heureEnvoiTexte, lignePreAnnulation } from '../lib/rpeAuto'
+import TelephonePourMesJoueurs from '../components/rpe/TelephonePourMesJoueurs'
 import { CRITERES_EDU } from '../lib/criteresEdu'
 import SponsorsBar from '../components/SponsorsBar'
 import { CATEGORIES, CATEGORIES_MASCULIN, CATEGORIES_FEMININ, labelCategorie } from '../lib/categories'
@@ -2096,10 +2098,12 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
   const [showImportFiche, setShowImportFiche] = useState(false)
   const [entrainementActif, setEntrainementActif] = useState(null)
   const [dispoJoueurs, setDispoJoueurs] = useState({}) // { [entrainement_id]: { [profil_joueur_id]: statut } } — auto-déclaré par le joueur
+  const [dispoViaRpe, setDispoViaRpe] = useState({}) // { [entrainement_id]: { [profil_joueur_id]: true } } — déclaré dans la fenêtre RPE (PLAN-rpe-automatique.md, lot 5)
   const [demandesNote, setDemandesNote] = useState({}) // { [entrainement_id]: demande } — seances_notes_demandes
   const [demandeNoteEnCours, setDemandeNoteEnCours] = useState(null) // entrainement_id en cours d'envoi
   const [demandesMatch, setDemandesMatch] = useState({}) // { [match_id]: demande } — RPE de match (seances_notes_demandes.match_id)
   const [demandeMatchEnCours, setDemandeMatchEnCours] = useState(null) // match_id en cours d'envoi
+  const [rpeAutoReglages, setRpeAutoReglages] = useState({}) // { [club_categorie_id]: { rpe_auto, rpe_auto_depuis } } — RPE automatique par équipe
   const [absencesNote, setAbsencesNote] = useState([]) // seances_notes_absences : joueurs qui déclarent ne pas avoir été à la séance
   const [reponsesNote, setReponsesNote] = useState([]) // seances_notes_joueurs de toutes les demandes de l'éducateur, pour Stats Équipe → Notes joueurs
   const [rapportsRecents, setRapportsRecents] = useState([]) // derniers rapports d'analyse, pour le fil d'activité de l'accueil
@@ -2541,12 +2545,20 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       // Paginé : une équipe dépasse vite les 1000 réponses sur une saison
       // (25 joueurs × 3 séances/semaine), plafond PostgREST au-delà duquel des
       // séances entières perdaient leurs réponses en silence (cf. lib/supabasePagination).
-      const { data: dispos } = await fetchToutesLignesIn(entrainementIds, ids => supabase.from('disponibilites').select('id, joueur_id, seance_id, statut, created_at').in('seance_id', ids).order('id'))
+      const { data: dispos } = await fetchToutesLignesIn(entrainementIds, ids => supabase.from('disponibilites').select('id, joueur_id, seance_id, statut, source, created_at').in('seance_id', ids).order('id'))
       const map = {}
-      dispos?.forEach(d => { if (!map[d.seance_id]) map[d.seance_id] = {}; map[d.seance_id][d.joueur_id] = d.statut })
+      const viaRpe = {}
+      dispos?.forEach(d => {
+        if (!map[d.seance_id]) map[d.seance_id] = {}
+        map[d.seance_id][d.joueur_id] = d.statut
+        // Réponse donnée par le joueur dans la fenêtre RPE (pas dans le sondage)
+        if (d.source === 'rpe') { if (!viaRpe[d.seance_id]) viaRpe[d.seance_id] = {}; viaRpe[d.seance_id][d.joueur_id] = true }
+      })
       setDispoJoueurs(map)
+      setDispoViaRpe(viaRpe)
     } else {
       setDispoJoueurs({})
+      setDispoViaRpe({})
     }
 
     const { data: demandes } = await supabase.from('seances_notes_demandes').select('*').eq('educateur_id', uid)
@@ -2557,11 +2569,50 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
     demandes?.forEach(d => { if (d.match_id) demandesMatchMap[d.match_id] = d; else demandesMap[d.entrainement_id] = d })
     setDemandesNote(demandesMap)
     setDemandesMatch(demandesMatchMap)
+    chargerRpeAutoReglages(uid)
 
     // Réponses et absences déclarées : lecture partagée (lib/ressentiRpe).
     const { reponses, absences } = await chargerRessentiRpe(supabase, demandes)
     setReponsesNote(reponses)
     setAbsencesNote(absences)
+  }
+
+  // RPE automatique (PLAN-rpe-automatique.md) : interrupteur par équipe, lu
+  // dans charge_travail_reglages (réglé dans Charge de travail > Par séance).
+  async function chargerRpeAutoReglages(uid) {
+    const { data, error } = await supabase.from('charge_travail_reglages').select('club_categorie_id, rpe_auto, rpe_auto_depuis').eq('educateur_id', uid)
+    if (error) { console.error('chargerRpeAutoReglages error:', error); return }
+    const map = {}
+    data?.forEach(r => { if (r.club_categorie_id) map[r.club_categorie_id] = r })
+    setRpeAutoReglages(map)
+  }
+
+  // État RPE automatique d'une séance ou d'un match de l'éducateur connecté :
+  // 'prevu' (partira seul), 'evite' (« Ne pas demander » posé) ou null.
+  // Les comptes qui consultent un autre éducateur ne voient rien.
+  function etatRpeAutoDe(item, demande, match = false) {
+    if (educateurIdOverride || !item?.club_categorie_id || item.educateur_id !== userId || !outils.outilActif('suivi_joueurs')) return null
+    const nbReponses = demande ? reponsesNote.filter(r => r.demande_id === demande.id).length : 0
+    return etatRpeAuto({ date: item.date, heure: item.heure, reglage: rpeAutoReglages[item.club_categorie_id], demande, nbReponses, match })
+  }
+
+  // « Ne pas demander le RPE » : la demande est posée d'avance, fermée et
+  // sans joueur visé ; la base n'en créera pas d'autre. « Rétablir » la
+  // supprime (jamais si elle a reçu une réponse : etatRpeAutoDe le vérifie).
+  async function eviterRpeAuto(item, match = false) {
+    const dateTxt = new Date(`${item.date}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    const titre = match ? `Match contre ${item.adversaire || '—'}, ${dateTxt}` : `Séance du ${dateTxt}`
+    const { data, error } = await supabase.from('seances_notes_demandes').insert(lignePreAnnulation(item, match ? 'match' : 'seance', userId, titre)).select().single()
+    if (error) { console.error('eviterRpeAuto error:', error); afficherToast(t('rpe_auto_erreur_action', lang), 'erreur'); return }
+    if (match) setDemandesMatch(prev => ({ ...prev, [item.id]: data }))
+    else setDemandesNote(prev => ({ ...prev, [item.id]: data }))
+  }
+  async function retablirRpeAuto(item, demande, match = false) {
+    const { error } = await supabase.from('seances_notes_demandes').delete().eq('id', demande.id)
+    if (error) { console.error('retablirRpeAuto error:', error); afficherToast(t('rpe_auto_erreur_action', lang), 'erreur'); return }
+    const retirer = prev => { const n = { ...prev }; delete n[item.id]; return n }
+    if (match) setDemandesMatch(retirer)
+    else setDemandesNote(retirer)
   }
 
   // Demande une note de séance aux seuls joueurs présents à la séance — un
@@ -2677,12 +2728,14 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
       if (!m.date || m.date > jour(auj) || m.date < jour(limite)) return
       const { data: dejaDemande } = await supabase.from('seances_notes_demandes').select('id').eq('match_id', m.id).limit(1)
       if (dejaDemande?.length) return
-      let qReglage = supabase.from('charge_travail_reglages').select('actif, envoi_auto_match').eq('educateur_id', userId)
+      let qReglage = supabase.from('charge_travail_reglages').select('actif, envoi_auto_match, rpe_auto').eq('educateur_id', userId)
       qReglage = m.club_categorie_id ? qReglage.eq('club_categorie_id', m.club_categorie_id) : qReglage.is('club_categorie_id', null)
       const { data: reglage } = await qReglage.maybeSingle()
       const nomEquipe = clubCategories.find(c => c.id === m.club_categorie_id)?.nom
       if (!(reglage?.actif ?? activeParDefaut(nomEquipe))) return
       if (reglage && reglage.envoi_auto_match === false) return
+      // RPE automatique allumé : la demande du match part d'elle-même (une seule par match).
+      if (reglage?.rpe_auto) return
       await demanderNoteMatch(m, { auto: true })
     } catch (err) {
       console.error('envoyerRpeMatchAuto error:', err)
@@ -6558,7 +6611,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                                       <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.prenom} {j?.nom || ''}</p>
                                       <p style={{ ...styleEtiquette(colors), fontSize: '11px', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
                                         {cfg.label}
-                                        {dispoAuto && <span style={styleEtiquetteNeutre(colors)}>{t('ent_dispo_auto', lang)}</span>}
+                                        {dispoAuto && <span style={styleEtiquetteNeutre(colors)}>{t(dispoViaRpe[e.id]?.[j.joueur_id] ? 'rpe_suivi_declare_par_joueur' : 'ent_dispo_auto', lang)}</span>}
                                       </p>
                                     </div>
                                     {(canEdit('entrainements') || hasPoint) && (
@@ -8378,11 +8431,13 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                               )}
                               <tr className="stats-ligne-joueur">
                                 <td style={{ ...tdBase, ...premiereCol, textAlign: 'left', boxShadow: `inset ${forme.lisere} 0 0 ${groupe.couleur}` }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '170px' }}>
-                                    <Avatar person={j} size={32} />
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '10px', minWidth: isMobile ? '124px' : '170px', maxWidth: isMobile ? '124px' : undefined, whiteSpace: 'normal' }}>
+                                    <Avatar person={j} size={isMobile ? 28 : 32} />
                                     <div style={{ minWidth: 0 }}>
-                                      <p style={{ margin: 0, fontWeight: 700, fontSize: '14px', color: colors.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '180px' }}>{j.prenom} {j.nom}</p>
-                                      <p style={{ margin: '1px 0 0', fontSize: '12px', color: colors.text.secondary }}>{j.poste || 'Poste non renseigné'}</p>
+                                      <p style={isMobile
+                                        ? { margin: 0, fontWeight: 700, fontSize: '13px', lineHeight: 1.2, color: colors.text.primary, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', wordBreak: 'break-word' }
+                                        : { margin: 0, fontWeight: 700, fontSize: '14px', color: colors.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '180px' }}>{j.prenom} {j.nom}</p>
+                                      <p style={{ margin: '1px 0 0', fontSize: '12px', color: colors.text.secondary, ...(isMobile ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '84px' } : {}) }}>{j.poste || 'Poste non renseigné'}</p>
                                     </div>
                                   </div>
                                 </td>
@@ -9260,12 +9315,17 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                                     </button>
                                     {!educateurIdOverride && m.educateur_id === userId && (() => {
                                       const dm = demandesMatch[m.id]
-                                      const libelle = dm
+                                      const etatAuto = etatRpeAutoDe(m, dm, true)
+                                      const libelle = etatAuto === 'evite' ? t('rpe_auto_retablir', lang)
+                                        : etatAuto === 'prevu' ? t('rpe_auto_ne_pas_demander', lang)
+                                        : dm
                                         ? t(dm.statut === 'ouverte' ? 'charge_rpe_match_annuler' : 'charge_rpe_match_rouvrir', lang)
                                         : t(demandeMatchEnCours === m.id ? 'charge_rpe_match_envoi' : 'charge_rpe_match_demander', lang)
                                       return (
                                         <button onClick={() => {
                                             setMenuResultatOuvert(null)
+                                            if (etatAuto === 'evite') return retablirRpeAuto(m, dm, true)
+                                            if (etatAuto === 'prevu') return eviterRpeAuto(m, true)
                                             if (dm) return fermerDemandeMatch(dm.id, m.id)
                                             if (demandeMatchEnCours === m.id) return
                                             if (outils.outilActif('suivi_joueurs')) demanderNoteMatch(m)
@@ -9512,9 +9572,18 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                         <Etiquette as="p" style={{ margin: '0 0 10px' }}>{label}</Etiquette>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                           {items.map(m => {
+                            const etatAutoMatch = etatRpeAutoDe(m, demandesMatch[m.id], true)
+                            const envoiAutoMatch = etatAutoMatch === 'prevu' ? rpeAutoConcerne(m.date, m.heure, rpeAutoReglages[m.club_categorie_id]) : null
+                            const badgeAuto = etatAutoMatch ? (
+                              <EtiquetteStatut couleur={etatAutoMatch === 'prevu' ? colors.accent.success : colors.text.dim}>
+                                <span title={envoiAutoMatch ? t('rpe_auto_badge_titre', lang).replace('{h}', heureEnvoiTexte(envoiAutoMatch)) : undefined}>{t(etatAutoMatch === 'prevu' ? 'rpe_auto_badge' : 'rpe_auto_evite', lang)}</span>
+                              </EtiquetteStatut>
+                            ) : null
                             const itemsMenu = [
                               { label: 'Sondage dispo', action: () => { setSondageSeulConvoques(false); setConvocationsCoches({}); setModalSondageMatch(m); chargerConvocation(m.id) } },
                               { label: 'Convocation', action: () => { setSondageSeulConvoques(false); setConvocationsCoches({}); setModalSondageMatch(m); chargerConvocation(m.id); setScrollVersConvocation(true) } },
+                              ...(etatAutoMatch === 'prevu' ? [{ label: t('rpe_auto_ne_pas_demander', lang), action: () => eviterRpeAuto(m, true) }] : []),
+                              ...(etatAutoMatch === 'evite' ? [{ label: t('rpe_auto_retablir', lang), action: () => retablirRpeAuto(m, demandesMatch[m.id], true) }] : []),
                               ...(canEdit('competition') ? [{ label: t('comp_modifier_match', lang), action: () => ouvrirModalModifierMatch(m) }] : []),
                               ...(canEdit('competition') ? [{
                                 label: 'Supprimer', danger: true, action: async () => {
@@ -9557,11 +9626,16 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                                 isMobile={isMobile}
                                 locale={localeOf(lang)}
                                 dispo={statsDispoMatch(m.id)}
-                                actionPrincipale={canEdit('stats') ? (
+                                actionPrincipale={(canEdit('stats') || badgeAuto) ? (
+                                  <>
+                                  {badgeAuto}
+                                  {canEdit('stats') && (
                                   <button type="button" onClick={() => ouvrirModalMatchJoue(m)} className={CLASSE_BOUTON_SECONDAIRE} style={{ ...styleBoutonSecondaire(colors), minHeight: '36px', padding: '0 12px', fontSize: '13px' }}>
                                     <Icone icone={Check} taille={16} />
                                     {t('comp_marquer_joue', lang)}
                                   </button>
+                                  )}
+                                  </>
                                 ) : null}
                                 menu={menu}
                               />
@@ -10801,8 +10875,14 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                         }
                       }
                       const rpeEnCours = demandesNote[e.id]
+                      const etatAuto = etatRpeAutoDe(e, rpeEnCours)
+                      const envoiAuto = etatAuto === 'prevu' ? rpeAutoConcerne(e.date, e.heure, rpeAutoReglages[e.club_categorie_id]) : null
                       const actionsMenu = [
-                        peutEditer && (rpeEnCours
+                        peutEditer && (etatAuto === 'evite'
+                          ? { cle: 'rpe', label: t('rpe_auto_retablir', lang), run: () => retablirRpeAuto(e, rpeEnCours) }
+                          : etatAuto === 'prevu'
+                          ? { cle: 'rpe', label: t('rpe_auto_ne_pas_demander', lang), run: () => eviterRpeAuto(e) }
+                          : rpeEnCours
                           ? { cle: 'rpe', label: rpeEnCours.statut === 'ouverte' ? t('ent2_rpe_annuler', lang) : t('ent2_rpe_rouvrir', lang), run: () => fermerDemandeNote(rpeEnCours.id, e.id) }
                           : { cle: 'rpe', label: demandeNoteEnCours === e.id ? t('ent2_rpe_envoi', lang) : t('ent2_rpe_demander', lang), run: () => demandeNoteEnCours === e.id ? null : (outils.outilActif('suivi_joueurs') ? demanderNoteSeance(e) : setOutilPayantOuvert({ outilId: 'suivi_joueurs', detail: 'Le ressenti RPE de tes joueurs fait partie de l\'outil Suivi des joueurs.' })) }),
                         peutEditer && { cle: 'edit', label: t('ent_modifier_seance', lang), run: () => setEntrainementEnEdition({ id: e.id, date: e.date || '', heure: e.heure || '', description: e.description || '', lieu: e.lieu || '' }) },
@@ -10830,6 +10910,11 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                                 {titre}{e.heure ? <span style={{ fontWeight: 600, color: colors.text.secondary, fontVariantNumeric: 'tabular-nums' }}> · {String(e.heure).slice(0, 5)}</span> : null}
                               </p>
                               <p style={{ margin: '3px 0 0', fontSize: '13px', color: colors.text.dim }}>
+                                {etatAuto && (
+                                  <EtiquetteStatut couleur={etatAuto === 'prevu' ? colors.accent.success : colors.text.dim} style={{ marginRight: '8px', verticalAlign: 'middle' }}>
+                                    <span title={envoiAuto ? t('rpe_auto_badge_titre', lang).replace('{h}', heureEnvoiTexte(envoiAuto)) : undefined}>{t(etatAuto === 'prevu' ? 'rpe_auto_badge' : 'rpe_auto_evite', lang)}</span>
+                                  </EtiquetteStatut>
+                                )}
                                 {e.fiche_id ? t('ent2_fiche_jointe', lang) : t('ent2_aucune_fiche', lang)}
                                 {!e.fiche_id && peutEditer && (
                                   <> · <button type="button" onClick={ev => { ev.stopPropagation(); setModalImportFicheEntrainement(e.id) }} className={CLASSE_CLIQUABLE}
@@ -12982,7 +13067,7 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
 
         {activeSection === 'prep_physique' && banniereRubrique('prep-physique', t('nav_prep_physique', lang))}
         {activeSection === 'prep_physique' && (
-          <Suspense fallback={<SectionLoader />}><GestionPrepPhysique educateurId={userId} clubId={clubAffiliation?.club_id} equipeActiveId={equipeActive?.id} equipeUnique={mesEquipes.length <= 1} equipeActiveNom={equipeActive?.nom} chargeAcces={outils.outilActif('suivi_joueurs') && !educateurIdOverride} readOnly={!canEdit('prep_physique')} isMobile={isMobile} lang={lang} ressenti={{ demandes: [...Object.values(demandesNote), ...Object.values(demandesMatch)], reponses: reponsesNote, absences: absencesNote }} ouverture={ouverturePrepa} /></Suspense>
+          <Suspense fallback={<SectionLoader />}><GestionPrepPhysique educateurId={userId} clubId={clubAffiliation?.club_id} equipeActiveId={equipeActive?.id} equipeUnique={mesEquipes.length <= 1} equipeActiveNom={equipeActive?.nom} chargeAcces={outils.outilActif('suivi_joueurs') && !educateurIdOverride} readOnly={!canEdit('prep_physique')} isMobile={isMobile} lang={lang} ressenti={{ demandes: [...Object.values(demandesNote), ...Object.values(demandesMatch)], reponses: reponsesNote, absences: absencesNote, onRpeAutoChange: () => chargerRpeAutoReglages(userId), onRecharger: () => chargerEntrainements(userId, equipeActive?.id) }} ouverture={ouverturePrepa} /></Suspense>
         )}
 
         {activeSection === 'ma_fiche' && (
@@ -13478,6 +13563,9 @@ export default function DashboardEducateur({ educateurIdOverride, permissions } 
                     </div>
                   </div>
                 </div>
+
+                {/* Numéro pour les joueurs (RPE automatique, lot 4) : jamais pour un compte qui consulte un autre éducateur */}
+                {!educateurIdOverride && <TelephonePourMesJoueurs educateurId={userId} lang={lang} style={st} classeChamp={CLASSE_CHAMP} classeBouton={CLASSE_BOUTON} />}
 
                 <button className={`${CLASSE_BOUTON} profil-save`} onClick={sauvegarderProfilEdu} disabled={savingProfil} style={st.btnSolid}>
                   {savingProfil ? <>{icoTexte(Clock)}Sauvegarde...</> : <>{icoTexte(Save)}{t('profil_sauvegarder_profil', lang)}</>}

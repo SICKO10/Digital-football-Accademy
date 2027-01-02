@@ -61,7 +61,9 @@ function RpePicker({ value, onChange, colors, question }) {
 // OU un match (demande.match_id),
 // un joueur ne peut répondre qu'une fois (UNIQUE(demande_id, joueur_id) +
 // RLS scopée à son éducateur affilié, cf. supabase_seances_notes.sql).
-export default function NoteSeanceForm({ demande, joueurId, onSubmit, lang = 'fr' }) {
+// masquerAbsence : cache « Je n'étais pas là » (la fenêtre RPE a déjà P / A / B / M).
+// masquerEntete : cache le titre et la date (la fenêtre les affiche elle-même).
+export default function NoteSeanceForm({ demande, joueurId, onSubmit, lang = 'fr', masquerAbsence = false, masquerEntete = false }) {
   const colors = useColors()
   const estMatch = !!demande.match_id
   const [rpe, setRpe] = useState(null)
@@ -98,10 +100,14 @@ export default function NoteSeanceForm({ demande, joueurId, onSubmit, lang = 'fr
 
   return (
     <div style={{ background: colors.background.surface, border: `1px solid ${colors.border.subtle}`, borderRadius: '14px', padding: '20px', marginBottom: '12px' }}>
-      <div style={{ color: colors.text.primary, fontWeight: 700, fontSize: '14px', marginBottom: '4px' }}>{demande.titre}</div>
-      <div style={{ color: colors.text.disabled, fontSize: '12px', marginBottom: '18px' }}>
-        {new Date(`${demande.date_seance}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
-      </div>
+      {!masquerEntete && (
+        <>
+          <div style={{ color: colors.text.primary, fontWeight: 700, fontSize: '14px', marginBottom: '4px' }}>{demande.titre}</div>
+          <div style={{ color: colors.text.disabled, fontSize: '12px', marginBottom: '18px' }}>
+            {new Date(`${demande.date_seance}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </div>
+        </>
+      )}
 
       <RpePicker value={rpe} onChange={v => { setRpe(v); setErreur('') }} colors={colors}
         question={t(estMatch ? 'charge_form_question_match' : 'charge_form_question_seance', lang)} />
@@ -124,10 +130,10 @@ export default function NoteSeanceForm({ demande, joueurId, onSubmit, lang = 'fr
         style={{ width: '100%', background: pret ? colors.accent.green : colors.background.raised, border: 'none', color: pret ? colors.black : colors.text.disabled, padding: '12px', borderRadius: '8px', fontSize: '13px', fontWeight: 700, cursor: pret ? 'pointer' : 'not-allowed', fontFamily: 'Barlow, sans-serif' }}>
         {envoi ? 'Envoi…' : 'Envoyer ma note'}
       </button>
-      <button onClick={declarerAbsence} disabled={envoi}
+      {!masquerAbsence && <button onClick={declarerAbsence} disabled={envoi}
         style={{ width: '100%', background: 'none', border: `1px solid ${colors.border.strong}`, color: colors.text.faint, padding: '10px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'Barlow, sans-serif', marginTop: '10px' }}>
         {t(estMatch ? 'charge_form_absent_match' : 'charge_form_absent_seance', lang)}
-      </button>
+      </button>}
     </div>
   )
 }
